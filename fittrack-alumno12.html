@@ -7375,6 +7375,22 @@ function f1IrActualiza(){
   f1Registro();
   setTimeout(function(){ var a = document.getElementById('f1r-act'), sh = document.querySelector('#f1r-ov .f1-sh'); if (a && sh) sh.scrollTop = a.offsetTop - 12; }, 30);
 }
+// 340 (Noé 19:39): el mismo bloque en «¿Cómo registro mi entrenamiento?» y en la pestaña «📈 Antes de cada ejercicio…»
+function f1HerrBloque(abierta){
+  var g = f1Herr('📈', 'f1r_h_graf_t', 'f1r_h_graf_d', '<p class="f340-msg">' + f1T('f340_herr') + '</p>' + f1Img('grafica', 'sm') + f1Img('historial', 'sm'));
+  if (abierta) g = g.replace('<details class="f1-h">', '<details class="f1-h f340-foco" id="f340-graf" open>');
+  return '<div class="f1-sec">' + f1T('f1r_herr_t') + '</div><div class="f1-sub">' + f1T('f1r_herr_d') + '</div>' + g +
+    f1Herr('💬', 'f1r_h_com_t', 'f1r_h_com_d', f1Img('comentario', 'sm')) +
+    f1Herr('🧮', 'f1r_h_calc_t', 'f1r_h_calc_d', f1Img('calculadora', 'sm')) +
+    f1Herr('➕', 'f1r_h_marcas_t', 'f1r_h_marcas_d', f1Img('insertar_marcas', 'sm')) +
+    f1Herr('🔎', 'f1r_h_mas_t', 'f1r_h_mas_d', f1Img('nota_ver_mas', 'sm')) +
+    f1Herr('🎚️', 'f1r_h_esf_t', 'f1r_h_esf_d', f1Img('esfuerzo', 'sm'));
+}
+function f1Prog5(flecha){
+  return '<div class="f1-paso"' + (flecha ? ' id="f340-prog"' : '') + '><b class="f1-pt">' + f1T('f1r_prog_t') + '</b>' + f1T('f1r_prog_d') +
+    (flecha ? '<div class="f340-flecha"><span class="f340-ar" aria-hidden="true">↓</span>' + f1T('f340_flecha') + '</div>' : '') +
+    f1Img('grafica', 'sm') + '</div>';
+}
 function f1Registro(){
   var o = f1Ov('f1r-ov'), L = (LANGS[currentLang] || {}), dir = L.dir || 'ltr';
   var vid = (typeof F1_VIDEO !== 'undefined' && F1_VIDEO) ? F1_VIDEO : '';
@@ -7389,15 +7405,9 @@ function f1Registro(){
     '<div class="f1-paso"><b class=\"f1-pt\">' + f1T('f1r_p2_t') + '</b>' + f1T('f1r_p2_d') + f1Img('nota_ver_mas', 'sm') + '</div>' +
     '<div class="f1-paso"><b class=\"f1-pt\">' + f1T('f1r_p3_t') + '</b>' + f1T('f1r_p3_d') + f1Img('iconos_ejercicio', 'sm') + '<div class="f1-ej">' + f1T('f1r_ej') + '</div></div>' +
     '<div class="f1-paso grn"><b class=\"f1-pt\">' + f1T('f1r_p4_t') + '</b>' + f1T('f1r_p4_d') + '</div>' +
-    '<div class="f1-paso"><b class="f1-pt">' + f1T('f1r_prog_t') + '</b>' + f1T('f1r_prog_d') + f1Img('grafica', 'sm') + '</div>' +
+    f1Prog5(false) +
     '<div class="f1-paso amb f1-ord"><b class="f1-pt">' + f1T('f1r_ord_t') + '</b>' + f1T('f1r_ord_i') + '<ul class="f1-ul">' + [1, 2, 3, 4, 5].map(function(i){ return '<li>' + f1T('f1r_ord_' + i) + '</li>'; }).join('') + '</ul></div>' +
-    '<div class="f1-sec">' + f1T('f1r_herr_t') + '</div><div class="f1-sub">' + f1T('f1r_herr_d') + '</div>' +
-    f1Herr('📈', 'f1r_h_graf_t', 'f1r_h_graf_d', f1Img('grafica', 'sm') + f1Img('historial', 'sm')) +
-    f1Herr('💬', 'f1r_h_com_t', 'f1r_h_com_d', f1Img('comentario', 'sm')) +
-    f1Herr('🧮', 'f1r_h_calc_t', 'f1r_h_calc_d', f1Img('calculadora', 'sm')) +
-    f1Herr('➕', 'f1r_h_marcas_t', 'f1r_h_marcas_d', f1Img('insertar_marcas', 'sm')) +
-    f1Herr('🔎', 'f1r_h_mas_t', 'f1r_h_mas_d', f1Img('nota_ver_mas', 'sm')) +
-    f1Herr('🎚️', 'f1r_h_esf_t', 'f1r_h_esf_d', f1Img('esfuerzo', 'sm')) +
+    f1HerrBloque(false) +   // 340: mismo bloque que la pestaña nueva
     '<div class="f1-paso amb" style="margin-top:12px"><b class=\"f1-pt\">' + f1T('f1r_mz_t') + '</b>' + f1T('f1r_mz_d') + '<ul class="f1-ul">' +
       [1, 2, 3, 4, 5].map(function(i){ return '<li>' + f1T('f1r_mz_' + i) + '</li>'; }).join('') + '</ul></div>' +
     '<button class="f1-btn" onclick="f1Cerrar(\'f1r-ov\')">' + f1T('f1r_cerrar') + '</button></div>';
@@ -8424,6 +8434,24 @@ function f19Enviar(){
 .f110-gs{font-weight:800;margin-top:8px;color:var(--text,#16323A)}
 .f110-cierre{font-style:italic;color:var(--text2,#3C5A61)}
 /* cuándo */
+/* 328 · calendario de días del viaje + manita */
+.f110-cal{border:1.5px solid #D5E3E6;border-radius:14px;padding:8px;background:#fff}
+.f110-cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.f110-cal-h b{font-size:14px}
+.f110-cal-h button{width:34px;height:34px;border-radius:10px;border:1.5px solid #D5E3E6;background:#F7FAFB;font-size:18px}
+.f110-cal-h button:disabled{opacity:.35}
+.f110-cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.f110-cal-w{font-size:10px;text-align:center;color:#6B8287;text-transform:uppercase}
+.f110-cd{position:relative;height:40px;border-radius:10px;border:1.5px solid #E1ECEE;background:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.f110-cd.off{opacity:.33;cursor:default}
+.f110-cd.on{background:#E8590C;border-color:#E8590C;color:#fff}
+.f110-cd.hue{border-style:dashed;border-color:#E8590C;background:#FFF6EE}
+.f110-cd.vacio{border:0;background:transparent;cursor:default}
+.f110-medio{margin-top:8px;width:100%;border:0;border-radius:12px;background:#FFF0E3;color:#B4440A;font-weight:800;padding:10px;font-size:14px;position:relative}
+.f110-selr{margin-top:6px;font-size:13px;color:#3D5257}
+.f110-mano{position:absolute;right:-6px;bottom:-14px;font-size:22px;pointer-events:none;animation:f110mano 1.1s ease-in-out infinite;z-index:2;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+@keyframes f110mano{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-4px,-6px) scale(.9)}}
+@media (prefers-reduced-motion:reduce){.f110-mano{animation:none}}
 .f110-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#EEF4F5;border-radius:12px;padding:4px}
 .f110-seg button{border:0;border-radius:9px;padding:10px 6px;font-weight:700;font-size:14px;font-family:inherit;background:transparent;color:var(--text2,#3C5A61);cursor:pointer}
 .f110-seg button.on{background:#fff;color:#A23F06;box-shadow:0 1px 4px rgba(0,0,0,.1)}
@@ -8516,8 +8544,51 @@ var F110_RITMO = {playa: 'tranquilo', familia: 'tranquilo', todoincl: 'tranquilo
 var F110_EN = [['gymhotel', '🏨'], ['gymcerca', '🏋️'], ['nada', '🧍'], ['ligas', '〰️'], ['cuerda', '🪢'], ['sliders', '🛞'], ['mancuernas', '💪'], ['alberca', '🏊'], ['caminar', '🚶'], ['bici', '🚲'], ['otro', '➕']];
 var F110_CO = [['todoincl', '🍹'], ['restaurantes', '🍽️'], ['cocina', '🍳'], ['familia', '🏡'], ['llevar', '🥡'], ['otro', '➕']];
 var F110_GUIA = {proceso: ['g1_0', 'g1_1', 'g1_2', 'g1_3', 'g1_4', 'g1_5', 'g1_6', 'g1_7', 'g_pasos', 'g_agua'], equilibrio: ['g2_0', 'g_dias', 'g2_1', 'g2_2', 'g2_3', 'g2_4', 'g2_5', 'g_pasos', 'g_agua'],
-  disfrutar: ['g3_0', 'g_dias', 'g3_1', 'g3_2', 'g3_3', 'g_agua']};
+  disfrutar: ['g3_0', 'g3_1', 'g3_2', 'g3_3', 'g_agua']};   // 336: sin rutina; la actividad va todos los días del viaje
 var F110_GT = {proceso: 'g1_t', equilibrio: 'g2_t', disfrutar: 'g3_t'};
+// ── 328 (Noé 23 nov): un solo calendario; se tocan TODOS los días del viaje (aunque crucen semanas); manita 👆 ──
+(function(){ var K = {f110_q_cal: 'Toca en el calendario TODOS los días que vas a estar de viaje',
+  f110_cal_ayuda: 'Ida, días de en medio y regreso: cada día que toques se marca. Puedes cambiar de mes con ‹ ›.',
+  f110_medio: 'Marcar también {f}', f110_sel: '{n} día(s) marcados: {f}', f110_sel_0: 'Todavía no marcas ningún día.',
+  f110_q_cal_u: 'Toque en el calendario TODOS los días que va a estar de viaje',
+  f110_cal_ayuda_u: 'Ida, días de en medio y regreso: cada día que toque se marca. Puede cambiar de mes con ‹ ›.'};
+  try{ Object.keys(K).forEach(function(k){ if (LANGS.es[k] === undefined) LANGS.es[k] = K[k]; }); }catch(e){}
+  var TR = {"en": {"f110_q_cal": "Tap on the calendar ALL the days you'll be traveling", "f110_cal_ayuda": "Departure, the days in between and return: every day you tap gets marked. You can change month with ‹ ›.", "f110_medio": "Also mark {f}", "f110_sel": "{n} day(s) marked: {f}", "f110_sel_0": "You haven't marked any day yet.", "f110_b_disfrutar_d": "You sacrifice your process for the enjoyment of your trip. This may cause some setback, but some trips are well worth it.", "f110_b_disfrutar_c": "on those days you will have no routine or diet, just a daily natural-movement activity and free eating. With this request you're just letting me know you'll be traveling, so those days are justified in your check-in.", "f110_b_equilibrio_c": "I reschedule your travel days based on what you tell me in step 4: your routine adapts to what you'll have to train with and I build you a travel diet based on how you'll eat, with reduced cardio.", "f110_g2_0": "<b>What I load for you:</b> I reschedule your travel days based on what you tell me in step 4: your routine adapts to what you'll have to train with and I build you a travel diet based on how you'll eat, with reduced cardio.", "f110_g2_0_ag": "<b>What I load for you:</b> I reschedule your travel days based on what you tell me in step 4: your routine adapts to what you'll have to train with, with reduced cardio. Your guide to eat depending on where you will eat goes in FitTrack and in Harbiz Nutrition, not in the calendar.", "f110_g3_0": "<b>What I load for you:</b> on those days you will have no routine or diet, just a daily natural-movement activity and free eating. With this request you're just letting me know you'll be traveling, so those days are justified in your check-in.", "f110_g3_2": "<b>Free eating:</b> enjoy your trip; water before alcohol and your usual supplements.", "f110_sin_eq_disfrutar": "With <b>Enjoy the trip</b> I do not need to know your equipment or how you will eat: on those days you will have no routine or diet, just a daily natural-movement activity and free eating."}, "pt": {"f110_q_cal": "Toque no calendário TODOS os dias em que vai estar viajando", "f110_cal_ayuda": "Ida, dias do meio e volta: cada dia que você tocar fica marcado. Você pode mudar de mês com ‹ ›.", "f110_medio": "Marcar também {f}", "f110_sel": "{n} dia(s) marcado(s): {f}", "f110_sel_0": "Você ainda não marcou nenhum dia.", "f110_b_disfrutar_d": "Você sacrifica seu processo pelo prazer da sua viagem. Isso pode causar algum retrocesso, mas há viagens que valem muito a pena.", "f110_b_disfrutar_c": "nesses dias você não terá rotina nem dieta, só uma atividade diária de movimento natural e alimentação livre. Com esta solicitação você só me avisa que vai viajar, para que no seu check-in esses dias fiquem justificados.", "f110_b_equilibrio_c": "reprogramo seus dias de viagem conforme o que você me indicar no passo 4: sua rotina se adapta ao que você terá para treinar e eu monto uma dieta de viagem conforme como você vai comer, com cardio reduzido.", "f110_g2_0": "<b>O que eu carrego:</b> reprogramo seus dias de viagem conforme o que você me indicar no passo 4: sua rotina se adapta ao que você terá para treinar e eu monto uma dieta de viagem conforme como você vai comer, com cardio reduzido.", "f110_g2_0_ag": "<b>O que eu carrego:</b> reprogramo seus dias de viagem conforme o que você me indicar no passo 4: sua rotina se adapta ao que você terá para treinar, com cardio reduzido. Seu guia para comer conforme onde você vai comer fica no FitTrack e na Nutrição do Harbiz, não na agenda.", "f110_g3_0": "<b>O que eu carrego:</b> nesses dias você não terá rotina nem dieta, só uma atividade diária de movimento natural e alimentação livre. Com esta solicitação você só me avisa que vai viajar, para que no seu check-in esses dias fiquem justificados.", "f110_g3_2": "<b>Alimentação livre:</b> curta sua viagem; água antes do álcool e seus suplementos de sempre.", "f110_sin_eq_disfrutar": "Com <b>Curtir a viagem</b> não preciso saber seu equipamento nem como vai comer: nesses dias você não terá rotina nem dieta, só uma atividade diária de movimento natural e alimentação livre."}, "it": {"f110_q_cal": "Tocca nel calendario TUTTI i giorni in cui sarai in viaggio", "f110_cal_ayuda": "Andata, giorni intermedi e ritorno: ogni giorno che tocchi viene segnato. Puoi cambiare mese con ‹ ›.", "f110_medio": "Segna anche {f}", "f110_sel": "{n} giorno/i segnato/i: {f}", "f110_sel_0": "Non hai ancora segnato nessun giorno.", "f110_b_disfrutar_d": "Sacrifichi il tuo percorso per goderti il viaggio. Questo può causare qualche passo indietro, ma ci sono viaggi che ne valgono la pena.", "f110_b_disfrutar_c": "in quei giorni non avrai routine né dieta, solo un'attività quotidiana di movimento naturale e alimentazione libera. Con questa richiesta mi avvisi solo che sarai in viaggio, così nel tuo check-in quei giorni risultano giustificati.", "f110_b_equilibrio_c": "riprogrammo i tuoi giorni di viaggio in base a quello che mi indichi al passo 4: la tua routine si adatta a quello che avrai per allenarti e ti preparo una dieta da viaggio in base a come mangerai, con cardio ridotto.", "f110_g2_0": "<b>Cosa ti carico:</b> riprogrammo i tuoi giorni di viaggio in base a quello che mi indichi al passo 4: la tua routine si adatta a quello che avrai per allenarti e ti preparo una dieta da viaggio in base a come mangerai, con cardio ridotto.", "f110_g2_0_ag": "<b>Cosa ti carico:</b> riprogrammo i tuoi giorni di viaggio in base a quello che mi indichi al passo 4: la tua routine si adatta a quello che avrai per allenarti, con cardio ridotto. La tua guida per mangiare in base a dove mangerai è su FitTrack e in Nutrizione di Harbiz, non nell'agenda.", "f110_g3_0": "<b>Cosa ti carico:</b> in quei giorni non avrai routine né dieta, solo un'attività quotidiana di movimento naturale e alimentazione libera. Con questa richiesta mi avvisi solo che sarai in viaggio, così nel tuo check-in quei giorni risultano giustificati.", "f110_g3_2": "<b>Alimentazione libera:</b> goditi il viaggio; acqua prima dell'alcol e i tuoi soliti integratori.", "f110_sin_eq_disfrutar": "Con <b>Godermi il viaggio</b> non mi serve sapere che attrezzatura avrai né come mangerai: in quei giorni non avrai routine né dieta, solo un'attività quotidiana di movimento naturale e alimentazione libera."}, "fr": {"f110_q_cal": "Touche dans le calendrier TOUS les jours où tu seras en voyage", "f110_cal_ayuda": "Aller, jours intermédiaires et retour : chaque jour que tu touches est marqué. Tu peux changer de mois avec ‹ ›.", "f110_medio": "Marquer aussi {f}", "f110_sel": "{n} jour(s) marqué(s) : {f}", "f110_sel_0": "Tu n’as encore marqué aucun jour.", "f110_b_disfrutar_d": "Tu sacrifies ton processus pour profiter de ton voyage. Cela peut entraîner un peu de recul, mais certains voyages en valent bien la peine.", "f110_b_disfrutar_c": "ces jours-là tu n’auras ni routine ni plan alimentaire, seulement une activité quotidienne de mouvement naturel et une alimentation libre. Avec cette demande, tu me préviens seulement que tu seras en voyage, pour que ces jours soient justifiés dans ton bilan.", "f110_b_equilibrio_c": "je reprogramme tes jours de voyage selon ce que tu m’indiques à l’étape 4 : ta routine s’adapte à ce que tu auras pour t’entraîner et je te prépare un plan alimentaire de voyage selon ta façon de manger, avec un cardio réduit.", "f110_g2_0": "<b>Ce que je te charge :</b> je reprogramme tes jours de voyage selon ce que tu m’indiques à l’étape 4 : ta routine s’adapte à ce que tu auras pour t’entraîner et je te prépare un plan alimentaire de voyage selon ta façon de manger, avec un cardio réduit.", "f110_g2_0_ag": "<b>Ce que je te charge :</b> je reprogramme tes jours de voyage selon ce que tu m’indiques à l’étape 4 : ta routine s’adapte à ce que tu auras pour t’entraîner, avec un cardio réduit. Ton guide pour manger selon l’endroit où tu mangeras est dans FitTrack et dans Nutrition de Harbiz, pas dans l’agenda.", "f110_g3_0": "<b>Ce que je te charge :</b> ces jours-là tu n’auras ni routine ni plan alimentaire, seulement une activité quotidienne de mouvement naturel et une alimentation libre. Avec cette demande, tu me préviens seulement que tu seras en voyage, pour que ces jours soient justifiés dans ton bilan.", "f110_g3_2": "<b>Alimentation libre :</b> profite de ton voyage ; l’eau avant l’alcool et tes compléments habituels.", "f110_sin_eq_disfrutar": "Avec <b>Profiter du voyage</b>, je n’ai pas besoin de savoir ton matériel ni comment tu vas manger : ces jours-là tu n’auras ni routine ni plan alimentaire, seulement une activité quotidienne de mouvement naturel et une alimentation libre."}, "de": {"f110_q_cal": "Tippe im Kalender ALLE Tage an, an denen du unterwegs bist", "f110_cal_ayuda": "Hinreise, die Tage dazwischen und Rückreise: Jeder Tag, den du antippst, wird markiert. Mit ‹ › wechselst du den Monat.", "f110_medio": "Auch {f} markieren", "f110_sel": "{n} Tag(e) markiert: {f}", "f110_sel_0": "Du hast noch keinen Tag markiert.", "f110_b_disfrutar_d": "Du opferst deinen Prozess für den Genuss deiner Reise. Das kann einen kleinen Rückschritt bedeuten, aber manche Reisen sind es wert.", "f110_b_disfrutar_c": "an diesen Tagen hast du weder Routine noch Ernährungsplan, nur eine tägliche Aktivität mit natürlicher Bewegung und freie Ernährung. Mit dieser Anfrage gibst du mir nur Bescheid, dass du verreist, damit diese Tage in deinem Check-in begründet sind.", "f110_b_equilibrio_c": "ich plane deine Reisetage nach deinen Angaben in Schritt 4 um: Deine Routine passt sich an das an, womit du trainieren kannst, und ich erstelle dir einen Reise-Ernährungsplan je nachdem, wie du essen wirst, mit reduziertem Cardio.", "f110_g2_0": "<b>Was ich dir lade:</b> Ich plane deine Reisetage nach deinen Angaben in Schritt 4 um: Deine Routine passt sich an das an, womit du trainieren kannst, und ich erstelle dir einen Reise-Ernährungsplan je nachdem, wie du essen wirst, mit reduziertem Cardio.", "f110_g2_0_ag": "<b>Was ich dir lade:</b> ich plane deine Reisetage nach deinen Angaben in Schritt 4 um: Deine Routine passt sich an das an, womit du trainieren kannst, mit reduziertem Cardio. Deine Anleitung zum Essen je nach Ort steht in FitTrack und in Harbiz-Ernährung, nicht im Kalender.", "f110_g3_0": "<b>Was ich dir lade:</b> an diesen Tagen hast du weder Routine noch Ernährungsplan, nur eine tägliche Aktivität mit natürlicher Bewegung und freie Ernährung. Mit dieser Anfrage gibst du mir nur Bescheid, dass du verreist, damit diese Tage in deinem Check-in begründet sind.", "f110_g3_2": "<b>Freie Ernährung:</b> genieß deine Reise; Wasser vor Alkohol und deine üblichen Nahrungsergänzungen.", "f110_sin_eq_disfrutar": "Bei <b>Die Reise genießen</b> muss ich weder deine Ausrüstung noch deine Essensweise kennen: An diesen Tagen hast du weder Routine noch Ernährungsplan, nur eine tägliche Aktivität mit natürlicher Bewegung und freie Ernährung."}, "ru": {"f110_q_cal": "Отметь в календаре ВСЕ дни, когда ты будешь в поездке", "f110_cal_ayuda": "Отъезд, дни между ними и возвращение: каждый день, который ты нажмёшь, отмечается. Месяц можно сменить кнопками ‹ ›.", "f110_medio": "Отметить также {f}", "f110_sel": "Отмечено дней: {n} — {f}", "f110_sel_0": "Ты ещё не отметил(а) ни одного дня.", "f110_b_disfrutar_d": "Ты жертвуешь процессом ради удовольствия от поездки. Это может немного откатить результат назад, но некоторые поездки того стоят.", "f110_b_disfrutar_c": "в эти дни у тебя не будет ни тренировки, ни плана питания — только ежедневная активность с естественным движением и свободное питание. Этой заявкой ты просто сообщаешь мне, что будешь в поездке, чтобы в твоём чек-апе эти дни были засчитаны как уважительные.", "f110_b_equilibrio_c": "я перепланирую дни поездки по тому, что ты укажешь на шаге 4: тренировка подстроится под то, с чем ты сможешь заниматься, а я составлю план питания на поездку в зависимости от того, как ты будешь питаться, с сокращённым кардио.", "f110_g2_0": "<b>Что я загружу:</b> я перепланирую дни поездки по тому, что ты укажешь на шаге 4: тренировка подстроится под то, с чем ты сможешь заниматься, а я составлю план питания на поездку в зависимости от того, как ты будешь питаться, с сокращённым кардио.", "f110_g2_0_ag": "<b>Что я загружу:</b> я перепланирую дни поездки по тому, что ты укажешь на шаге 4: тренировка подстроится под то, с чем ты сможешь заниматься, с сокращённым кардио. Твой гид по питанию в зависимости от того, где ты будешь есть, — в FitTrack и в разделе «Питание» Harbiz, не в календаре.", "f110_g3_0": "<b>Что я загружу:</b> в эти дни у тебя не будет ни тренировки, ни плана питания — только ежедневная активность с естественным движением и свободное питание. Этой заявкой ты просто сообщаешь мне, что будешь в поездке, чтобы в твоём чек-апе эти дни были засчитаны как уважительные.", "f110_g3_2": "<b>Свободное питание:</b> наслаждайся поездкой; вода вместо алкоголя и твои обычные добавки.", "f110_sin_eq_disfrutar": "С вариантом <b>Наслаждаться поездкой</b> мне не нужно знать твой инвентарь и питание: в эти дни у тебя не будет ни тренировки, ни плана питания — только ежедневная активность с естественным движением и свободное питание."}, "ar": {"f110_q_cal": "اضغط في التقويم على كل الأيام التي ستكون فيها مسافرًا", "f110_cal_ayuda": "الذهاب والأيام بينهما والعودة: كل يوم تضغط عليه يتم تحديده. يمكنك تغيير الشهر بـ ‹ ›.", "f110_medio": "حدّد أيضًا {f}", "f110_sel": "الأيام المحددة: {n} — {f}", "f110_sel_0": "لم تحدد أي يوم بعد.", "f110_b_disfrutar_d": "تضحّي بمسارك من أجل الاستمتاع برحلتك. قد يسبب هذا بعض التراجع، لكن هناك رحلات تستحق ذلك.", "f110_b_disfrutar_c": "في تلك الأيام لن يكون لديك روتين ولا نظام غذائي، فقط نشاط يومي من الحركة الطبيعية وتغذية حرة. بهذا الطلب أنت فقط تخبرني بأنك ستكون مسافرًا، لكي تُحتسب تلك الأيام مبرَّرة في مراجعتك.", "f110_b_equilibrio_c": "أعيد جدولة أيام سفرك حسب ما تخبرني به في الخطوة 4: يتكيّف روتينك مع ما سيتوفر لك للتدريب وأجهّز لك نظامًا غذائيًا للسفر حسب طريقة أكلك، مع كارديو مخفّض.", "f110_g2_0": "<b>ما أحمّله لك:</b> أعيد جدولة أيام سفرك حسب ما تخبرني به في الخطوة 4: يتكيّف روتينك مع ما سيتوفر لك للتدريب وأجهّز لك نظامًا غذائيًا للسفر حسب طريقة أكلك، مع كارديو مخفّض.", "f110_g2_0_ag": "<b>ما أحمّله لك:</b> أعيد جدولة أيام سفرك حسب ما تخبرني به في الخطوة 4: يتكيّف روتينك مع ما سيتوفر لك للتدريب، مع كارديو مخفّض. دليلك للأكل حسب المكان الذي ستأكل فيه موجود في FitTrack وفي قسم التغذية في Harbiz، وليس في التقويم.", "f110_g3_0": "<b>ما أحمّله لك:</b> في تلك الأيام لن يكون لديك روتين ولا نظام غذائي، فقط نشاط يومي من الحركة الطبيعية وتغذية حرة. بهذا الطلب أنت فقط تخبرني بأنك ستكون مسافرًا، لكي تُحتسب تلك الأيام مبرَّرة في مراجعتك.", "f110_g3_2": "<b>تغذية حرة:</b> استمتع برحلتك؛ الماء قبل الكحول ومكملاتك المعتادة.", "f110_sin_eq_disfrutar": "مع <b>الاستمتاع بالرحلة</b> لا أحتاج إلى معرفة معداتك ولا كيف ستأكل: في تلك الأيام لن يكون لديك روتين ولا نظام غذائي، فقط نشاط يومي من الحركة الطبيعية وتغذية حرة."}, "zh_tw": {"f110_q_cal": "在日曆上點選你旅行的所有日子", "f110_cal_ayuda": "出發、中間的日子和回程：你點的每一天都會被標記。可以用 ‹ › 切換月份。", "f110_medio": "也標記 {f}", "f110_sel": "已標記 {n} 天：{f}", "f110_sel_0": "你還沒有標記任何一天。", "f110_b_disfrutar_d": "你為了享受旅行而犧牲進程。這可能會帶來一些退步，但有些旅行很值得。", "f110_b_disfrutar_c": "這幾天你不會有訓練也不會有飲食計畫，只有每天一項自然活動和自由飲食。這份申請只是告訴我你要去旅行，讓這幾天在你的檢核中算作有正當理由。", "f110_b_equilibrio_c": "我會依照你在第 4 步告訴我的內容重新安排你的旅行日：訓練會配合你能用的器材，並依你的用餐方式幫你安排旅行飲食，有氧減量。", "f110_g2_0": "<b>我會幫你載入：</b> 我會依照你在第 4 步告訴我的內容重新安排你的旅行日：訓練會配合你能用的器材，並依你的用餐方式幫你安排旅行飲食，有氧減量。", "f110_g2_0_ag": "<b>我會幫你載入：</b> 我會依照你在第 4 步告訴我的內容重新安排你的旅行日：訓練會配合你能用的器材，有氧減量。依用餐地點的飲食指南放在 FitTrack 和 Harbiz 的營養中，不在行事曆裡。", "f110_g3_0": "<b>我會幫你載入：</b> 這幾天你不會有訓練也不會有飲食計畫，只有每天一項自然活動和自由飲食。這份申請只是告訴我你要去旅行，讓這幾天在你的檢核中算作有正當理由。", "f110_g3_2": "<b>自由飲食：</b>好好享受旅行；先喝水再喝酒，照常吃你的補充品。", "f110_sin_eq_disfrutar": "選擇<b>享受旅行</b>時，我不需要知道你的器材或你會怎麼吃：這幾天你不會有訓練也不會有飲食計畫，只有每天一項自然活動和自由飲食。"}, "zh_cn": {"f110_q_cal": "在日历上点选你旅行的所有日子", "f110_cal_ayuda": "出发、中间的日子和回程：你点的每一天都会被标记。可以用 ‹ › 切换月份。", "f110_medio": "也标记 {f}", "f110_sel": "已标记 {n} 天：{f}", "f110_sel_0": "你还没有标记任何一天。", "f110_b_disfrutar_d": "你为了享受旅行而牺牲进程。这可能会带来一些退步，但有些旅行很值得。", "f110_b_disfrutar_c": "这几天你不会有训练也不会有饮食计划，只有每天一项自然活动和自由饮食。这份申请只是告诉我你要去旅行，让这几天在你的复盘中算作有正当理由。", "f110_b_equilibrio_c": "我会根据你在第 4 步告诉我的内容重新安排你的旅行日：训练会配合你能用的器材，并按你的用餐方式为你安排旅行饮食，有氧减量。", "f110_g2_0": "<b>我会为你加载：</b> 我会根据你在第 4 步告诉我的内容重新安排你的旅行日：训练会配合你能用的器材，并按你的用餐方式为你安排旅行饮食，有氧减量。", "f110_g2_0_ag": "<b>我会为你加载：</b> 我会根据你在第 4 步告诉我的内容重新安排你的旅行日：训练会配合你能用的器材，有氧减量。按用餐地点的饮食指南放在 FitTrack 和 Harbiz 的营养中，不在日程里。", "f110_g3_0": "<b>我会为你加载：</b> 这几天你不会有训练也不会有饮食计划，只有每天一项自然活动和自由饮食。这份申请只是告诉我你要去旅行，让这几天在你的复盘中算作有正当理由。", "f110_g3_2": "<b>自由饮食：</b>好好享受旅行；先喝水再喝酒，照常吃你的补充剂。", "f110_sin_eq_disfrutar": "选择<b>享受旅行</b>时，我不需要知道你的器材或你会怎么吃：这几天你不会有训练也不会有饮食计划，只有每天一项自然活动和自由饮食。"}, "pl": {"f110_q_cal": "Zaznacz w kalendarzu WSZYSTKIE dni, w które będziesz w podróży", "f110_cal_ayuda": "Wyjazd, dni pomiędzy i powrót: każdy dzień, który dotkniesz, zostanie zaznaczony. Miesiąc zmienisz przyciskami ‹ ›.", "f110_medio": "Zaznacz też {f}", "f110_sel": "Zaznaczone dni: {n} — {f}", "f110_sel_0": "Nie zaznaczono jeszcze żadnego dnia.", "f110_b_disfrutar_d": "Poświęcasz swój proces dla przyjemności z podróży. Może to spowodować pewien regres, ale niektóre podróże są tego warte.", "f110_b_disfrutar_c": "w te dni nie będziesz mieć treningu ani diety, tylko codzienną aktywność z naturalnym ruchem i swobodne odżywianie. Tym zgłoszeniem tylko dajesz mi znać, że będziesz w podróży, żeby w twoim podsumowaniu te dni były usprawiedliwione.", "f110_b_equilibrio_c": "przeplanowuję twoje dni podróży według tego, co wskażesz w kroku 4: trening dopasuje się do tego, czym będziesz mieć do ćwiczeń, a ja przygotuję ci dietę podróżną zależnie od tego, jak będziesz jeść, ze skróconym cardio.", "f110_g2_0": "<b>Co ci wgram:</b> przeplanowuję twoje dni podróży według tego, co wskażesz w kroku 4: trening dopasuje się do tego, czym będziesz mieć do ćwiczeń, a ja przygotuję ci dietę podróżną zależnie od tego, jak będziesz jeść, ze skróconym cardio.", "f110_g2_0_ag": "<b>Co ci wgram:</b> przeplanowuję twoje dni podróży według tego, co wskażesz w kroku 4: trening dopasuje się do tego, czym będziesz mieć do ćwiczeń, ze skróconym cardio. Twój przewodnik jedzenia zależnie od miejsca jest w FitTrack i w Odżywianiu w Harbiz, nie w kalendarzu.", "f110_g3_0": "<b>Co ci wgram:</b> w te dni nie będziesz mieć treningu ani diety, tylko codzienną aktywność z naturalnym ruchem i swobodne odżywianie. Tym zgłoszeniem tylko dajesz mi znać, że będziesz w podróży, żeby w twoim podsumowaniu te dni były usprawiedliwione.", "f110_g3_2": "<b>Swobodne odżywianie:</b> ciesz się podróżą; woda przed alkoholem i twoje zwykłe suplementy.", "f110_sin_eq_disfrutar": "Przy <b>Cieszyć się podróżą</b> nie muszę wiedzieć, jaki masz sprzęt ani jak będziesz jeść: w te dni nie będziesz mieć treningu ani diety, tylko codzienną aktywność z naturalnym ruchem i swobodne odżywianie."}, "es": {"f110_b_disfrutar_d": "Sacrificas tu proceso por el disfrute de tu viaje. Esto puede ocasionar algo de retroceso, pero hay viajes que bien lo valen.", "f110_b_disfrutar_d_u": "Sacrifica su proceso por el disfrute de su viaje. Esto puede ocasionar algo de retroceso, pero hay viajes que bien lo valen.", "f110_b_disfrutar_c": "esos días no tendrás rutina ni dieta, solo una actividad diaria de movimiento natural y alimentación libre. Con esta solicitud solo me avisas que estarás de viaje, para que en tu chequeo esos días queden justificados.", "f110_b_disfrutar_c_u": "esos días no tendrá rutina ni dieta, solo una actividad diaria de movimiento natural y alimentación libre. Con esta solicitud solo me avisa que estará de viaje, para que en su chequeo esos días queden justificados.", "f110_b_equilibrio_d": "Lo esencial del plan y disfrutar con medida.", "f110_b_equilibrio_c": "reprogramo tus días de viaje según lo que me indiques en el paso 4: tu rutina se adapta a lo que tendrás para entrenar y te armo una dieta de viaje según cómo vas a comer, con cardio reducido.", "f110_b_equilibrio_c_u": "reprogramo sus días de viaje según lo que me indique en el paso 4: su rutina se adapta a lo que tendrá para entrenar y le armo una dieta de viaje según cómo va a comer, con cardio reducido.", "f110_g2_0": "<b>Lo que te cargo:</b> reprogramo tus días de viaje según lo que me indiques en el paso 4: tu rutina se adapta a lo que tendrás para entrenar y te armo una dieta de viaje según cómo vas a comer, con cardio reducido.", "f110_g2_0_u": "<b>Lo que le cargo:</b> reprogramo sus días de viaje según lo que me indique en el paso 4: su rutina se adapta a lo que tendrá para entrenar y le armo una dieta de viaje según cómo va a comer, con cardio reducido.", "f110_g2_0_ag": "<b>Lo que te cargo:</b> reprogramo tus días de viaje según lo que me indiques en el paso 4: tu rutina se adapta a lo que tendrás para entrenar, con cardio reducido. Tu guía para comer según dónde vas a comer va en FitTrack y en Nutrición de Harbiz, no en la agenda.", "f110_g2_0_ag_u": "<b>Lo que le cargo:</b> reprogramo sus días de viaje según lo que me indique en el paso 4: su rutina se adapta a lo que tendrá para entrenar, con cardio reducido. Su guía para comer según dónde va a comer va en FitTrack y en Nutrición de Harbiz, no en la agenda.", "f110_g3_0": "<b>Lo que te cargo:</b> esos días no tendrás rutina ni dieta, solo una actividad diaria de movimiento natural y alimentación libre. Con esta solicitud solo me avisas que estarás de viaje, para que en tu chequeo esos días queden justificados.", "f110_g3_0_u": "<b>Lo que le cargo:</b> esos días no tendrá rutina ni dieta, solo una actividad diaria de movimiento natural y alimentación libre. Con esta solicitud solo me avisa que estará de viaje, para que en su chequeo esos días queden justificados.", "f110_g3_2": "<b>Alimentación libre:</b> disfruta tu viaje; agua antes que alcohol y tus suplementos de siempre.", "f110_g3_2_u": "<b>Alimentación libre:</b> disfrute su viaje; agua antes que alcohol y sus suplementos de siempre.", "f110_sin_eq_disfrutar": "Con <b>Disfrutar el viaje</b> no necesito saber tu equipo ni cómo vas a comer: esos días no tendrás rutina ni dieta, solo una actividad diaria de movimiento natural y alimentación libre.", "f110_sin_eq_disfrutar_u": "Con <b>Disfrutar el viaje</b> no necesito saber su equipo ni cómo va a comer: esos días no tendrá rutina ni dieta, solo una actividad diaria de movimiento natural y alimentación libre."}};   // 328/337: calendario, tarjetas del paso 1 y guía (11 idiomas; el español también, tú y usted)
+  try{ Object.keys(TR).forEach(function(l){ if (LANGS[l]) Object.keys(TR[l]).forEach(function(k){ LANGS[l][k] = TR[l][k]; }); }); }catch(e){} })();
+function f110Huecos(){
+  var fs = Object.keys(_f110.dias).sort(); if (fs.length < 2) return [];
+  var occ = f110Ocupadas(), hoy = f110Iso(f110Hoy()), out = [];
+  for (var d = f110D(fs[0]); f110Iso(d) < fs[fs.length - 1]; d = new Date(d.getTime() + 864e5)){
+    var iso = f110Iso(d); if (!_f110.dias[iso] && !occ[iso] && iso >= hoy) out.push(iso);
+  }
+  return out;
+}
+function f110Medio(){ f110Keep(function(){ f110Huecos().forEach(function(f){ _f110.dias[f] = 1; }); _f110.err = ''; }); }
+function f110Mes(d){ f110Keep(function(){ _f110.mes = Math.max(0, Math.min(6, (_f110.mes || 0) + d)); }); }
+function f110Cal(){
+  var hoy = f110Iso(f110Hoy()), occ = f110Ocupadas(), max = f110Iso(new Date(f110Hoy().getTime() + 180 * 864e5));
+  var h = f110Hoy(), m0 = new Date(h.getFullYear(), h.getMonth() + (_f110.mes || 0), 1, 12);
+  var hue = {}; f110Huecos().forEach(function(f){ hue[f] = 1; });
+  var sel = Object.keys(_f110.dias).sort(), mano = sel.length ? (f110Huecos().length ? 'medio' : '') : 'dia';
+  var g = '', lun = new Date(2024, 0, 1, 12);
+  for (var w = 0; w < 7; w++) g += '<span class="f110-cal-w">' + f110Esc(new Date(lun.getTime() + w * 864e5).toLocaleDateString(f110Loc(), {weekday: 'narrow'})) + '</span>';
+  for (var v = 0; v < (m0.getDay() + 6) % 7; v++) g += '<span class="f110-cd vacio"></span>';
+  var primero = true;
+  for (var d = new Date(m0); d.getMonth() === m0.getMonth(); d = new Date(d.getTime() + 864e5)){
+    var iso = f110Iso(d), off = iso < hoy || iso > max || !!occ[iso], on = !!_f110.dias[iso];
+    var pon = mano === 'dia' && !off && primero; if (pon) primero = false;
+    g += '<button type="button" class="f110-cd' + (off ? ' off' : '') + (on ? ' on' : '') + (hue[iso] ? ' hue' : '') + '"' + (off ? ' disabled' : '') +
+      ' aria-pressed="' + on + '" data-iso="' + iso + '" onclick="f110Dia(\'' + iso + '\',' + !on + ')">' + d.getDate() + (pon ? '<span class="f110-mano" aria-hidden="true">👆</span>' : '') + '</button>';
+  }
+  var hs = f110Huecos();
+  return '<div class="f110-l">' + f110T('q_cal') + '</div><div class="f110-sub">' + f110T('cal_ayuda') + '</div>' +
+    '<div class="f110-cal" id="f110-cal"><div class="f110-cal-h"><button type="button" aria-label="‹" onclick="f110Mes(-1)"' + (!(_f110.mes > 0) ? ' disabled' : '') + '>‹</button>' +
+    '<b>' + f110Esc((function(x){ return x.charAt(0).toUpperCase() + x.slice(1); })(m0.toLocaleDateString(f110Loc(), {month: 'long', year: 'numeric'}))) + '</b><button type="button" aria-label="›" onclick="f110Mes(1)"' + ((_f110.mes || 0) >= 6 ? ' disabled' : '') + '>›</button></div>' +
+    '<div class="f110-cal-g">' + g + '</div></div>' +
+    (hs.length ? '<button type="button" class="f110-medio" id="f110-medio" onclick="f110Medio()">' + f110T('medio', {f: f110Esc(f110Lista(hs))}) +
+      (mano === 'medio' ? '<span class="f110-mano" aria-hidden="true">👆</span>' : '') + '</button>' : '') +
+    '<div class="f110-selr" id="f110-selr">' + (sel.length ? f110T('sel', {n: sel.length, f: f110Esc(f110Lista(sel))}) : f110T('sel_0')) + '</div>';
+}
 function f110Nuevo(nip){ return {nip: nip || null, sols: {}, ref: null, bal: '', tipo: 'dia', sem: 0, dias: {}, fecha: '', tv: '', tvOtro: '', en: {}, enOtro: '', co: {}, coOtro: '', motivo: '', err: ''}; }
 var _f110 = f110Nuevo();
 function f110Us(){ try{ return typeof r321cUsted === 'function' && r321cUsted(); }catch(e){ return false; } }
@@ -8534,7 +8605,7 @@ function f110Ag(){ try{ return typeof f1Modalidad === 'function' && f1Modalidad(
 // Referencia = el primer día a las 12:00 (hora de los eventos de Harbiz). Con menos, se deja enviar y se guarda urgente: true.
 var F110_ANTICIPA_H = 24;
 function f110Urgente(fechas){ fechas = (fechas || []).slice().sort(); if (!fechas.length) return false; return (f110D(fechas[0]).getTime() - Date.now()) / 36e5 < F110_ANTICIPA_H; }
-function f110FechasSel(){ return _f110.tipo === 'dia' ? (_f110.fecha ? [_f110.fecha] : []) : Object.keys(_f110.dias).sort(); }
+function f110FechasSel(){ return Object.keys(_f110.dias).sort(); }   // 328: siempre los días tocados en el calendario
 function f110Antic(){ return '<div class="f110-antic" id="f110-antic">🕒 ' + f110T('antic') + '</div><div class="f110-urg" id="f110-urg"' + (f110Urgente(f110FechasSel()) ? '' : ' hidden') + '>⚠️ ' + f110T('urg') + '</div>'; }
 function f110PintaUrg(){ var u = document.getElementById('f110-urg'); if (u) u.hidden = !f110Urgente(f110FechasSel()); }
 // Noé 19:40: estados visibles como en «en casa»: Recibida → En preparación → Cargada en Harbiz
@@ -8638,7 +8709,7 @@ function f110Guia(bx, tvx){
   var r = F110_RITMO[tvv], rit = r ? ['r_' + r] : ['r_tranquilo', 'r_aventura', 'r_ciudad'];
   return '<div class="f110-gop f110-gop-' + b + '"><div class="f110-gh">' + f110Balanza(b, 46) + '<b>' + f110T('b_' + b + '_t') + ' · ' + f110T(F110_GT[b]) + '</b></div>' +
     '<p>' + f110T('guia_enfoque') + '</p>' + li(F110_GUIA[b]) +
-    '<div class="f110-gs">' + f110T('ritmo_t') + '</div>' + li(rit) +
+    (b === 'disfrutar' ? '' : '<div class="f110-gs">' + f110T('ritmo_t') + '</div>' + li(rit)) +   // 336: sin rutina, sin «según tu tipo de viaje»
     '<div class="f110-gs">' + f110T('eqj_t') + '</div><p>' + f110T('eqj_d') + '</p>' +
     '<p>' + f110T('g_reg') + '</p><p class="f110-cierre">' + f110T('g_cierre') + '</p></div>';
 }
@@ -8699,8 +8770,7 @@ function f110Hoja(){
     f110Paso(1) + '<div class="f110-sub">' + f110T('bal_s') + '</div><div class="f110-bals" role="radiogroup">' + bal + '</div>' + f110AvisoReto() +
     f110Paso(2) + '<div class="f110-tvs" role="radiogroup">' + tv + '</div>' +
     '<details class="f110-guia" id="f110-guia"' + (_f110.guiaCerrada ? '' : ' open') + ' ontoggle="_f110.guiaCerrada=!this.open"><summary>' + f110T('guia_t') + '</summary>' + f110Guia() + '</details>' +
-    f110Paso(3) + '<div class="f110-seg"><button type="button" class="' + (_f110.tipo === 'dia' ? 'on' : '') + '" onclick="f110Tipo(\'dia\')">' + f110T('dia') + '</button>' +
-      '<button type="button" class="' + (_f110.tipo === 'semana' ? 'on' : '') + '" onclick="f110Tipo(\'semana\')">' + f110T('semana') + '</button></div>' + cuando + f110Antic() +
+    f110Paso(3) + f110Cal() + f110Antic() +
     (f110ConEquipo() ? f110Paso(4) + '<div class="f110-l">' + f110T('q_entreno') + '</div><div class="f110-sub">' + f110T('entreno_s') + '</div><div class="f110-ops" id="f110-en">' + f110Chk(F110_EN, _f110.en, 'en_', 'f110En', 'enOtro', _f110.enOtro) + '</div>' +
     '<div class="f110-l">' + f110T('q_comida') + '</div><div class="f110-sub">' + f110T('comida_s') + '</div><div class="f110-ops" id="f110-co">' + f110Chk(F110_CO, _f110.co, 'co_', 'f110Co', 'coOtro', _f110.coOtro) + '</div>'
       : (_f110.bal ? '<div class="f110-sinpaso4" id="f110-sin-equipo">' + f110T(_f110.bal === 'proceso' ? 'sin_eq_proceso' : 'sin_eq_disfrutar') + '</div>' : '')) +
@@ -8760,9 +8830,9 @@ function f110Enviar(){
   var m = function(ks){ var o = {}; ks.forEach(function(k){ o[k] = true; }); return o; };
   var a = (typeof ALL_ALUMNOS !== 'undefined' && ALL_ALUMNOS[nip]) || {}, mod = '';
   try{ mod = typeof f1Modalidad === 'function' ? f1Modalidad().k : ''; }catch(e){}
-  var sol = {tipo: _f110.tipo, fechas: v.fechas, balanza: _f110.bal, viaje: _f110.tv, viajeOtro: _f110.tv === 'otro' ? String(_f110.tvOtro).trim().slice(0, 120) : '',
+  var sol = {tipo: (v.fechas.length > 1 ? 'semana' : 'dia'), fechas: v.fechas, balanza: _f110.bal, viaje: _f110.tv, viajeOtro: _f110.tv === 'otro' ? String(_f110.tvOtro).trim().slice(0, 120) : '',
     motivo: String(_f110.motivo || '').trim().slice(0, 400), creada: new Date().toISOString(), estado: 'pendiente', idioma: currentLang || 'es', usted: !!f110Us(),
-    modalidad: mod, origen: 'app', v: 1, nombre: a.name || a.nombre || '', urgente: f110Urgente(v.fechas)};
+    modalidad: mod, origen: 'app', v: 2, nombre: a.name || a.nombre || '', urgente: f110Urgente(v.fechas)};   // 328: v2 = los días exactos del calendario
   if (f110ConEquipo()){ sol.entreno = m(v.en); sol.entrenoOtro = _f110.en.otro ? String(_f110.enOtro).trim().slice(0, 120) : '';
     sol.comida = m(v.co); sol.comidaOtro = _f110.co.otro ? String(_f110.coOtro).trim().slice(0, 120) : ''; }
   var id = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -8791,6 +8861,165 @@ function f110Enviar(){
 })();
 
 // ── fin F1.10 ──
+</script>
+<style id="f340-css">
+/* Pedido 340 (Noé 23 nov 19:33): tarjeta «Antes de cada ejercicio, mira tu semana pasada» + flechita de la sección 5 */
+#f340-box{margin:0 0 10px}
+.f340-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:linear-gradient(135deg,#0E7C86,#1E9E62);color:#fff;border:0;border-radius:16px;padding:14px;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(14,124,134,.30)}
+.f340-btn:active{transform:scale(.99)}
+.f340-i{flex:none;width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:23px}
+.f340-bt{flex:1;min-width:0}.f340-bt b{display:block;font-size:15.5px;line-height:1.25}.f340-bt span{display:block;font-size:12.3px;opacity:.95;margin-top:2px;line-height:1.35}
+.f340-g{font-size:24px;opacity:.85}
+.f340-flecha{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 6px;color:var(--teal-dark,#0E6E78);font-size:12.5px;font-weight:700}
+.f340-ar{display:inline-block;font-size:24px;line-height:1;animation:f340baja 1.1s ease-in-out infinite}
+@keyframes f340baja{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(7px);opacity:.55}}
+@media (prefers-reduced-motion: reduce){.f340-ar{animation:none}}
+.f340-msg{margin:6px 0 4px;padding:8px 10px;border-radius:10px;background:#E7F6EE;color:var(--text,#16323A);font-size:13px;line-height:1.5}
+.f1-h.f340-foco{box-shadow:0 0 0 2px var(--teal,#14919B);border-radius:12px}
+.f340-tx{margin:0 0 12px;font-weight:600}
+</style>
+<script id="f340-js">
+// Pedido 340 (Noé 23 nov 19:33) · tarjeta de Entreno: primera de la rutina, justo antes de «Vacaciones y viajes».
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({"es": {"f340_t": "📈 Antes de cada ejercicio, mira tu semana pasada", "f340_s": "Revísalo antes de hacer cada ejercicio durante tu entrenamiento: toca la gráfica 📈 debajo del nombre del ejercicio y mira lo que registraste en cada serie la semana pasada", "f340_herr": "Cada vez que avances a un ejercicio, antes de hacerlo, toca la <b>gráfica 📈</b> que está debajo del nombre del ejercicio y abre el histórico. Ahí ves el <b>peso y las repeticiones de cada serie de la semana anterior</b>: busca superarlas.", "f340_flecha": "Desliza hacia abajo: la gráfica y el histórico", "f340_t_u": "📈 Antes de cada ejercicio, mire su semana pasada", "f340_s_u": "Revíselo antes de hacer cada ejercicio durante su entrenamiento: toque la gráfica 📈 debajo del nombre del ejercicio y mire lo que registró en cada serie la semana pasada", "f340_herr_u": "Cada vez que avance a un ejercicio, antes de hacerlo, toque la <b>gráfica 📈</b> que está debajo del nombre del ejercicio y abra el histórico. Ahí ve el <b>peso y las repeticiones de cada serie de la semana anterior</b>: busque superarlas.", "f340_flecha_u": "Deslice hacia abajo: la gráfica y el histórico"}, "en": {"f340_t": "📈 Before each exercise, check your last week", "f340_s": "Check it before each exercise during your workout: tap the chart 📈 under the exercise name and look at what you logged in each set last week", "f340_herr": "Every time you move on to an exercise, before doing it, tap the <b>chart 📈</b> under the exercise name and open the history. There you see the <b>weight and reps of each set from the previous week</b>: aim to beat them.", "f340_flecha": "Scroll down: the chart and the history"}, "pt": {"f340_t": "📈 Antes de cada exercício, veja sua semana passada", "f340_s": "Confira antes de fazer cada exercício durante o treino: toque no gráfico 📈 abaixo do nome do exercício e veja o que você registrou em cada série na semana passada", "f340_herr": "Cada vez que avançar para um exercício, antes de fazê-lo, toque no <b>gráfico 📈</b> abaixo do nome do exercício e abra o histórico. Ali você vê o <b>peso e as repetições de cada série da semana anterior</b>: tente superá-los.", "f340_flecha": "Deslize para baixo: o gráfico e o histórico"}, "it": {"f340_t": "📈 Prima di ogni esercizio, guarda la tua settimana scorsa", "f340_s": "Controllalo prima di ogni esercizio durante l'allenamento: tocca il grafico 📈 sotto il nome dell'esercizio e guarda cosa hai registrato in ogni serie la settimana scorsa", "f340_herr": "Ogni volta che passi a un esercizio, prima di farlo, tocca il <b>grafico 📈</b> sotto il nome dell'esercizio e apri lo storico. Lì vedi il <b>peso e le ripetizioni di ogni serie della settimana precedente</b>: cerca di superarli.", "f340_flecha": "Scorri verso il basso: il grafico e lo storico"}, "fr": {"f340_t": "📈 Avant chaque exercice, regarde ta semaine dernière", "f340_s": "Regarde-le avant chaque exercice pendant ton entraînement : touche le graphique 📈 sous le nom de l'exercice et regarde ce que tu as noté à chaque série la semaine dernière", "f340_herr": "Chaque fois que tu passes à un exercice, avant de le faire, touche le <b>graphique 📈</b> sous le nom de l'exercice et ouvre l'historique. Tu y vois le <b>poids et les répétitions de chaque série de la semaine précédente</b> : cherche à les dépasser.", "f340_flecha": "Fais défiler vers le bas : le graphique et l'historique"}, "de": {"f340_t": "📈 Vor jeder Übung: Schau dir deine letzte Woche an", "f340_s": "Schau es dir während des Trainings vor jeder Übung an: Tippe auf die Grafik 📈 unter dem Namen der Übung und sieh nach, was du letzte Woche in jedem Satz eingetragen hast", "f340_herr": "Jedes Mal, wenn du zu einer Übung kommst, tippe vorher auf die <b>Grafik 📈</b> unter dem Namen der Übung und öffne den Verlauf. Dort siehst du <b>Gewicht und Wiederholungen jedes Satzes der Vorwoche</b>: Versuche, sie zu übertreffen.", "f340_flecha": "Nach unten scrollen: Grafik und Verlauf"}, "ru": {"f340_t": "📈 Перед каждым упражнением смотри свою прошлую неделю", "f340_s": "Смотри это перед каждым упражнением во время тренировки: нажми на график 📈 под названием упражнения и посмотри, что ты записал(а) в каждом подходе на прошлой неделе", "f340_herr": "Каждый раз, переходя к упражнению, перед его выполнением нажми на <b>график 📈</b> под названием упражнения и открой историю. Там ты видишь <b>вес и повторения каждого подхода прошлой недели</b>: старайся их превзойти.", "f340_flecha": "Прокрути вниз: график и история"}, "ar": {"f340_t": "📈 قبل كل تمرين، انظر إلى أسبوعك الماضي", "f340_s": "راجعه قبل كل تمرين أثناء تدريبك: اضغط على الرسم البياني 📈 تحت اسم التمرين وانظر إلى ما سجّلته في كل مجموعة الأسبوع الماضي", "f340_herr": "في كل مرة تنتقل فيها إلى تمرين، وقبل أن تؤديه، اضغط على <b>الرسم البياني 📈</b> تحت اسم التمرين وافتح السجل. هناك ترى <b>الوزن والتكرارات في كل مجموعة من الأسبوع السابق</b>: حاول أن تتجاوزها.", "f340_flecha": "مرّر إلى الأسفل: الرسم البياني والسجل"}, "zh_tw": {"f340_t": "📈 每個動作之前，先看看你上週的紀錄", "f340_s": "訓練時每個動作開始前都要看：點動作名稱下方的圖表 📈，看看你上週每一組記錄了什麼", "f340_herr": "每次進到一個動作，開始之前，點動作名稱下方的<b>圖表 📈</b>並打開歷史紀錄。在那裡你會看到<b>上週每一組的重量和次數</b>：努力超越它們。", "f340_flecha": "往下滑：圖表和歷史紀錄"}, "zh_cn": {"f340_t": "📈 每个动作之前，先看看你上周的记录", "f340_s": "训练时每个动作开始前都要看：点动作名称下方的图表 📈，看看你上周每一组记录了什么", "f340_herr": "每次进到一个动作，开始之前，点动作名称下方的<b>图表 📈</b>并打开历史记录。在那里你会看到<b>上周每一组的重量和次数</b>：努力超越它们。", "f340_flecha": "往下滑：图表和历史记录"}, "pl": {"f340_t": "📈 Przed każdym ćwiczeniem sprawdź swój poprzedni tydzień", "f340_s": "Sprawdź to przed każdym ćwiczeniem podczas treningu: dotknij wykresu 📈 pod nazwą ćwiczenia i zobacz, co zapisałeś(-aś) w każdej serii w zeszłym tygodniu", "f340_herr": "Za każdym razem, gdy przechodzisz do ćwiczenia, zanim je wykonasz, dotknij <b>wykresu 📈</b> pod nazwą ćwiczenia i otwórz historię. Tam widzisz <b>ciężar i powtórzenia każdej serii z poprzedniego tygodnia</b>: postaraj się je pobić.", "f340_flecha": "Przewiń w dół: wykres i historia"}});
+function f340Pos(ref){
+  var sc = document.getElementById('sc-rutina'); if (!sc) return;
+  var b = document.getElementById('f340-box');
+  if (!b){ b = document.createElement('div'); b.id = 'f340-box'; }
+  var antes = ref || document.getElementById('f110-box');
+  if (antes && antes.parentNode === sc){ if (b.nextSibling !== antes || b.parentNode !== sc) sc.insertBefore(b, antes); }
+  else if (b.parentNode !== sc) sc.insertBefore(b, sc.firstChild);
+  if (!currentAlumno){ b.innerHTML = ''; return; }
+  b.innerHTML = '<button type="button" class="f340-btn" id="f340-btn" onclick="f340Abrir()"><span class="f340-i" aria-hidden="true">📈</span>' +
+    '<span class="f340-bt"><b>' + f1T('f340_t').replace(/^📈\s*/, '') + '</b><span>' + f1T('f340_s') + '</span></span><span class="f340-g" aria-hidden="true">›</span></button>';
+}
+function f340Abrir(){   // Noé 19:39: su propia pestaña
+  var o = f1Ov('f340-ov'), L = (LANGS[currentLang] || {}), dir = L.dir || 'ltr';
+  o.innerHTML = '<div class="f1-sh" role="dialog" aria-modal="true" aria-labelledby="f340-h" dir="' + dir + '"><div class="f1-hdl"></div>' +
+    '<h3 id="f340-h">' + f1T('f340_t') + '</h3><div class="f340-msg f340-tx">' + f1T('f340_s') + '</div>' +
+    f1HerrBloque(true) + f1Prog5(true) +
+    '<button class="f1-btn" onclick="f1Cerrar(\'f340-ov\')">' + f1T('f1r_cerrar') + '</button></div>';
+  o.classList.add('on');
+  var sh = o.querySelector('.f1-sh'); if (sh) sh.scrollTop = 0;
+}
+try{ var _f340p = f110Pos; f110Pos = function(box){ var r = _f340p.apply(this, arguments); try{ f340Pos(box); }catch(e){} return r; }; }catch(e){}
+try{ f340Pos(); }catch(e){}
+</script>
+<style id="f352-css">
+/* Pedido 352 (Noé 26 nov): en Entreno, arriba el estado de aprobaciones; las 4 tarjetas informativas en mosaico 2×2 */
+#f352-top{margin:0 0 10px}
+.f352-ap{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:0;border-radius:16px;padding:14px;font-family:inherit;cursor:pointer;color:#fff}
+.f352-ap.pend{background:linear-gradient(135deg,#B42318,#E8590C);box-shadow:0 4px 14px rgba(180,35,24,.28)}
+.f352-ap.ok{background:linear-gradient(135deg,#127A45,#1E9E62);box-shadow:0 4px 14px rgba(18,122,69,.25);cursor:default}
+.f352-ap:active{transform:scale(.99)}.f352-ap.ok:active{transform:none}
+.f352-ai{flex:none;font-size:28px;line-height:1}
+.f352-at{flex:1;min-width:0}.f352-at b{display:block;font-size:15.5px;line-height:1.25}.f352-at span{display:block;font-size:12.5px;opacity:.95;margin-top:3px;line-height:1.35}
+.f352-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.3);margin-top:7px;overflow:hidden}.f352-bar i{display:block;height:100%;background:#fff;border-radius:99px}
+.f352-g{font-size:24px;opacity:.85}
+.f352-tipo{display:inline-block!important;align-self:flex-start;font-size:11.5px!important;font-weight:700;background:rgba(255,255,255,.22);border-radius:99px;padding:2px 9px;margin:0 0 5px!important;opacity:1!important}
+.device.f352-arr #tipo-revision-banner{display:none!important}
+#f352-top+#no-aplica-banner{margin-top:0;margin-bottom:12px}
+#f352-mos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.f352-t{display:flex;flex-direction:row;align-items:flex-start;gap:7px;min-height:0;text-align:start;border-radius:14px;padding:10px 11px;font-family:inherit;cursor:pointer;border:1.5px solid transparent;min-width:0}
+.f352-t:active{transform:scale(.98)}
+.f352-t .ic{font-size:18px;line-height:1.1;flex:none}.f352-t b{font-size:12.8px;line-height:1.25;overflow-wrap:anywhere}
+.f352-t small{display:block;font-size:11.2px;line-height:1.35;opacity:.92;font-weight:500;overflow-wrap:anywhere}
+.f352-t .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f352-can{background:var(--teal-xlight);border-color:var(--teal);color:var(--teal-dark)}
+.f352-reg{background:#FFF6EC;border-color:#E8A23A;color:#9A5B00}
+.f352-sem{background:linear-gradient(135deg,#0E7C86,#1E9E62);color:#fff}
+.f352-via{background:linear-gradient(135deg,#C2410C,#F08C00);color:#fff}
+.device.f352:not(.modo-chq):not(.modo-nut):not(.modo-farma):not(.modo-md):not(.modo-rt) #r278-bar,
+.device.f352:not(.modo-chq):not(.modo-nut):not(.modo-farma):not(.modo-md):not(.modo-rt) #f1r-bar,
+.device.f352 #f340-box,.device.f352 #f110-btn,.device.f352 #f19-btn{display:none!important}
+.f352-casa{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0;background:linear-gradient(135deg,#0E6E78,#14919B);color:#fff;gap:10px}
+.f352-foco{animation:f352foco 1.6s ease}
+@keyframes f352foco{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px var(--teal,#14919B)}}
+@media (prefers-reduced-motion: reduce){.f352-foco{animation:none}}
+</style>
+<script id="f352-js">
+// ══ Pedido 352 (Noé 26 nov 2026): la aprobación del entrenamiento vuelve a ser protagonista en la pestaña Rutina ══
+// 1) Hasta arriba: «🎥 N ejercicios en revisión: envía tu video» (toca → baja a la rutina, al primer día con pendientes)
+//    o «✅ Todo aprobado». Solo con revisión asignada activa (regla 357); mismo cálculo que la tarjeta de aprobación.
+// 2) «¿Por dónde me comunico…?», «¿Cómo registro…?», «Antes de cada ejercicio…» y «Vacaciones y viajes» en mosaico 2×2;
+//    «🏠 Solicitar entrenamiento en casa» va debajo, a lo ancho y compacta
+//    (cada cuadro abre lo mismo que su tarjeta). En Mis chequeos / Nutrición la barra de comunicación sigue igual.
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({
+"es":{"f352_can_s": "WhatsApp · Bitácora · FitTrack · Grupo", "f352_reg_s": "Ver más · Historial · Marcas · Calculadora", "f352_sem_s": "Toca la gráfica 📈 de cada ejercicio", "f352_via_s": "Armo tus pesas, cardio y dieta de esos días", "f352_casa_s": "¿No puedes ir al gym? Te lo cargo en Harbiz", "f352_sem_s_u": "Toque la gráfica 📈 de cada ejercicio", "f352_via_s_u": "Armo sus pesas, cardio y dieta de esos días", "f352_casa_s_u": "¿No puede ir al gym? Se lo cargo en Harbiz","f352_casa":"Solicitar entrenamiento en casa","f352_p1":"1 ejercicio en revisión: envía tu video","f352_pn":"{n} ejercicios en revisión: envía tu video","f352_ps":"{a} de {t} aprobados · {p} % · Toca para ver cuáles",
+ "f352_ok":"Todo aprobado","f352_oks":"Tus {t} ejercicios en revisión ya están aprobados",
+ "f352_p1_u":"1 ejercicio en revisión: envíe su video","f352_pn_u":"{n} ejercicios en revisión: envíe su video","f352_ps_u":"{a} de {t} aprobados · {p} % · Toque para ver cuáles","f352_oks_u":"Sus {t} ejercicios en revisión ya están aprobados",
+ "f352_can":"¿Por dónde me comunico?","f352_reg":"¿Cómo registro mi entreno?","f352_sem":"Mira tu semana pasada","f352_sem_u":"Mire su semana pasada","f352_via":"Vacaciones y viajes"},
+"en":{"f352_can_s": "WhatsApp · Log · FitTrack · Group", "f352_reg_s": "See more · History · Records · Calculator", "f352_sem_s": "Tap the 📈 chart on each exercise", "f352_via_s": "I set your weights, cardio and diet for those days", "f352_casa_s": "Can't make it to the gym? I'll load it in Harbiz","f352_casa":"Request a home workout","f352_p1":"1 exercise under review: send your video","f352_pn":"{n} exercises under review: send your video","f352_ps":"{a} of {t} approved · {p}% · Tap to see which","f352_ok":"All approved","f352_oks":"Your {t} exercises under review are all approved","f352_can":"How do I reach my coach?","f352_reg":"How do I log my workout?","f352_sem":"Check last week","f352_via":"Vacations and trips"},
+"pt":{"f352_can_s": "WhatsApp · Diário · FitTrack · Grupo", "f352_reg_s": "Ver mais · Histórico · Marcas · Calculadora", "f352_sem_s": "Toque no gráfico 📈 de cada exercício", "f352_via_s": "Monto seus pesos, cardio e dieta desses dias", "f352_casa_s": "Não pode ir à academia? Carrego no Harbiz","f352_casa":"Pedir treino em casa","f352_p1":"1 exercício em revisão: envie seu vídeo","f352_pn":"{n} exercícios em revisão: envie seu vídeo","f352_ps":"{a} de {t} aprovados · {p} % · Toque para ver quais","f352_ok":"Tudo aprovado","f352_oks":"Seus {t} exercícios em revisão já estão aprovados","f352_can":"Como falo com meu coach?","f352_reg":"Como registro meu treino?","f352_sem":"Veja sua semana passada","f352_via":"Férias e viagens"},
+"it":{"f352_can_s": "WhatsApp · Diario · FitTrack · Gruppo", "f352_reg_s": "Altro · Storico · Record · Calcolatrice", "f352_sem_s": "Tocca il grafico 📈 di ogni esercizio", "f352_via_s": "Preparo pesi, cardio e dieta di quei giorni", "f352_casa_s": "Non puoi andare in palestra? Lo carico su Harbiz","f352_casa":"Chiedi allenamento a casa","f352_p1":"1 esercizio in revisione: invia il tuo video","f352_pn":"{n} esercizi in revisione: invia il tuo video","f352_ps":"{a} di {t} approvati · {p}% · Tocca per vedere quali","f352_ok":"Tutto approvato","f352_oks":"I tuoi {t} esercizi in revisione sono già approvati","f352_can":"Come contatto il mio coach?","f352_reg":"Come registro l'allenamento?","f352_sem":"Guarda la settimana scorsa","f352_via":"Vacanze e viaggi"},
+"fr":{"f352_can_s": "WhatsApp · Journal · FitTrack · Groupe", "f352_reg_s": "Plus · Historique · Records · Calculatrice", "f352_sem_s": "Touche le graphique 📈 de chaque exercice", "f352_via_s": "Je prépare poids, cardio et diète de ces jours", "f352_casa_s": "Pas de salle ? Je le charge dans Harbiz","f352_casa":"Demander un entraînement à la maison","f352_p1":"1 exercice en révision : envoie ta vidéo","f352_pn":"{n} exercices en révision : envoie ta vidéo","f352_ps":"{a} sur {t} approuvés · {p} % · Touche pour voir lesquels","f352_ok":"Tout est approuvé","f352_oks":"Tes {t} exercices en révision sont déjà approuvés","f352_can":"Comment joindre mon coach ?","f352_reg":"Comment noter mon entraînement ?","f352_sem":"Regarde ta semaine passée","f352_via":"Vacances et voyages"},
+"de":{"f352_can_s": "WhatsApp · Tagebuch · FitTrack · Gruppe", "f352_reg_s": "Mehr · Verlauf · Rekorde · Rechner", "f352_sem_s": "Tippe auf die 📈-Grafik jeder Übung", "f352_via_s": "Ich plane Gewichte, Cardio und Diät dieser Tage", "f352_casa_s": "Kein Gym? Ich lade es in Harbiz","f352_casa":"Training für zu Hause anfragen","f352_p1":"1 Übung in Prüfung: schick dein Video","f352_pn":"{n} Übungen in Prüfung: schick dein Video","f352_ps":"{a} von {t} freigegeben · {p} % · Tippe, um sie zu sehen","f352_ok":"Alles freigegeben","f352_oks":"Deine {t} Übungen in Prüfung sind schon freigegeben","f352_can":"Wie erreiche ich meinen Coach?","f352_reg":"Wie trage ich mein Training ein?","f352_sem":"Schau dir letzte Woche an","f352_via":"Urlaub und Reisen"},
+"ru":{"f352_can_s": "WhatsApp · Дневник · FitTrack · Группа", "f352_reg_s": "Ещё · История · Рекорды · Калькулятор", "f352_sem_s": "Нажми на график 📈 у каждого упражнения", "f352_via_s": "Составлю веса, кардио и питание на эти дни", "f352_casa_s": "Не можешь в зал? Загружу в Harbiz","f352_casa":"Запросить тренировку дома","f352_p1":"1 упражнение на проверке: отправь видео","f352_pn":"Упражнений на проверке: {n}. Отправь видео","f352_ps":"Одобрено {a} из {t} · {p}% · Нажми, чтобы увидеть какие","f352_ok":"Всё одобрено","f352_oks":"Все {t} упражнения на проверке уже одобрены","f352_can":"Как связаться с тренером?","f352_reg":"Как записать тренировку?","f352_sem":"Посмотри прошлую неделю","f352_via":"Отпуск и поездки"},
+"ar":{"f352_can_s": "واتساب · السجل · FitTrack · المجموعة", "f352_reg_s": "المزيد · السجل · الأرقام · الحاسبة", "f352_sem_s": "اضغط على الرسم 📈 لكل تمرين", "f352_via_s": "أجهّز أوزانك وكارديو وغذاء تلك الأيام", "f352_casa_s": "لا تستطيع الذهاب للنادي؟ أحمّله في Harbiz","f352_casa":"طلب تمرين في المنزل","f352_p1":"تمرين واحد قيد المراجعة: أرسل الفيديو","f352_pn":"{n} تمارين قيد المراجعة: أرسل الفيديو","f352_ps":"تمت الموافقة على {a} من {t} · {p}٪ · اضغط لترى أيّها","f352_ok":"تمت الموافقة على الكل","f352_oks":"تمت الموافقة على تمارينك الـ{t} قيد المراجعة","f352_can":"كيف أتواصل مع مدربي؟","f352_reg":"كيف أسجّل تمريني؟","f352_sem":"راجع أسبوعك الماضي","f352_via":"العطلات والسفر"},
+"zh_tw":{"f352_can_s": "WhatsApp · 日誌 · FitTrack · 群組", "f352_reg_s": "更多 · 歷史 · 紀錄 · 計算機", "f352_sem_s": "點每個動作的 📈 圖表", "f352_via_s": "我幫你排好那幾天的重量、有氧和飲食", "f352_casa_s": "去不了健身房？我在 Harbiz 幫你排","f352_casa":"申請居家訓練","f352_p1":"1 個動作審核中：請傳影片","f352_pn":"{n} 個動作審核中：請傳影片","f352_ps":"已核准 {a}/{t} · {p}% · 點一下看是哪些","f352_ok":"全部核准","f352_oks":"你審核中的 {t} 個動作都已核准","f352_can":"怎麼聯絡教練？","f352_reg":"怎麼記錄訓練？","f352_sem":"看看上週紀錄","f352_via":"假期與旅行"},
+"zh_cn":{"f352_can_s": "WhatsApp · 日志 · FitTrack · 群组", "f352_reg_s": "更多 · 历史 · 纪录 · 计算器", "f352_sem_s": "点每个动作的 📈 图表", "f352_via_s": "我帮你排好那几天的重量、有氧和饮食", "f352_casa_s": "去不了健身房？我在 Harbiz 帮你排","f352_casa":"申请居家训练","f352_p1":"1 个动作审核中：请发视频","f352_pn":"{n} 个动作审核中：请发视频","f352_ps":"已批准 {a}/{t} · {p}% · 点一下看是哪些","f352_ok":"全部批准","f352_oks":"你审核中的 {t} 个动作都已批准","f352_can":"怎么联系教练？","f352_reg":"怎么记录训练？","f352_sem":"看看上周记录","f352_via":"假期与旅行"},
+"pl":{"f352_can_s": "WhatsApp · Dziennik · FitTrack · Grupa", "f352_reg_s": "Więcej · Historia · Rekordy · Kalkulator", "f352_sem_s": "Dotknij wykresu 📈 przy każdym ćwiczeniu", "f352_via_s": "Ułożę ciężary, cardio i dietę na te dni", "f352_casa_s": "Nie możesz na siłownię? Wgram to w Harbiz","f352_casa":"Poproś o trening w domu","f352_p1":"1 ćwiczenie do oceny: wyślij wideo","f352_pn":"Ćwiczenia do oceny: {n}. Wyślij wideo","f352_ps":"Zatwierdzone {a} z {t} · {p}% · Dotknij, aby zobaczyć które","f352_ok":"Wszystko zatwierdzone","f352_oks":"Twoje {t} ćwiczenia do oceny są już zatwierdzone","f352_can":"Jak skontaktować się z trenerem?","f352_reg":"Jak zapisać trening?","f352_sem":"Zobacz zeszły tydzień","f352_via":"Urlop i podróże"}
+});
+var F352_DIAS=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+function f352Estado(){
+  var a=(typeof ALL_ALUMNOS!=='undefined' && currentAlumno && ALL_ALUMNOS[currentAlumno])||null;
+  if(!a) return null;
+  try{ if(esNoAplicaAlumno()) return null; }catch(e){}
+  try{ if(!r357Rev(a)) return null; }catch(e){ return null; }
+  var tot=0, apr=0, pen=0, dia=null;
+  F352_DIAS.forEach(function(d){ getRutinaDia(d).filter(_enRev).forEach(function(e){ tot++; if(e.s==='green') apr++; else { pen++; if(!dia) dia=d; } }); });
+  if(!tot) return null;
+  var p=0; try{ p=calcAprobGeneral(); }catch(e){ p=Math.round(apr*100/tot); }
+  if(p>=100){ pen=0; apr=tot; }
+  return {tot:tot, apr:apr, pen:pen, p:p, dia:dia};
+}
+function f352IrRutina(dia){
+  var tabs=document.querySelectorAll('#sc-rutina .day-tabs .day-tab'), i=F352_DIAS.indexOf(dia);
+  if(i>=0 && tabs[i]) try{ selDay(tabs[i], dia); }catch(e){}
+  var tt=document.getElementById('rut-title'); if(tt) tt.scrollIntoView({behavior:'smooth', block:'start'});
+  var ex=document.getElementById('exercises-card'); if(ex){ ex.classList.remove('f352-foco'); void ex.offsetWidth; ex.classList.add('f352-foco'); }
+}
+function f352Pintar(){
+  var sc=document.getElementById('sc-rutina'), d=document.querySelector('.device'); if(!sc) return;
+  var top=document.getElementById('f352-top'), mos=document.getElementById('f352-mos');
+  if(!top){ top=document.createElement('div'); top.id='f352-top'; }
+  if(!mos){ mos=document.createElement('div'); mos.id='f352-mos'; }
+  if(top.parentNode!==sc || sc.firstChild!==top) sc.insertBefore(top, sc.firstChild);
+  var _na=document.getElementById('no-aplica-banner');
+  if(mos.parentNode!==sc || !(mos.previousSibling===top || (mos.previousSibling===_na && _na.previousSibling===top))) sc.insertBefore(mos, top.nextSibling);
+  if(!currentAlumno){ top.innerHTML=''; mos.innerHTML=''; if(d) d.classList.remove('f352'); return; }
+  var E=f352Estado();
+  if(!E){ top.innerHTML=''; top.style.display='none'; }
+  else{
+    top.style.display='';
+    var v={n:E.pen, a:E.apr, t:E.tot, p:E.p};
+    // Noé 09:4x: la etiqueta del tipo de revisión va dentro de esta tarjeta (ya no debajo de «Mi rutina semanal»)
+    var tr=(ALL_ALUMNOS[currentAlumno]||{}).tipoRevision, kt=tr==='ingreso'?'rut_tipo_ingreso':tr==='nivel'?'rut_tipo_nivel':tr==='rendimiento'?'rut_tipo_rendimiento':null;
+    var chip=kt?'<span class="f352-tipo">'+t(kt)+'</span>':'';
+    top.innerHTML = E.pen>0
+      ? '<button type="button" class="f352-ap pend" id="f352-ap" onclick="f352IrRutina(\''+E.dia+'\')"><span class="f352-ai" aria-hidden="true">🎥</span><span class="f352-at">'+chip+'<b>'+f1T(E.pen===1?'f352_p1':'f352_pn',v)+'</b><span>'+f1T('f352_ps',v)+'</span><span class="f352-bar"><i style="width:'+Math.max(0,Math.min(100,E.p))+'%"></i></span></span><span class="f352-g" aria-hidden="true">›</span></button>'
+      : '<div class="f352-ap ok" id="f352-ap" role="status"><span class="f352-ai" aria-hidden="true">✅</span><span class="f352-at">'+chip+'<b>'+f1T('f352_ok',v)+'</b><span>'+f1T('f352_oks',v)+'</span></span></div>';
+  }
+  if(d) d.classList.toggle('f352-arr', !!E);
+  // Noé 09:4x: sin revisión, el aviso «Por el momento NO se te están solicitando videos» sube arriba del mosaico
+  var na=document.getElementById('no-aplica-banner'); if(na && na.parentNode===sc && top.nextSibling!==na) sc.insertBefore(na, mos);
+  var oc=false; try{ oc=_r278Oculto(); }catch(e){}
+  var via=(typeof F110_VISIBLE==='undefined' || F110_VISIBLE);
+  var T=[];
+  // Noé 09:29: cada cuadro lleva título y descripción; Noé 09:38: título y descripción cortos para que el mosaico ocupe menos
+  if(!oc) T.push(['can','💬','r278Canales()']);
+  T.push(['reg','📝','f1Registro()']);
+  T.push(['sem','📈','f340Abrir()']);
+  if(via) T.push(['via','✈️','f110Abrir()']);
+  if(typeof f19Abrir==='function') T.push(['casa','🏠','f19Abrir()']);
+  mos.innerHTML=T.map(function(x){ var d=f1T('f352_'+x[0]+'_s'); return '<button type="button" class="f352-t f352-'+x[0]+'" id="f352-'+x[0]+'" onclick="'+x[2]+'"><span class="ic" aria-hidden="true">'+x[1]+'</span><span class="tx"><b>'+f1T('f352_'+x[0])+'</b>'+(d?'<small>'+d+'</small>':'')+'</span></button>'; }).join('');
+  if(d) d.classList.add('f352');
+}
+(function(){
+  ['renderExercises','renderAprobPorDia','f1PintarFijos','f110Pintar','f19Pintar','onLangChange'].forEach(function(n){
+    try{ var o=window[n]; if(typeof o!=='function') return; window[n]=function(){ var r=o.apply(this,arguments); try{ f352Pintar(); }catch(e){} return r; }; }catch(e){}
+  });
+  try{ f352Pintar(); }catch(e){}
+})();
 </script>
 </body>
 </html>
