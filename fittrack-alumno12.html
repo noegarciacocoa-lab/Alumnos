@@ -8229,7 +8229,7 @@ function f19Wd(iso){ return (f19D(iso).getDay() + 6) % 7; }                 // 0
 // Regla 463 (Noé 19:43): casa se pide con ≥ 12 h de anticipación (ideal el día anterior); se carga en máximo 1 h.
 // Referencia = el día pedido a las 12:00 (hora de los eventos de Harbiz) → pedir el mismo día = urgente. Se deja enviar, con urgente: true.
 var F19_ANTICIPA_H = 12;
-function f19FechasSel(){ return _f19.tipo === 'dia' ? (_f19.fecha ? [_f19.fecha] : []) : Object.keys(_f19.dias).sort(); }
+function f19FechasSel(){ return Object.keys(_f19.dias).sort(); }   // Noé 26 nov 10:49: solo el calendario
 function f19Urgente(fechas){ fechas = (fechas || []).slice().sort(); if (!fechas.length) return false; return (f19D(fechas[0]).getTime() - Date.now()) / 36e5 < F19_ANTICIPA_H; }
 function f19Antic(){ return '<div class="f19-antic" id="f19-antic">🕒 ' + f19T('f19_antic') + '</div><div class="f19-urg" id="f19-urg"' + (f19Urgente(f19FechasSel()) ? '' : ' hidden') + '>⚠️ ' + f19T('f19_urg') + '</div>'; }
 function f19Rutina(iso){ try{ var ex = getRutinaDia(F19_DIAS[f19Wd(iso)]) || []; return ex; }catch(e){ return []; } }
@@ -8287,7 +8287,7 @@ function f19Abrir(){
   if (!prev){ var u = f19Lista3()[0]; if (u) prev = {eq: u.equipo || {}, pesos: u.pesos || {}, otro: u.otroTexto || ''}; }
   _f19.eq = Object.assign({}, (prev && prev.eq) || {}); _f19.pesos = Object.assign({}, (prev && prev.pesos) || {}); _f19.otro = (prev && prev.otro) || '';
   _f19.precargado = !!(prev && Object.keys(_f19.eq).some(function(k){ return _f19.eq[k]; }));
-  _f19.tipo = 'dia'; _f19.sem = 0; _f19.dias = {}; _f19.motivo = ''; _f19.err = '';
+  _f19.tipo = 'dias'; _f19.sem = 0; _f19.mes = 0; _f19.dias = {}; _f19.motivo = ''; _f19.err = '';
   var m = f19Iso(new Date(f19Hoy().getTime() + 864e5)); _f19.fecha = m;
   f19Hoja(); var o = f19Ov(); o.classList.add('on'); var sh = o.querySelector('.f19-sh'); if (sh) sh.scrollTop = 0;
 }
@@ -8295,22 +8295,7 @@ function f19Lunes(sem){ var d = f19Hoy(); d.setDate(d.getDate() - ((d.getDay() +
 function f19Hoja(){
   var o = f19Ov(), dir = (LANGS[currentLang] || {}).dir || 'ltr', hoy = f19Iso(f19Hoy()), occ = f19FechasOcupadas();
   var max = f19Iso(new Date(f19Hoy().getTime() + 28 * 864e5));
-  var cuando = '';
-  if (_f19.tipo === 'dia'){
-    var ex = f19Rutina(_f19.fecha);
-    cuando = '<label class="f19-l" for="f19-fecha">' + f19T('f19_q_dia') + '</label><input type="date" id="f19-fecha" class="f19-in" min="' + hoy + '" max="' + max + '" value="' + f19Esc(_f19.fecha) + '" onchange="_f19.fecha=this.value;f19Hoja()">' +
-      '<div class="f19-rut">' + (ex.length ? f19T('f19_te_toca', {r: f19Esc(ex.slice(0, 3).map(function(e){ return e.name; }).join(' · ') + (ex.length > 3 ? ' …' : ''))}) : f19T('f19_descanso')) + '</div>';
-  } else {
-    var lun = f19Lunes(_f19.sem), ds = '';
-    for (var i = 0; i < 7; i++){
-      var d = new Date(lun.getTime() + i * 864e5), iso = f19Iso(d), pas = iso < hoy, ocu = !!occ[iso], n = f19Rutina(iso).length;
-      ds += '<label class="f19-dia' + (pas || ocu ? ' off' : '') + (_f19.dias[iso] ? ' on' : '') + '"><input type="checkbox"' + (pas || ocu ? ' disabled' : '') + (_f19.dias[iso] ? ' checked' : '') +
-        ' onchange="f19Dia(\'' + iso + '\',this.checked)"><b>' + f19Esc(d.toLocaleDateString(f19Loc(), {weekday: 'short'})) + '</b><span>' + d.getDate() + '</span><i>' + (n ? '🏋️' : '—') + '</i></label>';
-    }
-    cuando = '<div class="f19-l">' + f19T('f19_q_semana') + '</div><div class="f19-seg sm"><button type="button" class="' + (_f19.sem === 0 ? 'on' : '') + '" onclick="f19Sem(0)">' + f19T('f19_esta') + '</button>' +
-      '<button type="button" class="' + (_f19.sem === 1 ? 'on' : '') + '" onclick="f19Sem(1)">' + f19T('f19_prox') + '</button></div>' +
-      '<div class="f19-l">' + f19T('f19_q_dias') + '</div><div class="f19-dias">' + ds + '</div><div class="f19-rut">' + f19T('f19_dias_ayuda') + '</div>';
-  }
+  var cuando = f19Cal();   // Noé 26 nov 10:49: solo el calendario, días con pesas de gimnasio, desde mañana
   var eq = F19_EQ.map(function(e){
     var k = e[0], on = !!_f19.eq[k];
     var extra = (on && F19_PESO[k]) ? '<input class="f19-in f19-peso" placeholder="' + f19Esc(f19T('f19_peso_ph')) + '" value="' + f19Esc(_f19.pesos[k] || '') + '" oninput="_f19.pesos[\'' + k + '\']=this.value">' :
@@ -8320,8 +8305,7 @@ function f19Hoja(){
   o.innerHTML = '<div class="f19-sh" role="dialog" aria-modal="true" aria-labelledby="f19-t" dir="' + dir + '"><div class="f19-hdl"></div>' +
     '<h3 id="f19-t">' + f19T('f19_t') + '</h3>' +
     '<div class="f19-exp">' + f19T('f19_exp') + '</div>' +
-    '<div class="f19-l">' + f19T('f19_q_cuando') + '</div><div class="f19-seg"><button type="button" class="' + (_f19.tipo === 'dia' ? 'on' : '') + '" onclick="f19Tipo(\'dia\')">' + f19T('f19_dia') + '</button>' +
-      '<button type="button" class="' + (_f19.tipo === 'semana' ? 'on' : '') + '" onclick="f19Tipo(\'semana\')">' + f19T('f19_semana') + '</button></div>' + cuando + f19Antic() +
+    cuando + f19Antic() +
     '<div class="f19-l">' + f19T('f19_q_equipo') + '</div><div class="f19-sub">' + f19T('f19_equipo_s') + (_f19.precargado ? ' ' + f19T('f19_precargado') : '') + '</div><div class="f19-eqs">' + eq + '</div>' +
     '<label class="f19-l" for="f19-mot">' + f19T('f19_q_motivo') + '</label><textarea id="f19-mot" class="f19-in" rows="2" maxlength="300" placeholder="' + f19Esc(f19T('f19_motivo_ph')) + '" oninput="_f19.motivo=this.value">' + f19Esc(_f19.motivo) + '</textarea>' +
     '<div class="f19-err" id="f19-err"' + (_f19.err ? '' : ' hidden') + '>' + (_f19.err || '') + '</div>' +
@@ -9020,6 +9004,31 @@ function f352Pintar(){
   });
   try{ f352Pintar(); }catch(e){}
 })();
+</script>
+<script id="f19cal-js">
+// ══ Noé 26 nov 10:49 · «Solicitar entrenamiento en casa»: solo el calendario (como Vacaciones y viajes). Se habilitan SOLO los días
+// con pesas de gimnasio programadas (su rutina de ese día de la semana) y desde mañana (hoy no). Manita 👆 en el primer día que se
+// puede tocar. Mismos estilos del calendario de viajes (.f110-cal). ══
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({"es": {"f19_q_cal": "Toca en el calendario los días que vas a entrenar en casa", "f19_cal_ayuda": "Solo puedes tocar los días en los que tienes pesas de gimnasio programadas, a partir de mañana. Puedes cambiar de mes con ‹ ›.", "f19_sel": "{n} día(s) marcados: {f}", "f19_sel_0": "Todavía no marcas ningún día.", "f19_q_cal_u": "Toque en el calendario los días que va a entrenar en casa", "f19_cal_ayuda_u": "Solo puede tocar los días en los que tiene pesas de gimnasio programadas, a partir de mañana. Puede cambiar de mes con ‹ ›.", "f19_sel_0_u": "Todavía no marca ningún día."}, "en": {"f19_q_cal": "Tap on the calendar the days you will train at home", "f19_cal_ayuda": "You can only tap the days with gym weights scheduled, starting tomorrow. Change month with ‹ ›.", "f19_sel": "{n} day(s) marked: {f}", "f19_sel_0": "You haven't marked any day yet."}, "pt": {"f19_q_cal": "Toque no calendário os dias em que vai treinar em casa", "f19_cal_ayuda": "Só pode tocar os dias com musculação programada na academia, a partir de amanhã. Mude de mês com ‹ ›.", "f19_sel": "{n} dia(s) marcados: {f}", "f19_sel_0": "Você ainda não marcou nenhum dia."}, "it": {"f19_q_cal": "Tocca sul calendario i giorni in cui ti allenerai a casa", "f19_cal_ayuda": "Puoi toccare solo i giorni con pesi in palestra programmati, da domani. Cambia mese con ‹ ›.", "f19_sel": "{n} giorno/i segnati: {f}", "f19_sel_0": "Non hai ancora segnato nessun giorno."}, "fr": {"f19_q_cal": "Touche dans le calendrier les jours où tu t'entraîneras à la maison", "f19_cal_ayuda": "Tu ne peux toucher que les jours avec musculation en salle prévue, à partir de demain. Change de mois avec ‹ ›.", "f19_sel": "{n} jour(s) marqués : {f}", "f19_sel_0": "Tu n'as encore marqué aucun jour."}, "de": {"f19_q_cal": "Tippe im Kalender die Tage an, an denen du zu Hause trainierst", "f19_cal_ayuda": "Du kannst nur Tage mit geplantem Krafttraining im Studio antippen, ab morgen. Monat wechseln mit ‹ ›.", "f19_sel": "{n} Tag(e) markiert: {f}", "f19_sel_0": "Du hast noch keinen Tag markiert."}, "ru": {"f19_q_cal": "Отметь в календаре дни, когда будешь тренироваться дома", "f19_cal_ayuda": "Можно отметить только дни с запланированной силовой в зале, начиная с завтра. Месяц меняется кнопками ‹ ›.", "f19_sel": "Отмечено дней: {n} — {f}", "f19_sel_0": "Ты ещё не отметил ни одного дня."}, "ar": {"f19_q_cal": "اضغط في التقويم على الأيام التي ستتمرن فيها في المنزل", "f19_cal_ayuda": "يمكنك فقط اختيار الأيام التي فيها تمارين أوزان مبرمجة في النادي، ابتداءً من الغد. غيّر الشهر بـ ‹ ›.", "f19_sel": "الأيام المحددة ({n}): {f}", "f19_sel_0": "لم تحدد أي يوم بعد."}, "zh_tw": {"f19_q_cal": "在日曆上點選你要在家訓練的日子", "f19_cal_ayuda": "只能點選有排定健身房重量訓練的日子，從明天開始。用 ‹ › 切換月份。", "f19_sel": "已選 {n} 天：{f}", "f19_sel_0": "你還沒有選任何一天。"}, "zh_cn": {"f19_q_cal": "在日历上点选你要在家训练的日子", "f19_cal_ayuda": "只能点选有安排健身房力量训练的日子，从明天开始。用 ‹ › 切换月份。", "f19_sel": "已选 {n} 天：{f}", "f19_sel_0": "你还没有选任何一天。"}, "pl": {"f19_q_cal": "Zaznacz w kalendarzu dni, w które będziesz trenować w domu", "f19_cal_ayuda": "Możesz zaznaczyć tylko dni z zaplanowanym treningiem siłowym na siłowni, od jutra. Miesiąc zmienisz przyciskami ‹ ›.", "f19_sel": "Zaznaczone dni ({n}): {f}", "f19_sel_0": "Nie zaznaczono jeszcze żadnego dnia."}});
+function f19Mes(d){ f19Keep(function(){ _f19.mes = Math.max(0, Math.min(1, (_f19.mes || 0) + d)); }); }
+function f19Cal(){
+  var hoy = f19Iso(f19Hoy()), occ = f19FechasOcupadas(), max = f19Iso(new Date(f19Hoy().getTime() + 28 * 864e5));
+  var h = f19Hoy(), m0 = new Date(h.getFullYear(), h.getMonth() + (_f19.mes || 0), 1, 12);
+  var sel = Object.keys(_f19.dias).sort(), mano = !sel.length, g = '', lun = new Date(2024, 0, 1, 12), primero = true;
+  for (var w = 0; w < 7; w++) g += '<span class="f110-cal-w">' + f19Esc(new Date(lun.getTime() + w * 864e5).toLocaleDateString(f19Loc(), {weekday: 'narrow'})) + '</span>';
+  for (var v = 0; v < (m0.getDay() + 6) % 7; v++) g += '<span class="f110-cd vacio"></span>';
+  for (var d = new Date(m0); d.getMonth() === m0.getMonth(); d = new Date(d.getTime() + 864e5)){
+    var iso = f19Iso(d), pes = f19Rutina(iso).length > 0, off = iso <= hoy || iso > max || !!occ[iso] || !pes, on = !!_f19.dias[iso];
+    var pon = mano && !off && primero; if (pon) primero = false;
+    g += '<button type="button" class="f110-cd' + (off ? ' off' : '') + (on ? ' on' : '') + '"' + (off ? ' disabled' : '') + ' aria-pressed="' + on + '" data-iso="' + iso + '"' +
+      ' onclick="f19Dia(\'' + iso + '\',' + !on + ')">' + d.getDate() + (pon ? '<span class="f110-mano" aria-hidden="true">👆</span>' : '') + '</button>';
+  }
+  return '<div class="f19-l">' + f19T('f19_q_cal') + '</div><div class="f19-sub">' + f19T('f19_cal_ayuda') + '</div>' +
+    '<div class="f110-cal" id="f19-cal"><div class="f110-cal-h"><button type="button" aria-label="‹" onclick="f19Mes(-1)"' + (!(_f19.mes > 0) ? ' disabled' : '') + '>‹</button>' +
+    '<b>' + f19Esc((function(x){ return x.charAt(0).toUpperCase() + x.slice(1); })(m0.toLocaleDateString(f19Loc(), {month: 'long', year: 'numeric'}))) + '</b>' +
+    '<button type="button" aria-label="›" onclick="f19Mes(1)"' + ((_f19.mes || 0) >= 1 ? ' disabled' : '') + '>›</button></div><div class="f110-cal-g">' + g + '</div></div>' +
+    '<div class="f110-selr" id="f19-selr">' + (sel.length ? f19T('f19_sel', {n: sel.length, f: f19Esc(f19Lista(sel))}) : f19T('f19_sel_0')) + '</div>';
+}
 </script>
 </body>
 </html>
