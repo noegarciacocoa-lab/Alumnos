@@ -4610,7 +4610,7 @@ function r240Cargar(nip){
 }
 function _r240hoyMx(ms){ var d=new Date(ms-6*3600000); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
 function r240Pintar(){
-  var box=document.getElementById('r240-cd'); if(!box) return;
+  var box=document.getElementById('r240-cd'); if(!box) return; _r240Arriba(box);
   var P=_r240.p, a=(typeof ALL_ALUMNOS!=='undefined'&&ALL_ALUMNOS[currentAlumno])||{};
   var off=function(){ box.style.display='none'; box.innerHTML=''; };
   if(!P||!P.fecha||_r240.nip!==currentAlumno||P.estado==='cerrado'||a.estado==='archivado'){ off(); return; }
@@ -10431,6 +10431,10 @@ function f357Cargar(nip){
     _nFotos = nuevo; if (cambio && typeof r374Pintar === 'function') r374Pintar();
   }).catch(function(){}); }catch(e){}
 }
+</script>
+<script id="r240arriba-js">
+function _r240Arriba(box){ try{ var h=document.getElementById('r278-bar'); if(!h||!h.parentNode) return;
+  if(box.nextSibling!==h || box.parentNode!==h.parentNode){ h.parentNode.insertBefore(box, h); box.style.margin='10px 0 12px'; } }catch(e){} }
 </script>
 </body>
 </html>
