@@ -7285,7 +7285,7 @@ function f1Init(nip){
   var L = function(nodo){ return db.ref(nodo + '/' + nip).once('value').then(function(s){ return s && s.val(); }).catch(function(){ return null; }); };
   _f1.listo = Promise.all([L('fittrack_tonelaje'), L('fittrack_bateria'), L('fittrack_confiabilidad')]).then(function(r){
     if (currentAlumno !== nip) return;
-    _f1.ton = r[0] || null; _f1.bat = r[1] || null; _f1.conf = r[2] || null;
+    _f1.ton = r[0] || null; _f1.bat = r[1] || null; _f1.conf = f1ConfPeriodo(r[2] || null);
     f1Pintar();
   }).catch(function(){});
   return _f1.listo;
@@ -7618,7 +7618,7 @@ function f1PintarMini(){
   var m = f1Modalidad();
   var h = '<button type="button" class="f1-gibtn f1-mod-' + m.k + '" onclick="f1Modalidades()" aria-label="' + f1Esc(f1T('f1g_t')) + '">' + (m.k === 'ag' ? '🔄' : m.k === 'reto' ? '🏆' : '🎯') + ' <span class="f1-modtx">' + f1Esc(m.txt) + '</span></button>';
   if (f1Vis()){
-    var b = _f1.bat && _f1.bat.actual, c = _f1.conf;
+    var b = f1BatMain(_f1.bat), c = _f1.conf;
     h += '<button type="button" class="f1-chip-bat" onclick="f1BateriaHoja()" aria-label="' + f1Esc(f1T('f1b_tt')) + '">' + f1BatSvg(b && b.estado ? b.carga : 0, b && b.estado ? b.estado : null, 42, !!(b && (b.estado === 'exceso' || b.estado === 'deficit')), f1BatPct(b)) +
          (b && b.estado ? '<span class="f1-bw f1-bw-' + b.estado + '">' + f1T('f1b_cw_' + b.estado) + '</span>' : '<span>—</span>') + '</button>';
     h += '<button type="button" class="f1-chip-pin" onclick="f1Confiabilidad()" aria-label="' + f1Esc(f1T('f1p_tt')) + '">' + f1PinSvg(c && c.total ? c.nariz : 0, 40, c && c.total ? c.etapa : 0, false, 18) + (c && c.total ? (function(v){ return '<span class="f1-cx ' + f1NivelCls(v) + '"><span class="f1-lg1">' + f1T('f1p_nl_' + v) + '</span><span class="f1-lg2">' + f1T('f1p_nv_' + v) + '</span></span>'; })(f1Nivel(c.nariz)) : '<span>—</span>') + '</button>';
@@ -7642,7 +7642,7 @@ function f1AjustarChips(){
 try{ window.addEventListener('resize', function(){ f1AjustarChips(); }); }catch(e){}
 function f1BateriaHoja(){   // chip de la batería → su explicación (con o sin datos todavía)
   if (!f1Vis()) return;
-  var B = _f1.bat, a = B && B.actual, o = f1Ov('f1b-ov'), dir = (LANGS[currentLang] || {}).dir || 'ltr';
+  var B = _f1.bat, a = f1BatMain(B), o = f1Ov('f1b-ov'), dir = (LANGS[currentLang] || {}).dir || 'ltr';
   var cuerpo = (a && a.estado) ? f1BatCard(B, a) :
     '<div class="f1-bcard"><div class="f1-tt">' + f1T('f1b_tt') + '</div><div class="f1-btop" style="margin-top:8px"><div class="f1-batbig">' + f1BatSvg(0, null, 120, false) + '</div><div class="f1-bd">' + f1T('f1x_sin_datos') + '</div></div>' +
     '<div class="f1-ley" style="margin-top:8px">' + f1T('f1b_ley') + '</div><div class="f1-paso" style="margin-top:10px"><b class="f1-pt">' + f1T('f1b_que_t') + '</b>' + f1T('f1b_que_d') + '<p class="f1-homeo">' + f1T('f1b_homeo') + '</p></div><div class="f1-paso"><b class="f1-pt">' + f1T('f1b_adap_t') + '</b>' + f1T('f1b_adap_d') + '</div></div>';
@@ -7658,7 +7658,7 @@ function f1DescBat(a){
 }
 function f1PintarBat(){
   var el = f1Div('f1-bat', 'nut-body'); if (!el) return;
-  var B = _f1.bat, a = B && B.actual;
+  var B = _f1.bat, a = f1BatMain(B);
   if (!f1Vis() || !a || !a.estado){ el.innerHTML = ''; el.style.display = 'none'; return; }
   el.style.display = 'block';
   el.innerHTML = f1BatCard(B, a);
@@ -7666,9 +7666,9 @@ function f1PintarBat(){
 function f1BatCard(B, a){
   var H = (B.historial || []).slice(-8), hs = '';
   if (H.length){ var W = 300, cw = W / H.length;
-    hs = '<svg class="f1-chart" viewBox="0 0 ' + W + ' 92">' + H.map(function(x, i){ var hh = Math.max(3, 60 * Math.min(110, (x.estado === 'exceso' ? 110 : x.carga)) / 110);
+    hs = '<svg class="f1-chart" viewBox="0 0 ' + W + ' 106">' + H.map(function(x, i){ var hh = Math.max(3, 60 * Math.min(110, (x.estado === 'exceso' ? 110 : x.carga)) / 110);
       return '<rect x="' + (i * cw + cw * 0.2).toFixed(1) + '" y="' + (70 - hh).toFixed(1) + '" width="' + (cw * 0.6).toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" fill="' + (F1_BCOL[x.estado] || '#8A9BA1') + '"/>' +
-        '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="82" text-anchor="middle">' + f1Dm(x.desde) + '</text><text x="' + (i * cw + cw / 2).toFixed(1) + '" y="' + (66 - hh).toFixed(1) + '" text-anchor="middle">' + (x.estado === 'exceso' ? '💥' : x.carga + '%') + '</text>'; }).join('') + '</svg>'; }
+        '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="81" text-anchor="middle">' + f1SemRango(x.desde)[0] + '</text><text x="' + (i * cw + cw / 2).toFixed(1) + '" y="91" text-anchor="middle">' + f1SemRango(x.desde)[1] + '</text>' + (a && x.desde === a.desde ? '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="102" text-anchor="middle" style="font-weight:700;fill:#0B8A9A">' + (F1_ENCURSO[currentLang] || F1_ENCURSO.es) + '</text>' : '') + '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="' + (66 - hh).toFixed(1) + '" text-anchor="middle">' + (x.estado === 'exceso' ? '💥' : x.carga + '%') + '</text>'; }).join('') + '</svg>'; }
   var cons = a.fuente === 'kcal' ? f1T('f1b_consumo', {c: a.consumo, kr: f1N(a.kcalReg), kp: f1N(a.kcalPlan)}) : f1T('f1b_consumo_cumpl', {c: a.consumo});
   var gas = a.gasto != null ? f1T('f1b_gasto', {g: a.gasto}) : '';
   var det = [];
@@ -10340,5 +10340,60 @@ function c200Como(){
     if (s === 'alertas') try{ if (document.getElementById('p347-pest')) p347Pest('a'); }catch(e){} return r; }; }
   setTimeout(marca, 0);
 })({"es": "Progresiones tiene 2 secciones · toca para cambiar", "en": "Progressions has 2 sections · tap to switch", "pt": "Progressões tem 2 seções · toque para trocar", "it": "Progressioni ha 2 sezioni · tocca per cambiare", "fr": "Progressions a 2 sections · touche pour changer", "de": "Progressionen hat 2 Bereiche · zum Wechseln tippen", "ru": "В «Прогрессии» 2 раздела · нажми, чтобы переключить", "pl": "Progresje mają 2 sekcje · dotknij, aby przełączyć", "ar": "التدرّج فيه قسمان · اضغط للتبديل", "zh_tw": "進步分成 2 個部分 · 點一下切換", "zh_cn": "进步分成 2 个部分 · 点一下切换"}, "Progresiones tiene 2 secciones · toque para cambiar");</script>
+<script id="br357-js">
+function f1SemRango(desde){
+  var p = String(desde || '').slice(0, 10).split('-'); if (p.length !== 3) return ['', ''];
+  var a = new Date(+p[0], +p[1] - 1, +p[2], 12), b = new Date(a.getTime() + 6 * 864e5);
+  var lg = (typeof currentLang === 'string' ? currentLang : 'es').replace('_', '-'), mes = function(d){ try{ return d.toLocaleDateString(lg, {month: 'short'}).replace('.', ''); }catch(e){ return String(d.getMonth() + 1); } };
+  return a.getMonth() === b.getMonth() ? [a.getDate() + '–' + b.getDate(), mes(a)] : [a.getDate() + '–' + b.getDate(), mes(a) + '–' + mes(b)];
+}
+var F1_ENCURSO = {"es": "en curso", "en": "this week", "pt": "em curso", "it": "in corso", "fr": "en cours", "de": "laufend", "ru": "текущая", "ar": "الحالي", "zh_tw": "本週", "zh_cn": "本周", "pl": "bieżący"};
+</script>
+<script id="pbp357-js">
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({"es": {"f1b_per_t": "📅 Tu periodo: {d} – {h} · {n} semanas completas", "f1b_per_t_u": "📅 Su periodo: {d} – {h} · {n} semanas completas", "f1b_per_cons": "🍽️ Consumo promedio: {c} % de tu plan", "f1b_per_cons_u": "🍽️ Consumo promedio: {c} % de su plan", "f1b_per_gas": "🔥 Gasto promedio: {g} % de lo programado", "f1b_per_nota": "Promedio de tus semanas del periodo (así se evalúa en tu chequeo)", "f1b_per_nota_u": "Promedio de sus semanas del periodo (así se evalúa en su chequeo)", "f1b_sem": "Esta semana ({r}): {e} {c} %", "f1p_per_t": "📅 Tu periodo: {d} – {h}", "f1p_per_t_u": "📅 Su periodo: {d} – {h}", "f1p_sem": "Esta semana: {c} de {t} registros confiables"}, "en": {"f1b_per_t": "📅 Your period: {d} – {h} · {n} full weeks", "f1b_per_cons": "🍽️ Average intake: {c} % of your plan", "f1b_per_gas": "🔥 Average output: {g} % of what was scheduled", "f1b_per_nota": "Average of your weeks in this period (this is how your check-in evaluates it)", "f1b_sem": "This week ({r}): {e} {c} %", "f1p_per_t": "📅 Your period: {d} – {h}", "f1p_sem": "This week: {c} of {t} reliable logs"}, "pt": {"f1b_per_t": "📅 Seu período: {d} – {h} · {n} semanas completas", "f1b_per_cons": "🍽️ Consumo médio: {c} % do seu plano", "f1b_per_gas": "🔥 Gasto médio: {g} % do programado", "f1b_per_nota": "Média das suas semanas do período (é assim que sua avaliação mede)", "f1b_sem": "Esta semana ({r}): {e} {c} %", "f1p_per_t": "📅 Seu período: {d} – {h}", "f1p_sem": "Esta semana: {c} de {t} registros confiáveis"}, "it": {"f1b_per_t": "📅 Il tuo periodo: {d} – {h} · {n} settimane complete", "f1b_per_cons": "🍽️ Consumo medio: {c} % del tuo piano", "f1b_per_gas": "🔥 Dispendio medio: {g} % del programmato", "f1b_per_nota": "Media delle tue settimane del periodo (così viene valutato nel tuo check)", "f1b_sem": "Questa settimana ({r}): {e} {c} %", "f1p_per_t": "📅 Il tuo periodo: {d} – {h}", "f1p_sem": "Questa settimana: {c} su {t} registrazioni affidabili"}, "fr": {"f1b_per_t": "📅 Ta période : {d} – {h} · {n} semaines complètes", "f1b_per_cons": "🍽️ Apport moyen : {c} % de ton plan", "f1b_per_gas": "🔥 Dépense moyenne : {g} % du programme", "f1b_per_nota": "Moyenne de tes semaines de la période (c'est ainsi que ton bilan l'évalue)", "f1b_sem": "Cette semaine ({r}) : {e} {c} %", "f1p_per_t": "📅 Ta période : {d} – {h}", "f1p_sem": "Cette semaine : {c} enregistrements fiables sur {t}"}, "de": {"f1b_per_t": "📅 Dein Zeitraum: {d} – {h} · {n} volle Wochen", "f1b_per_cons": "🍽️ Durchschnittliche Aufnahme: {c} % deines Plans", "f1b_per_gas": "🔥 Durchschnittlicher Verbrauch: {g} % des Geplanten", "f1b_per_nota": "Durchschnitt deiner Wochen im Zeitraum (so wird es in deinem Check-in bewertet)", "f1b_sem": "Diese Woche ({r}): {e} {c} %", "f1p_per_t": "📅 Dein Zeitraum: {d} – {h}", "f1p_sem": "Diese Woche: {c} von {t} zuverlässigen Einträgen"}, "ru": {"f1b_per_t": "📅 Твой период: {d} – {h} · полных недель: {n}", "f1b_per_cons": "🍽️ Среднее потребление: {c} % от плана", "f1b_per_gas": "🔥 Средний расход: {g} % от запланированного", "f1b_per_nota": "Среднее по неделям периода (так это оценивается на чекапе)", "f1b_sem": "Эта неделя ({r}): {e} {c} %", "f1p_per_t": "📅 Твой период: {d} – {h}", "f1p_sem": "Эта неделя: надёжных записей {c} из {t}"}, "ar": {"f1b_per_t": "📅 فترتك: {d} – {h} · {n} أسابيع كاملة", "f1b_per_cons": "🍽️ متوسط الاستهلاك: {c} % من خطتك", "f1b_per_gas": "🔥 متوسط الإنفاق: {g} % من المبرمج", "f1b_per_nota": "متوسط أسابيعك في الفترة (هكذا يُقيَّم في مراجعتك)", "f1b_sem": "هذا الأسبوع ({r}): {e} {c} %", "f1p_per_t": "📅 فترتك: {d} – {h}", "f1p_sem": "هذا الأسبوع: {c} من {t} تسجيلات موثوقة"}, "zh_tw": {"f1b_per_t": "📅 你的週期：{d} – {h} · {n} 個完整週", "f1b_per_cons": "🍽️ 平均攝取：計畫的 {c} %", "f1b_per_gas": "🔥 平均消耗：排定的 {g} %", "f1b_per_nota": "本週期各週的平均（檢查時就是這樣評估）", "f1b_sem": "本週（{r}）：{e} {c} %", "f1p_per_t": "📅 你的週期：{d} – {h}", "f1p_sem": "本週：{t} 筆中有 {c} 筆可信紀錄"}, "zh_cn": {"f1b_per_t": "📅 你的周期：{d} – {h} · {n} 个完整周", "f1b_per_cons": "🍽️ 平均摄入：计划的 {c} %", "f1b_per_gas": "🔥 平均消耗：排定的 {g} %", "f1b_per_nota": "本周期各周的平均（检查时就是这样评估）", "f1b_sem": "本周（{r}）：{e} {c} %", "f1p_per_t": "📅 你的周期：{d} – {h}", "f1p_sem": "本周：{t} 笔中有 {c} 笔可信记录"}, "pl": {"f1b_per_t": "📅 Twój okres: {d} – {h} · pełnych tygodni: {n}", "f1b_per_cons": "🍽️ Średnie spożycie: {c} % planu", "f1b_per_gas": "🔥 Średni wydatek: {g} % zaplanowanego", "f1b_per_nota": "Średnia z twoich tygodni w okresie (tak ocenia to kontrola)", "f1b_sem": "Ten tydzień ({r}): {e} {c} %", "f1p_per_t": "📅 Twój okres: {d} – {h}", "f1p_sem": "Ten tydzień: {c} z {t} wiarygodnych wpisów"}});
+var F1_BEMO = {cargada: '🟢', media: '🟡', deficit: '🔴', exceso: '💥'};
+function f1BatMain(B){ return B && B.periodo && B.periodo.estado ? B.periodo : (B && B.actual); }
+function f1ConfPeriodo(C){
+  if (!C || !C.periodo || !C.periodo.total) return C;
+  var P = C.periodo, o = {};
+  Object.keys(C).forEach(function(k){ o[k] = C[k]; });
+  ['confiables', 'noConfiables', 'total', 'nariz', 'etapa', 'nivel', 'tardiosConstantes'].forEach(function(k){ if (P[k] !== undefined) o[k] = P[k]; });
+  o.masivos = (C.masivos || []).filter(function(m){ return m && String(m.fecha || '') >= P.desde; });
+  o._periodo = P; o._semana = C.semana || null; o._todo = C;
+  return o;
+}
+(function(){
+  var orig = f1BatCard;
+  f1BatCard = function(B, a){
+    var h = orig(B, a);
+    if (!B || !B.periodo || a !== B.periodo) return h;
+    try{
+      var P = B.periodo, d = document.createElement('div'); d.innerHTML = h;
+      var tt = d.querySelector('.f1-tt');
+      if (tt) tt.insertAdjacentHTML('afterend', '<div class="f1-per" style="margin-top:6px;font-size:13px;font-weight:700;color:var(--teal-dark,#0B6E7A)">' + f1T('f1b_per_t', {d: f1Esc(f1Fecha(P.desde)), h: f1Esc(f1Fecha(P.hasta)), n: P.semanas}) + '</div>');
+      var bal = d.querySelector('.f1-bal');
+      if (bal){
+        bal.innerHTML = '<div><b>' + f1T('f1b_per_cons', {c: P.consumo}) + '</b></div>' + (P.gasto != null ? '<div><b>' + f1T('f1b_per_gas', {g: P.gasto}) + '</b></div>' : '') + '<small>' + f1T('f1b_per_nota') + '</small>';
+        var A = B.actual;
+        if (A && A.estado){ var r = (typeof f1SemRango === 'function') ? f1SemRango(A.desde) : [f1Dm(A.desde), ''];
+          bal.insertAdjacentHTML('afterend', '<div class="f1-semact" style="margin-top:10px;border-radius:12px;padding:10px 12px;background:var(--teal-xlight,#E8F6F8);font-size:13.5px">' +
+            f1T('f1b_sem', {r: f1Esc(r[0] + ' ' + r[1]), e: (F1_BEMO[A.estado] || '') + ' ' + f1T('f1b_e_' + A.estado), c: A.estado === 'exceso' ? '💥' : A.carga}).replace(/ 💥 %$/, '') + '</div>'); }
+      }
+      return d.innerHTML;
+    }catch(e){ return h; }
+  };
+  var origC = f1Confiabilidad;
+  f1Confiabilidad = function(){
+    origC();
+    try{
+      var C = _f1.conf, sh = document.querySelector('#f1p-ov .f1-sh'); if (!C || !C._periodo || !sh) return;
+      var h3 = sh.querySelector('h3');
+      if (h3) h3.insertAdjacentHTML('afterend', '<div style="margin-top:4px;font-size:13px;font-weight:700;color:var(--teal-dark,#0B6E7A)">' + f1T('f1p_per_t', {d: f1Esc(f1Fecha(C._periodo.desde)), h: f1Esc(f1Fecha(C._periodo.hasta))}) + '</div>');
+      var S = C._semana, pie = sh.querySelector('.f1-pie');
+      if (S && S.total && pie) pie.insertAdjacentHTML('beforebegin', '<div class="f1-semact" style="margin-top:10px;border-radius:12px;padding:10px 12px;background:var(--teal-xlight,#E8F6F8);font-size:13.5px">' + f1T('f1p_sem', {c: f1N(S.confiables), t: f1N(S.total)}) + '</div>');
+    }catch(e){}
+  };
+})();
+</script>
 </body>
 </html>
