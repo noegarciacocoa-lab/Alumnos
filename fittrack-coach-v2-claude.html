@@ -10141,5 +10141,61 @@ function cf4Pintar(nombre){
 }
 (function(){ try{ var _o = openProfileModal; openProfileModal = function(nombre){ var r = _o.apply(this, arguments); try{ cf4Pintar(nombre); }catch(e){ console.warn('cf4', e); } return r; }; }catch(e){} })();
 </script>
+<style id="m131-css">
+.m131-box{margin:12px 0 4px;border:1px solid var(--border,#DCE7EA);border-radius:12px;padding:12px;background:var(--surface2,#F3F8F9)}
+.m131-box h4{margin:0 0 4px;font-size:14px}.m131-box p{margin:0 0 8px;font-size:12px;color:var(--text3,#6E858C)}
+.m131-tx{width:100%;box-sizing:border-box;min-height:120px;border:1px solid var(--border,#DCE7EA);border-radius:10px;padding:8px;font:inherit;font-size:13px;background:#fff;color:var(--text,#0C2630)}
+.m131-btn{margin-top:8px;border:0;border-radius:10px;padding:9px 14px;font-weight:700;background:var(--teal,#0A8FA8);color:#fff;cursor:pointer}
+#m131-ov{position:fixed;inset:0;z-index:10050;background:rgba(5,20,25,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+#m131-ov .m131-pop{background:var(--surface,#fff);border-radius:16px;max-width:520px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+</style>
+<script id="m131-js">
+(function(){
+  var TX = {"graduado": {"tu": "¡Felicidades, {nombre}! 🎓 Terminaste tu proceso de adaptación de entrenamiento: ya dominas la técnica de tus ejercicios, así que a partir de hoy ya no te voy a pedir videos para revisión. Lo que sigue es progresar: en FitTrack, en la pestaña Progresiones, vas a ver tus propuestas de progresión y tus áreas de oportunidad. Sigue registrando cada entrenamiento con sus pesos y repeticiones el mismo día, porque con eso te armo tus siguientes progresiones. ¡Vas muy bien! 💪", "usted": "¡Felicidades, {nombre}! 🎓 Terminó su proceso de adaptación de entrenamiento: ya domina la técnica de sus ejercicios, así que a partir de hoy ya no le voy a pedir videos para revisión. Lo que sigue es progresar: en FitTrack, en la pestaña Progresiones, va a ver sus propuestas de progresión y sus áreas de oportunidad. Siga registrando cada entrenamiento con sus pesos y repeticiones el mismo día, porque con eso le armo sus siguientes progresiones. ¡Va muy bien! 💪"}, "liberado": {"tu": "{nombre}, te cuento un cambio en tu seguimiento: por ahora ya no te voy a pedir videos para revisión de técnica. En estas semanas tus videos y registros no llegaron con la constancia que pide la revisión, así que la pongo en pausa para enfocarnos en lo más importante: que entrenes y registres cada sesión el mismo día. Tu plan sigue igual y en FitTrack, en la pestaña Progresiones, vas a ver tus propuestas de progresión. Cuando retomes la constancia, en tu próximo chequeo lo revisamos y podemos volver a la revisión de videos.", "usted": "{nombre}, le cuento un cambio en su seguimiento: por ahora ya no le voy a pedir videos para revisión de técnica. En estas semanas sus videos y registros no llegaron con la constancia que pide la revisión, así que la pongo en pausa para enfocarnos en lo más importante: que entrene y registre cada sesión el mismo día. Su plan sigue igual y en FitTrack, en la pestaña Progresiones, va a ver sus propuestas de progresión. Cuando retome la constancia, en su próximo chequeo lo revisamos y podemos volver a la revisión de videos."}};
+  var TRATO = {};
+  function primerNombre(n){ n = String(n || '').trim(); var p = n.split(/\s+/)[0] || n; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); }
+  function trato(nip){ return new Promise(function(res){
+    if (!nip) return res('tu'); if (TRATO[nip]) return res(TRATO[nip]);
+    try{ db.ref('fittrack_trato/' + nip).once('value').then(function(s){ var v = (s && s.val()) || {}; TRATO[nip] = (v.trato === 'usted' ? 'usted' : 'tu'); res(TRATO[nip]); }).catch(function(){ res('tu'); }); }catch(e){ res('tu'); }
+  }); }
+  function mensaje(nombre){ var a = (typeof ALUMNOS_DATA !== 'undefined' && ALUMNOS_DATA[nombre]) || null; if (!a || !TX[a.status]) return Promise.resolve(null);
+    return trato(a.nip).then(function(t){ return {status: a.status, texto: TX[a.status][t].split('{nombre}').join(primerNombre(nombre)), trato: t}; }); }
+  window.mensaje131 = mensaje;
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function copiar(btn){ var ta = btn.parentNode.querySelector('textarea'); if (!ta) return;
+    var ok = function(){ btn.textContent = '✅ Copiado'; setTimeout(function(){ btn.textContent = '📋 Copiar'; }, 1800); };
+    try{ navigator.clipboard.writeText(ta.value).then(ok, function(){ ta.select(); document.execCommand('copy'); ok(); }); }catch(e){ ta.select(); try{ document.execCommand('copy'); ok(); }catch(x){} } }
+  window.copiar131 = copiar;
+  function caja(m){ var gr = m.status === 'graduado';
+    return '<div class="m131-box" id="m131-box"><h4>' + (gr ? '🎓 Mensaje de graduación' : '⬇️ Mensaje de liberación') + ' · para copiar</h4>' +
+      '<p>' + (gr ? 'Cópialo y mándaselo tú por WhatsApp. No se envía solo.' : 'Para cuando lo nombres en la lista que compartes en el grupo. No se envía solo.') + ' Trato: ' + (m.trato === 'usted' ? 'usted' : 'tú') + '.</p>' +
+      '<textarea class="m131-tx" readonly>' + esc(m.texto) + '</textarea><button type="button" class="m131-btn" onclick="copiar131(this)">📋 Copiar</button></div>'; }
+  function ventana(nombre){ mensaje(nombre).then(function(m){ if (!m) return; var o = document.getElementById('m131-ov'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'm131-ov';
+    o.innerHTML = '<div class="m131-pop" role="dialog" aria-modal="true"><div style="font-weight:800;font-size:16px">' + (m.status === 'graduado' ? '🎓 ' + esc(nombre) + ' se graduó' : '⬇️ ' + esc(nombre) + ' quedó liberado(a)') + '</div>' + caja(m) +
+      '<button type="button" class="m131-btn" style="background:#8A9BA1" onclick="document.getElementById(\'m131-ov\').remove()">Cerrar</button></div>';
+    document.body.appendChild(o); }); }
+  window.ventana131 = ventana;
+  // perfil: la caja debajo del encabezado del alumno
+  if (typeof openProfileModal === 'function'){ var _op = openProfileModal;
+    openProfileModal = function(nombre){ var r; try{ r = _op.apply(this, arguments); } finally {
+      try{ var old = document.getElementById('m131-box'); if (old) old.remove();
+        mensaje(nombre).then(function(m){ if (!m) return; var hdr = document.getElementById('modal-status-badge'); var sheet = document.querySelector('#profile-modal .modal-sheet');
+          if (!sheet) return; var ref = hdr ? hdr.closest('div[style*="gap:14px"]') : null; var html = caja(m);
+          if (ref) ref.insertAdjacentHTML('afterend', html); else sheet.insertAdjacentHTML('afterbegin', html); }); }catch(e){} }
+      return r; }; }
+  // al guardar el perfil con 🎓 o ⬇️ (cambio de estatus)
+  if (typeof guardarPerfil === 'function'){ var _gp = guardarPerfil;
+    guardarPerfil = function(){ var n = (typeof currentModalAlumno !== 'undefined') ? currentModalAlumno : null; var antes = n && ALUMNOS_DATA[n] ? ALUMNOS_DATA[n].status : null;
+      var r = _gp.apply(this, arguments);
+      try{ var d = n && ALUMNOS_DATA[n] ? ALUMNOS_DATA[n].status : null; if (n && d !== antes && (d === 'graduado' || d === 'liberado')) ventana(n); }catch(e){}
+      return r; }; }
+  // graduación automática (100 % aprobado): checkNotificacion100 → graduarSiCorresponde
+  if (typeof checkNotificacion100 === 'function'){ var _cn = checkNotificacion100;
+    checkNotificacion100 = function(nombre){ var antes = ALUMNOS_DATA[nombre] ? ALUMNOS_DATA[nombre].status : null; var r = _cn.apply(this, arguments);
+      try{ if (antes !== 'graduado' && ALUMNOS_DATA[nombre] && ALUMNOS_DATA[nombre].status === 'graduado') ventana(nombre); }catch(e){}
+      return r; }; }
+})();
+</script>
 </body>
 </html>

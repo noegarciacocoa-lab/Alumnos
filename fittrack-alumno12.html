@@ -5221,7 +5221,7 @@ nutricionInit=function(nip){
   _nPlan=null; _nRut=null; _nVis=null;
   var g=function(p){ return db.ref(p).once('value').then(function(s){return s.val();}).catch(function(){return null;}); };
   return Promise.all([_r374oldInit(nip), g('fittrack_nutricion/'+nip+'/plan'), g('fittrack_nutricion/'+nip+'/rutinaSimple'), g('fittrack_vistos/'+nip+'/nutricion')]).then(function(r){
-    if(currentAlumno!==nip) return; _nPlan=r[1]||null; _nRut=r[2]||null; _nVis=r[3]||null; r374Pintar();
+    if(currentAlumno!==nip) return; _nPlan=r[1]||null; _nRut=r[2]||null; _nVis=r[3]||null; _nFotos=null; f357Cargar(nip); r374Pintar();
     setTimeout(function(){ if(currentAlumno===nip) r374Pintar(); },1500);
   });
 };
@@ -5285,7 +5285,7 @@ function _r374cant(a){ return _esc(a.texto||((a.cantidad||'')+' '+(a.unidad||'')
 function _r374simple(){
   var D=(_nPlan&&_nPlan.dieta)||{}, h='<h2>'+t('r374_simple_t')+'</h2><div class="r374-mut">'+_esc(D.nombre||'')+(D.kcal?' · ~'+D.kcal+' '+t('r374_kcal'):'')+'</div>'+_r374pb();
   _r374vals(D.comidas).forEach(function(c){
-    h+='<div class="r374-mh"><b>'+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>';
+    h+='<div class="r374-mh"><b>'+f357Th(c.receta||c.nombre)+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>';
     var al=_r374vals(c.alimentos), ops=_r374vals(c.opciones);
     if(ops.length) h+='<div class="r374-op"><b>'+t('r374_op1')+(c.receta?' · '+_esc(c.receta):'')+'</b>';
     al.forEach(function(a){ h+='<div class="r374-sm"><span>'+_esc(a.nombre)+(a.casera?' <small style="color:#6b7280">('+_esc(a.casera)+')</small>':'')+'</span><span>'+_r374cant(a)+'</span></div>'; });
@@ -5305,12 +5305,12 @@ function _r374det(){
     +'<div class="r374-reg">'+t('r374_como')+'</div>';
   if(D.descripcion) h+='<div class="r374-hz"><b>'+t('r374_desc')+'</b>\n'+_esc(D.descripcion)+'</div>';
   _r374vals(D.comidas).forEach(function(c){
-    h+='<div class="r374-mh"><b>'+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>';
+    h+='<div class="r374-mh"><b>'+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>'+f357Foto(c.receta||c.nombre);
     var ops=_r374vals(c.opciones);
     if(ops.length) h+='<div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px">'+t('r374_op1')+(c.receta?' · '+_esc(c.receta):'')+'</div>';
     _r374vals(c.alimentos).forEach(function(a){ h+=_r374ali(a); });
     if(c.preparacion) h+='<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(c.preparacion)+'</div>';
-    ops.forEach(function(o,i){ h+='<div class="r374-op"><b>'+t('r374_op')+' '+(i+2)+' · '+_esc(o.nombre||'')+'</b>'+_r374vals(o.alimentos).map(_r374ali).join('')+(o.receta?'<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(o.receta)+'</div>':'')+'</div>'; });
+    ops.forEach(function(o,i){ h+='<div class="r374-op"><b>'+t('r374_op')+' '+(i+2)+' · '+_esc(o.nombre||'')+'</b>'+f357Foto(o.nombre)+_r374vals(o.alimentos).map(_r374ali).join('')+(o.receta?'<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(o.receta)+'</div>':'')+'</div>'; });
     if(c.nota) h+='<div class="r374-hz"><b>'+t('r374_nota')+'</b>\n'+_esc(c.nota)+'</div>';
   });
   return h+_r374pb();
@@ -10394,6 +10394,43 @@ function f1ConfPeriodo(C){
     }catch(e){}
   };
 })();
+</script>
+<script id="farmafin-app-js">
+// 306 · aviso de fin de ciclo de farmacología con su PDF de cierre descargable (solo si el aviso trae a.pdf https)
+(function(){
+  if (typeof _r177Card !== 'function') return;
+  var orig = _r177Card;
+  var TX = {es: '📄 Descargar mi reporte de cierre', en: '📄 Download my closing report'};
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  _r177Card = function(it, enModal){
+    var h = orig.apply(this, arguments);
+    try {
+      var a = it && it.a, u = a && a.pdf;
+      if (!u || !/^https:\/\//i.test(String(u))) return h;
+      var lang = (document.documentElement.lang || 'es').slice(0, 2), lbl = TX[lang] || TX.es;
+      var link = '<a class="ff-pdf" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" download="' + esc(a.pdfNombre || 'reporte_cierre.pdf') + '"'
+        + ' style="display:inline-block;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--teal,#0E7C86);color:#fff;font-weight:700;font-size:13px;text-decoration:none">' + lbl + '</a>';
+      var k = h.lastIndexOf('</div>');
+      return k > 0 ? h.slice(0, k) + link + h.slice(k) : h;
+    } catch (e) { return h; }
+  };
+})();
+</script>
+<style id="fp357-css">.f357-foto{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:6px 0 6px;background:#eef2f3}.f357-th{width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-inline-end:8px;background:#eef2f3}@media print{.f357-foto{max-height:220px}}</style>
+<script id="fp357-js">
+var _nFotos = null;
+function f357Slug(s){ s = String(s || '').toLowerCase(); try{ s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); }catch(e){}
+  return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90); }
+function f357Src(nombre){ var F = _nFotos; if (!F || !nombre) return ''; var v = F[f357Slug(nombre)]; return (typeof v === 'string' && v.indexOf('data:image/') === 0) ? v : ''; }
+function f357Foto(nombre){ var u = f357Src(nombre); return u ? '<img class="f357-foto" loading="lazy" decoding="async" src="' + u + '" alt="' + _esc(nombre) + '">' : ''; }
+function f357Th(nombre){ var u = f357Src(nombre); return u ? '<img class="f357-th" loading="lazy" decoding="async" src="' + u + '" alt="' + _esc(nombre) + '">' : ''; }
+function f357Cargar(nip){
+  try{ db.ref('fittrack_nutricion/' + nip + '/fotos').once('value').then(function(s){
+    if (currentAlumno !== nip) return; var v = s && s.val(); var nuevo = (v && typeof v === 'object') ? v : null;
+    var cambio = JSON.stringify(Object.keys(nuevo || {})) !== JSON.stringify(Object.keys(_nFotos || {}));
+    _nFotos = nuevo; if (cambio && typeof r374Pintar === 'function') r374Pintar();
+  }).catch(function(){}); }catch(e){}
+}
 </script>
 </body>
 </html>
