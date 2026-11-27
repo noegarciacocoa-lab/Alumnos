@@ -5310,7 +5310,7 @@ function _r374det(){
     if(ops.length) h+='<div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px">'+t('r374_op1')+(c.receta?' · '+_esc(c.receta):'')+'</div>';
     _r374vals(c.alimentos).forEach(function(a){ h+=_r374ali(a); });
     if(c.preparacion) h+='<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(c.preparacion)+'</div>';
-    ops.forEach(function(o,i){ h+='<div class="r374-op"><b>'+t('r374_op')+' '+(i+2)+' · '+_esc(o.nombre||'')+'</b>'+f357Foto(o.nombre)+_r374vals(o.alimentos).map(_r374ali).join('')+(o.receta?'<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(o.receta)+'</div>':'')+'</div>'; });
+    ops.forEach(function(o,i){ h+='<div class="r374-op"><b>'+t('r374_op')+' '+(i+2)+' · '+_esc(o.nombre||'')+'</b>'+f357Foto(/^\s*opci[oó]n\s*\d+\s*$/i.test(o.nombre||'')||!o.nombre?(c.nombre||'')+' '+(o.nombre||'opcion'):o.nombre)+_r374vals(o.alimentos).map(_r374ali).join('')+(o.receta?'<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(o.receta)+'</div>':'')+'</div>'; });
     if(c.nota) h+='<div class="r374-hz"><b>'+t('r374_nota')+'</b>\n'+_esc(c.nota)+'</div>';
   });
   return h+_r374pb();
