@@ -10200,5 +10200,111 @@ function cf4Pintar(nombre){
       return r; }; }
 })();
 </script>
+
+<!-- CUMP-1129 (29 nov 2026) -->
+<style>
+/* CUMP-1129 · cumplimiento en el Dashboard del coach */
+.cu1129{background:var(--surface,#fff);border:1px solid var(--border2,rgba(0,0,0,.08));border-radius:14px;padding:12px;margin:12px 0 4px;display:flex;flex-direction:column;gap:8px}
+.cu-h{display:flex;flex-direction:column;gap:2px}.cu-h b{font-size:15px}.cu-h small,.cu-pie{font-size:11.5px;color:var(--text3,#89A5AD)}
+.cu-f{display:flex;gap:6px;flex-wrap:wrap}
+.cu-f button{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--border2,rgba(0,0,0,.1));background:var(--surface,#fff);color:var(--text);border-radius:99px;padding:5px 10px;cursor:pointer}
+.cu-f button span{color:var(--text3,#89A5AD);margin-left:2px}
+.cu-f button.on{background:var(--teal,#0A8FA8);border-color:var(--teal,#0A8FA8);color:#fff}.cu-f button.on span{color:#fff}
+.cu-t{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cu-t table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cu-t th,.cu-t td{padding:6px 7px;text-align:right;border-bottom:1px solid var(--border2,rgba(0,0,0,.06))}
+.cu-t thead th{font-size:11px;color:var(--text3,#89A5AD);font-weight:700;position:sticky;top:0;background:var(--surface,#fff)}
+.cu-t tbody th{text-align:left;font-weight:700;position:sticky;left:0;background:var(--surface,#fff)}
+.cu-t tbody tr{cursor:pointer}.cu-t tbody tr:hover td,.cu-t tbody tr:hover th{background:var(--surface2,#EEF4F6)}
+.cu-t td small{color:var(--text3,#89A5AD)}
+.cu-mas{font:inherit;font-size:12.5px;font-weight:700;border:0;background:none;color:var(--teal,#0A8FA8);cursor:pointer;align-self:flex-start;padding:2px 0}
+.cu-ex{margin:6px 0 0;padding-left:16px;font-size:12px;display:flex;flex-direction:column;gap:3px}.cu-ex i{color:var(--teal-dark,#065666);font-style:normal;font-weight:700}
+
+</style>
+<script>
+// ══ CUMP-1129 (Noé 29 nov 2026): cumplimiento de todos los alumnos en el Dashboard + extras en «Su semana en números» ══
+// SOLO LECTURA: fittrack_bateria (lo recalcula la corrida cada mañana con lo registrado hasta ayer) y fittrack_extras.
+// Apego = solo comidas del plan (los extras no lo suben) · Balance = plan + kcal de «Mis extras».
+var CU1129 = {B: null, X: null, filtro: 'todos', abierto: false};
+function cuNip(a){ return String((a && a.nip) || '').split(',')[0].trim(); }
+function cuFilas(){
+  var out = [];
+  Object.keys(ALUMNOS_DATA || {}).forEach(function(n){
+    var a = ALUMNOS_DATA[n]; if (!a || esArchivado(a) || esAutogestion(a)) return;
+    var nip = cuNip(a); if (!nip) return;
+    var B = (CU1129.B || {})[nip] || null, A = B && B.actual, E = B && B.explica;
+    var ex = 0, exn = 0, X = (CU1129.X || {})[nip] || {};
+    if (A && A.desde) Object.keys(X).forEach(function(f){ if (f[0] === '_' || f < A.desde || f > A.hasta) return; var it = X[f] || {}; Object.keys(it).forEach(function(k){ exn++; ex += ((it[k] || {}).estimado || {}).kcal || 0; }); });
+    out.push({n: n, nip: nip, A: A, E: E, act: B && B.actualizado, ex: Math.round(ex), exn: exn,
+      sinPasos: !!(A && (!A.pasos || A.pasos.sinRegistro || A.pasos.diasConPasos === 0)), carga: A && A.estado ? (A.estado === 'exceso' ? -1 : A.carga) : 999});
+  });
+  out.sort(function(x, y){ return x.carga - y.carga || x.n.localeCompare(y.n, 'es'); });
+  return out;
+}
+function cuPct(x, y){ return y ? Math.round(100 * x / y) : null; }
+function cuCel(v, txt){ var c = v == null ? '#89A5AD' : v >= 90 ? '#1A7F4B' : v >= 46 ? '#C27400' : '#D93025'; return '<td style="color:' + c + '">' + txt + '</td>'; }
+function cuPintar(){
+  var box = document.getElementById('cu1129'); if (!box) return;
+  if (!CU1129.B){ box.innerHTML = '<div class="cu-h"><b>📈 Cumplimiento de tus alumnos</b><small>Cargando…</small></div>'; return; }
+  var F = cuFilas(), f = CU1129.filtro, EST = {cargada: '🔋', media: '🔋', deficit: '🪫', exceso: '💥'};
+  var vis = F.filter(function(r){ var e = r.A && r.A.estado; return f === 'todos' || (f === 'deficit' && e === 'deficit') || (f === 'exceso' && e === 'exceso') || (f === 'pasos' && r.sinPasos) || (f === 'extras' && r.exn); });
+  var cnt = function(fn){ return F.filter(fn).length; };
+  var act = F.map(function(r){ return r.act; }).filter(Boolean).sort().pop();
+  var h = '<div class="cu-h"><b>📈 Cumplimiento de tus alumnos</b><small>Semana en curso · se recalcula cada mañana con lo registrado hasta ayer' + (act ? ' · ' + new Date(act).toLocaleString('es-MX', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '') + '</small></div>';
+  h += '<div class="cu-f">' + [['todos', 'Todos', F.length], ['deficit', '🪫 Sin energía', cnt(function(r){ return r.A && r.A.estado === 'deficit'; })], ['exceso', '💥 Reventada', cnt(function(r){ return r.A && r.A.estado === 'exceso'; })],
+    ['pasos', '👣 Sin pasos', cnt(function(r){ return r.sinPasos; })], ['extras', '🍽️ Con extras', cnt(function(r){ return r.exn; })]].map(function(b){
+      return '<button type="button" class="' + (f === b[0] ? 'on' : '') + '" onclick="CU1129.filtro=\'' + b[0] + '\';cuPintar()">' + b[1] + ' <span>' + b[2] + '</span></button>'; }).join('') + '</div>';
+  if (!CU1129.abierto && f === 'todos') vis = vis.slice(0, 8);
+  h += '<div class="cu-t"><table><thead><tr><th>Alumno</th><th>Batería</th><th>Apego</th><th>Balance</th><th>Pesas</th><th>Cardio</th><th>Pasos</th><th>Extras</th></tr></thead><tbody>' +
+    vis.map(function(r){ var A = r.A || {}, ap = A.apego != null ? A.apego : A.consumo;
+      return '<tr onclick="openProfileModal(\'' + r.n.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')"><th>' + escH(r.n.split(' ').slice(0, 2).join(' ')) + '</th>' +
+        (A.estado ? '<td>' + EST[A.estado] + ' ' + (A.estado === 'exceso' ? '' : Math.round(A.carga || 0) + '%') + '</td>' : '<td>—</td>') +
+        cuCel(ap, ap == null ? '—' : ap + '%') + cuCel(A.consumo, A.consumo == null ? '—' : A.consumo + '%') +
+        (A.pesas && A.pesas[1] ? cuCel(cuPct(A.pesas[0], A.pesas[1]), A.pesas[0] + '/' + A.pesas[1]) : '<td>—</td>') +
+        (A.cardio && A.cardio[1] ? cuCel(cuPct(A.cardio[0], A.cardio[1]), A.cardio[0] + '/' + A.cardio[1]) : '<td>—</td>') +
+        (r.sinPasos ? '<td style="color:#D93025">sin dato</td>' : A.pasos && A.pasos.meta ? cuCel(cuPct(A.pasos.prom, A.pasos.meta), Math.round((A.pasos.prom || 0) / 100) / 10 + 'k') : '<td>—</td>') +
+        '<td>' + (r.exn ? (r.ex ? '+' + r.ex.toLocaleString('es-MX') : '⏳') + ' <small>(' + r.exn + ')</small>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  if (f === 'todos' && F.length > 8) h += '<button type="button" class="cu-mas" onclick="CU1129.abierto=!CU1129.abierto;cuPintar()">' + (CU1129.abierto ? 'Ver menos' : 'Ver los ' + F.length) + '</button>';
+  h += '<small class="cu-pie">Apego = comidas del plan marcadas en Harbiz (los extras no lo suben) · Balance = plan + kcal de «Mis extras». Toca un alumno para ver su detalle.</small>';
+  box.innerHTML = h;
+}
+function cuCargar(){
+  var sc = document.getElementById('sc-dashboard'); if (!sc || typeof db === 'undefined') return;
+  var box = document.getElementById('cu1129');
+  if (!box){ box = document.createElement('div'); box.id = 'cu1129'; box.className = 'cu1129'; sc.insertBefore(box, sc.firstChild); }
+  cuPintar();
+  var L = function(p){ return db.ref(p).once('value').then(function(s){ return (s && s.val()) || {}; }).catch(function(){ return {}; }); };
+  Promise.all([L('fittrack_bateria'), L('fittrack_extras')]).then(function(r){ CU1129.B = r[0]; CU1129.X = r[1]; cuPintar(); });
+}
+// Detalle del alumno: «Su semana en números» + apego/balance y sus extras de la semana con lo que escribió
+(function(){
+  if (typeof cf4Pintar !== 'function') return;
+  var _o = cf4Pintar;
+  cf4Pintar = function(nombre){
+    _o.apply(this, arguments);
+    var a = ALUMNOS_DATA[nombre], nip = cuNip(a); if (!nip || esAutogestion(a)) return;
+    Promise.all([db.ref('fittrack_bateria/' + nip).once('value'), db.ref('fittrack_extras/' + nip).once('value')]).then(function(r){
+      if (currentModalAlumno !== nombre) return;
+      var B = r[0] && r[0].val(), X = (r[1] && r[1].val()) || {}, A = B && B.actual; if (!A) return;
+      var intento = 0, pon = function(){   // «Su semana en números» se repinta al terminar de cargar: se espera a que termine
+        var box = document.getElementById('cf4-box'); if (currentModalAlumno !== nombre || !box) return;
+        if (/Cargando…/.test(box.innerHTML) && intento++ < 30) return setTimeout(pon, 200);
+      var it = [];
+      Object.keys(X).sort().forEach(function(f){ if (f[0] === '_' || f < A.desde || f > A.hasta) return; var d = X[f] || {}; Object.keys(d).forEach(function(k){ it.push([f, d[k]]); }); });
+      var el = document.getElementById('cu-det'); if (!el){ el = document.createElement('div'); el.id = 'cu-det'; el.className = 'cf4-c'; box.appendChild(el); }
+      el.innerHTML = 'Dieta · apego vs balance<b>Apego ' + (A.apego != null ? A.apego : A.consumo) + ' % · Balance ' + A.consumo + ' %</b><small>' + (A.extrasKcal ? '+' + A.extrasKcal + ' kcal de «Mis extras» (' + (A.extrasN || it.length) + ')' : 'sin extras con kcal esta semana') + '</small>' +
+        (it.length ? '<ul class="cu-ex">' + it.map(function(x){ var e = x[1] || {}, s = e.estimado; return '<li><b>' + escH(x[0].slice(8) + '/' + x[0].slice(5, 7)) + ' · ' + escH(e.tipo || '') + '</b> ' + escH(e.texto || '') + ' <i>' + (s ? '≈ ' + s.kcal + ' kcal' + (s.confianza === 'baja' ? ' (baja)' : '') : '⏳ por estimar') + '</i></li>'; }).join('') + '</ul>' : '');
+      };
+      pon();
+    });
+  };
+})();
+(function(){   // se pinta al entrar al Dashboard y al cargar
+  if (typeof nav === 'function'){ var _n = nav; nav = function(id){ var r = _n.apply(this, arguments); if (id === 'dashboard') try{ cuCargar(); }catch(e){} return r; }; }
+  var go = function(){ try{ cuCargar(); }catch(e){} };
+  if (document.readyState === 'complete') setTimeout(go, 1500); else window.addEventListener('load', function(){ setTimeout(go, 1500); });
+})();
+
+</script>
 </body>
 </html>
