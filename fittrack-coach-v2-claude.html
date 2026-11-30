@@ -10219,6 +10219,12 @@ function cf4Pintar(nombre){
 .cu-t td small{color:var(--text3,#89A5AD)}
 .cu-mas{font:inherit;font-size:12.5px;font-weight:700;border:0;background:none;color:var(--teal,#0A8FA8);cursor:pointer;align-self:flex-start;padding:2px 0}
 .cu-ex{margin:6px 0 0;padding-left:16px;font-size:12px;display:flex;flex-direction:column;gap:3px}.cu-ex i{color:var(--teal-dark,#065666);font-style:normal;font-weight:700}
+.cu-prs{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px}
+.cu-pr{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;gap:6px;align-items:center;font-size:12.5px}
+.cu-pr i{display:block;height:8px;border-radius:99px;background:var(--surface2,#EEF4F6);overflow:hidden}
+.cu-pr i u{display:block;height:100%;border-radius:99px}
+.cu-pr b{text-align:right;font-variant-numeric:tabular-nums}
+.cu-pr small{grid-column:2/4;margin-top:-4px;font-size:11px;color:var(--text3,#89A5AD)}
 
 </style>
 <script>
@@ -10255,14 +10261,15 @@ function cuPintar(){
     ['pasos', '👣 Sin pasos', cnt(function(r){ return r.sinPasos; })], ['extras', '🍽️ Con extras', cnt(function(r){ return r.exn; })]].map(function(b){
       return '<button type="button" class="' + (f === b[0] ? 'on' : '') + '" onclick="CU1129.filtro=\'' + b[0] + '\';cuPintar()">' + b[1] + ' <span>' + b[2] + '</span></button>'; }).join('') + '</div>';
   if (!CU1129.abierto && f === 'todos') vis = vis.slice(0, 8);
-  h += '<div class="cu-t"><table><thead><tr><th>Alumno</th><th>Batería</th><th>Apego</th><th>Balance</th><th>Pesas</th><th>Cardio</th><th>Pasos</th><th>Extras</th></tr></thead><tbody>' +
+  h += '<div class="cu-t"><table><thead><tr><th>Alumno</th><th>Batería</th><th>Apego</th><th>Balance</th><th>Pesas</th><th>Cardio</th><th>Pasos</th><th>Gasto</th><th>Extras</th></tr></thead><tbody>' +
     vis.map(function(r){ var A = r.A || {}, ap = A.apego != null ? A.apego : A.consumo;
       return '<tr onclick="openProfileModal(\'' + r.n.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')"><th>' + escH(r.n.split(' ').slice(0, 2).join(' ')) + '</th>' +
         (A.estado ? '<td>' + EST[A.estado] + ' ' + (A.estado === 'exceso' ? '' : Math.round(A.carga || 0) + '%') + '</td>' : '<td>—</td>') +
         cuCel(ap, ap == null ? '—' : ap + '%') + cuCel(A.consumo, A.consumo == null ? '—' : A.consumo + '%') +
-        (A.pesas && A.pesas[1] ? cuCel(cuPct(A.pesas[0], A.pesas[1]), A.pesas[0] + '/' + A.pesas[1]) : '<td>—</td>') +
-        (A.cardio && A.cardio[1] ? cuCel(cuPct(A.cardio[0], A.cardio[1]), A.cardio[0] + '/' + A.cardio[1]) : '<td>—</td>') +
-        (r.sinPasos ? '<td style="color:#D93025">sin dato</td>' : A.pasos && A.pasos.meta ? cuCel(cuPct(A.pasos.prom, A.pasos.meta), Math.round((A.pasos.prom || 0) / 100) / 10 + 'k') : '<td>—</td>') +
+        (A.pesas && A.pesas[1] ? cuCel(cuPct(A.pesas[0], A.pesas[1]), cuPct(A.pesas[0], A.pesas[1]) + '%') : '<td>—</td>') +
+        (A.cardio && A.cardio[1] ? cuCel(cuPct(A.cardio[0], A.cardio[1]), cuPct(A.cardio[0], A.cardio[1]) + '%') : '<td>—</td>') +
+        (r.sinPasos ? '<td style="color:#D93025">sin dato</td>' : A.pasos && A.pasos.meta ? cuCel(cuPct(A.pasos.prom, A.pasos.meta), cuPct(A.pasos.prom || 0, A.pasos.meta) + '%') : '<td>—</td>') +
+        cuCel(A.gasto, A.gasto == null ? '—' : A.gasto + '%') +
         '<td>' + (r.exn ? (r.ex ? '+' + r.ex.toLocaleString('es-MX') : '⏳') + ' <small>(' + r.exn + ')</small>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   if (f === 'todos' && F.length > 8) h += '<button type="button" class="cu-mas" onclick="CU1129.abierto=!CU1129.abierto;cuPintar()">' + (CU1129.abierto ? 'Ver menos' : 'Ver los ' + F.length) + '</button>';
   h += '<small class="cu-pie">Apego = comidas del plan marcadas en Harbiz (los extras no lo suben) · Balance = plan + kcal de «Mis extras». Toca un alumno para ver su detalle.</small>';
@@ -10292,7 +10299,18 @@ function cuCargar(){
       var it = [];
       Object.keys(X).sort().forEach(function(f){ if (f[0] === '_' || f < A.desde || f > A.hasta) return; var d = X[f] || {}; Object.keys(d).forEach(function(k){ it.push([f, d[k]]); }); });
       var el = document.getElementById('cu-det'); if (!el){ el = document.createElement('div'); el.id = 'cu-det'; el.className = 'cf4-c'; box.appendChild(el); }
-      el.innerHTML = 'Dieta · apego vs balance<b>Apego ' + (A.apego != null ? A.apego : A.consumo) + ' % · Balance ' + A.consumo + ' %</b><small>' + (A.extrasKcal ? '+' + A.extrasKcal + ' kcal de «Mis extras» (' + (A.extrasN || it.length) + ')' : 'sin extras con kcal esta semana') + '</small>' +
+      // Noé 29 nov 22:17: el cumplimiento en PORCENTAJES en el perfil
+      var pc = function(x, y){ return y ? Math.round(100 * x / y) : null; }, ap = A.apego != null ? A.apego : A.consumo, Pp = B.periodo || {};
+      var fila = function(n, v, det){ var w = v == null ? 0 : Math.min(v, 120) / 1.2, c = v == null ? '#89A5AD' : v >= 90 ? '#1A7F4B' : v >= 46 ? '#C27400' : '#D93025';
+        return '<div class="cu-pr"><span>' + n + '</span><i><u style="width:' + w + '%;background:' + c + '"></u></i><b style="color:' + c + '">' + (v == null ? '—' : v + ' %') + '</b>' + (det ? '<small>' + det + '</small>' : '') + '</div>'; };
+      var pa = A.pasos;
+      el.innerHTML = 'Cumplimiento en % · semana ' + escH(String(A.desde || '').slice(5).split('-').reverse().join('/')) + '–' + escH(String(A.hasta || '').slice(5).split('-').reverse().join('/')) +
+        '<div class="cu-prs">' + fila('Dieta (apego)', ap, 'solo comidas del plan') + fila('Balance', A.consumo, A.extrasKcal ? 'plan + ' + A.extrasKcal + ' kcal de extras' : 'plan (sin extras)') +
+        fila('Pesas', A.pesas && A.pesas[1] ? pc(A.pesas[0], A.pesas[1]) : null, A.pesas && A.pesas[1] ? A.pesas[0] + ' de ' + A.pesas[1] : 'sin pesas programadas') +
+        fila('Cardio', A.cardio && A.cardio[1] ? pc(A.cardio[0], A.cardio[1]) : null, A.cardio && A.cardio[1] ? A.cardio[0] + ' de ' + A.cardio[1] : 'sin cardio programado') +
+        fila('Pasos', pa && pa.meta ? (pa.sinRegistro ? 0 : pc(pa.prom || 0, pa.meta)) : null, pa && pa.meta ? (pa.sinRegistro ? 'tiene tarea y no registró' : (pa.prom || 0).toLocaleString('es-MX') + ' de ' + pa.meta.toLocaleString('es-MX') + ' al día') : 'sin tarea de pasos (no cuenta)') +
+        fila('Gasto total', A.gasto, 'pesas 40 % · cardio 30 % · pasos 30 %') + '</div>' +
+        (Pp.consumo != null ? '<small>Periodo ' + escH(String(Pp.desde || '').slice(5)) + '→' + escH(String(Pp.hasta || '').slice(5)) + ': dieta ' + Pp.consumo + ' % · gasto ' + (Pp.gasto == null ? '—' : Pp.gasto + ' %') + ' · ' + (Pp.semanas || '') + ' sem.</small>' : '') +
         (it.length ? '<ul class="cu-ex">' + it.map(function(x){ var e = x[1] || {}, s = e.estimado; return '<li><b>' + escH(x[0].slice(8) + '/' + x[0].slice(5, 7)) + ' · ' + escH(e.tipo || '') + '</b> ' + escH(e.texto || '') + ' <i>' + (s ? '≈ ' + s.kcal + ' kcal' + (s.confianza === 'baja' ? ' (baja)' : '') : '⏳ por estimar') + '</i></li>'; }).join('') + '</ul>' : '');
       };
       pon();
