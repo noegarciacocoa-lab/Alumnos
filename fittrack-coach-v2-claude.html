@@ -4823,6 +4823,7 @@ function _entradaAlumno(nombre){
     notificado100:a.notificado100||false,
     estado:a.estado||'activo', estadoFecha:a.estadoFecha||null, harbizId:a.harbizId||null,
     rutinaHarbizHash:a.rutinaHarbizHash||null, rutinaHarbizTs:a.rutinaHarbizTs||null,
+    inicioPlanTs:a.inicioPlanTs||null,
     enRevision:(enRevisionDefinida(a) ? Object.assign({_v:1}, a.enRevision) : {_v:0}), revisionTs:a.revisionTs||null,
     notas:(a.notas||[]).map(function(n){
       if(typeof n==='object' && n.tipo && n.sem) return n;
@@ -4966,6 +4967,7 @@ function applyRemoteData(data){
         if(s.harbizId !== undefined) ALUMNOS_DATA[found].harbizId = s.harbizId;
         if(s.rutinaHarbizHash) ALUMNOS_DATA[found].rutinaHarbizHash = s.rutinaHarbizHash;
         if(s.rutinaHarbizTs) ALUMNOS_DATA[found].rutinaHarbizTs = s.rutinaHarbizTs;
+        if(s.inicioPlanTs) ALUMNOS_DATA[found].inicioPlanTs = s.inicioPlanTs;
         if(s.revisionTs) ALUMNOS_DATA[found].revisionTs = s.revisionTs;
         // enRevision: {_v:1, dia:[...]} definida · {_v:0} = todos en revisión · ausente = conservar
         if(s.enRevision && typeof s.enRevision === 'object'){
@@ -5403,12 +5405,13 @@ PROP_REF.on('value', function(snap){
   try{ aplicarRevisionHarbiz(); }catch(e){ console.warn('[REVISION HARBIZ]', e); }
   try{ aplicarRutinasHarbiz(); }catch(e){ console.warn('[RUTINAS HARBIZ]', e); }
   try{ aplicarRutinasNuevos(); }catch(e){ console.warn('[RUTINA NUEVOS]', e); }
+  try{ aplicarInicioPlan(); }catch(e){ console.warn('[INICIO PLAN]', e); }
 });
 
 // Regla 126 (Noé, 18 oct 07:11): al dar de alta a un alumno nuevo, su rutina de Harbiz se carga sola.
 // Claude escribe la rutina en fittrack_propuestas/harbiz/nuevos[i].rutina en cuanto existe en Harbiz;
 // si el alumno ya está agregado y su rutina en FitTrack sigue vacía, aquí se aplica sin pasos extra.
-setInterval(function(){ try{ aplicarAltasHarbiz(); }catch(e){ console.warn('[ALTAS HARBIZ]', e); } try{ aplicarRevisionHarbiz(); }catch(e){ console.warn('[REVISION HARBIZ]', e); } try{ aplicarRutinasHarbiz(); }catch(e){ console.warn('[RUTINAS HARBIZ]', e); } try{ aplicarRutinasNuevos(); }catch(e){} }, 15000);   // por si las propuestas llegan antes de que termine la primera sincronización
+setInterval(function(){ try{ aplicarAltasHarbiz(); }catch(e){ console.warn('[ALTAS HARBIZ]', e); } try{ aplicarRevisionHarbiz(); }catch(e){ console.warn('[REVISION HARBIZ]', e); } try{ aplicarRutinasHarbiz(); }catch(e){ console.warn('[RUTINAS HARBIZ]', e); } try{ aplicarRutinasNuevos(); }catch(e){} try{ aplicarInicioPlan(); }catch(e){} }, 15000);   // por si las propuestas llegan antes de que termine la primera sincronización
 // ── Rutinas desde Harbiz para TODOS los alumnos ──────────────────────────
 // Un proceso externo escribe fittrack_propuestas/harbiz/rutinas/<nip> =
 //   {rutina:{lunes:[...],...}, hash, ts, origen:'harbiz', semana:'YYYY-MM-DD'}.
@@ -5423,6 +5426,42 @@ var _HB_ERR_ENVIADO = {}; // nip -> hash ya respondido con error (no repetir cad
 // (en las llaves de aprob/aprobSem . # $ / [ ] vienen como espacio).
 // Se aplica una vez por ts (a.revisionTs); respuesta en .../revision_ok/<nip>.
 var _REVIS_ERR = {};
+// INICIO-PLAN-1130 (Noé 30 nov 14:34, caso Arizleidy 5441 / Anahí 1749): cuando llega un plan nuevo de Harbiz (chequeo o alta),
+// la «Fecha de revisión actual» se reinicia sola. Claude escribe fittrack_propuestas/harbiz/inicio_plan/<nip> =
+// {inicio:'AAAA-MM-DD', ts, origen:'chequeo'|'alta'} desde la corrida; aquí se aplica UNA vez por ts y se confirma en inicio_plan_ok.
+// alta → también fechaGeneral (antigüedad = arranque). chequeo → fechaGeneral NO se toca.
+var _INIPLAN_ERR = {};
+function aplicarInicioPlan(){
+  if(typeof SYNC_READY !== 'undefined' && !SYNC_READY) return;
+  var H = PROP.harbiz || {}, lista = H.inicio_plan || {}, oks = H.inicio_plan_ok || {};
+  var acks = {}, hechos = [];
+  Object.keys(lista).forEach(function(nip){
+    var p = lista[nip]; if(!p || !p.ts || !/^\d{4}-\d{2}-\d{2}$/.test(String(p.inicio||''))) return;
+    var nombre = nombrePorNip(nip);
+    if(!nombre){ if(_INIPLAN_ERR[nip]!==p.ts && !(oks[nip] && oks[nip].ts===p.ts)){ acks[nip]={ts:p.ts, ok:false, error:'nip no existe'}; _INIPLAN_ERR[nip]=p.ts; } return; }
+    var a = ALUMNOS_DATA[nombre];
+    if(!a || a.inicioPlanTs === p.ts) return;
+    if(oks[nip] && oks[nip].ts === p.ts && oks[nip].ok){ a.inicioPlanTs = p.ts; return; }   // ya aplicada (otra pestaña/recarga): no pisa un cambio manual de Noé
+    FECHAS_ALUMNO[nombre] = p.inicio;
+    a.fechaInicio = p.inicio;
+    if(p.origen === 'alta') a.fechaGeneral = p.inicio;
+    a.inicioPlanTs = p.ts;
+    marcarAlumnoSucio(nombre);
+    hechos.push(nombre);
+    acks[nip] = {ts:p.ts, ok:true, inicio:p.inicio, origen:p.origen||'', en:Date.now()};
+  });
+  var errs = {}; Object.keys(acks).forEach(function(n){ if(!acks[n].ok) errs[n]=acks[n]; });
+  if(Object.keys(errs).length){ try{ PROP_REF.child('harbiz/inicio_plan_ok').update(errs); }catch(e){} }
+  if(!hechos.length) return;
+  var prom = syncToStorage();
+  try{ renderAlumnosList(); renderListas(); }catch(e){}
+  showToast('📅 Fecha de revisión reiniciada por plan nuevo: '+hechos.join(', '));
+  var oksU = {}; Object.keys(acks).forEach(function(n){ if(acks[n].ok) oksU[n]=acks[n]; });
+  if(prom && typeof prom.then === 'function'){
+    prom.then(function(){ try{ PROP_REF.child('harbiz/inicio_plan_ok').update(oksU); }catch(e){} },
+              function(e){ hechos.forEach(function(nm){ if(ALUMNOS_DATA[nm]) ALUMNOS_DATA[nm].inicioPlanTs = null; }); });
+  } else { hechos.forEach(function(nm){ if(ALUMNOS_DATA[nm]) ALUMNOS_DATA[nm].inicioPlanTs = null; }); }
+}
 function _mapaNombres(o){ var r = {}; Object.keys(o||{}).forEach(function(k){ var v = o[k]; if(v!==null && v!==undefined && v!=='') r[_normEj(k)] = Number(v); }); return r; }
 function aplicarRevisionHarbiz(){
   if(typeof SYNC_READY !== 'undefined' && !SYNC_READY) return;
