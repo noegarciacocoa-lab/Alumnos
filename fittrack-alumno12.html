@@ -7668,7 +7668,7 @@ function f1BatCard(B, a){
   if (H.length){ var W = 300, cw = W / H.length;
     hs = '<svg class="f1-chart" viewBox="0 0 ' + W + ' 106">' + H.map(function(x, i){ var hh = Math.max(3, 60 * Math.min(110, (x.estado === 'exceso' ? 110 : x.carga)) / 110);
       return '<rect x="' + (i * cw + cw * 0.2).toFixed(1) + '" y="' + (70 - hh).toFixed(1) + '" width="' + (cw * 0.6).toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" fill="' + (F1_BCOL[x.estado] || '#8A9BA1') + '"/>' +
-        '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="81" text-anchor="middle">' + f1SemRango(x.desde)[0] + '</text><text x="' + (i * cw + cw / 2).toFixed(1) + '" y="91" text-anchor="middle">' + f1SemRango(x.desde)[1] + '</text>' + (a && x.desde === a.desde ? '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="102" text-anchor="middle" style="font-weight:700;fill:#0B8A9A">' + (F1_ENCURSO[currentLang] || F1_ENCURSO.es) + '</text>' : '') + '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="' + (66 - hh).toFixed(1) + '" text-anchor="middle">' + (x.estado === 'exceso' ? '💥' : x.carga + '%') + '</text>'; }).join('') + '</svg>'; }
+        '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="81" text-anchor="middle">' + f1SemRango(x.desde)[0] + '</text><text x="' + (i * cw + cw / 2).toFixed(1) + '" y="91" text-anchor="middle">' + f1SemRango(x.desde)[1] + '</text>' + (a && x.desde === a.desde && f1SemAbierta(x.desde) ? '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="102" text-anchor="middle" style="font-weight:700;fill:#0B8A9A">' + (F1_ENCURSO[currentLang] || F1_ENCURSO.es) + '</text>' : '') + '<text x="' + (i * cw + cw / 2).toFixed(1) + '" y="' + (66 - hh).toFixed(1) + '" text-anchor="middle">' + (x.estado === 'exceso' ? '💥' : x.carga + '%') + '</text>'; }).join('') + '</svg>'; }
   var cons = a.fuente === 'kcal' ? f1T('f1b_consumo', {c: a.consumo, kr: f1N(a.kcalReg), kp: f1N(a.kcalPlan)}) : f1T('f1b_consumo_cumpl', {c: a.consumo});
   var gas = a.gasto != null ? f1T('f1b_gasto', {g: a.gasto}) : '';
   var det = [];
@@ -10347,6 +10347,9 @@ function f1SemRango(desde){
   var lg = (typeof currentLang === 'string' ? currentLang : 'es').replace('_', '-'), mes = function(d){ try{ return d.toLocaleDateString(lg, {month: 'short'}).replace('.', ''); }catch(e){ return String(d.getMonth() + 1); } };
   return a.getMonth() === b.getMonth() ? [a.getDate() + '–' + b.getDate(), mes(a)] : [a.getDate() + '–' + b.getDate(), mes(a) + '–' + mes(b)];
 }
+// SEM-1130 (Noé 30 nov 11:00: «¿por qué sale en curso si esa semana ya terminó?»): «en curso» solo mientras la semana no termina.
+function f1SemAbierta(desde){ var p = String(desde || '').slice(0, 10).split('-'); if (p.length !== 3) return false;
+  var fin = new Date(+p[0], +p[1] - 1, +p[2] + 6, 23, 59, 59); return new Date() <= fin; }
 var F1_ENCURSO = {"es": "en curso", "en": "this week", "pt": "em curso", "it": "in corso", "fr": "en cours", "de": "laufend", "ru": "текущая", "ar": "الحالي", "zh_tw": "本週", "zh_cn": "本周", "pl": "bieżący"};
 </script>
 <script id="pbp357-js">
