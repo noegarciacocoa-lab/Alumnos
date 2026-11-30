@@ -5442,6 +5442,12 @@ function aplicarInicioPlan(){
     var a = ALUMNOS_DATA[nombre];
     if(!a || a.inicioPlanTs === p.ts) return;
     if(oks[nip] && oks[nip].ts === p.ts && oks[nip].ok){ a.inicioPlanTs = p.ts; return; }   // ya aplicada (otra pestaña/recarga): no pisa un cambio manual de Noé
+    // Noé 30 nov 14:53: la fecha de revisión es para la revisión de ENTRENAMIENTO (videos). Sin revisión (no_aplica / null) no se toca.
+    if(['ingreso','rendimiento','nivel'].indexOf(a.tipoRevision) < 0){
+      a.inicioPlanTs = p.ts;
+      acks[nip] = {ts:p.ts, ok:true, aplicado:false, motivo:'sin revisión de entrenamiento ('+(a.tipoRevision||'sin tipo')+')', en:Date.now()};
+      return;
+    }
     FECHAS_ALUMNO[nombre] = p.inicio;
     a.fechaInicio = p.inicio;
     if(p.origen === 'alta') a.fechaGeneral = p.inicio;
@@ -5452,11 +5458,13 @@ function aplicarInicioPlan(){
   });
   var errs = {}; Object.keys(acks).forEach(function(n){ if(!acks[n].ok) errs[n]=acks[n]; });
   if(Object.keys(errs).length){ try{ PROP_REF.child('harbiz/inicio_plan_ok').update(errs); }catch(e){} }
+  var sinAplicar = {}; Object.keys(acks).forEach(function(n){ if(acks[n].ok && acks[n].aplicado===false) sinAplicar[n]=acks[n]; });
+  if(Object.keys(sinAplicar).length){ try{ PROP_REF.child('harbiz/inicio_plan_ok').update(sinAplicar); }catch(e){} }
   if(!hechos.length) return;
   var prom = syncToStorage();
   try{ renderAlumnosList(); renderListas(); }catch(e){}
   showToast('📅 Fecha de revisión reiniciada por plan nuevo: '+hechos.join(', '));
-  var oksU = {}; Object.keys(acks).forEach(function(n){ if(acks[n].ok) oksU[n]=acks[n]; });
+  var oksU = {}; Object.keys(acks).forEach(function(n){ if(acks[n].ok && acks[n].aplicado!==false) oksU[n]=acks[n]; });
   if(prom && typeof prom.then === 'function'){
     prom.then(function(){ try{ PROP_REF.child('harbiz/inicio_plan_ok').update(oksU); }catch(e){} },
               function(e){ hechos.forEach(function(nm){ if(ALUMNOS_DATA[nm]) ALUMNOS_DATA[nm].inicioPlanTs = null; }); });
