@@ -7989,7 +7989,8 @@ function f4Detalle454(it){
     (J.dieta ? '<div class="ag-aj"><div class="ag-aj-i">🥗</div><div>' + f4Linea(J.dieta) + '</div></div>' : '') +
     (it.reporte && it.reporte.justificacion && typeof _jus284 === 'function' ? (function(){ try{ return _jus284(it.reporte.justificacion); }catch(e){ return ''; } })() : '') + '</div>';
   var G = A.gestionIntegral || {}, pts = Array.isArray(G.puntos) ? G.puntos : _vals(G.puntos || {});
-  h += '<div class="rp-sec f4-gi"><div class="rp-t">' + f4Tx(G.titulo || t('f4_gi_t')) + '</div><div class="ag-gi"><p class="ag-p">' + (G.intro ? f4Tx(G.intro) : f4T(it, 'f4_gi_p')) + '</p><ol class="ag-ol">' +
+  // SIN-REGRESO-1201 (Noé 1 dic): a quien Noé pasó a Autogestión (liberado / ultimátum) no se le muestra «Para pasar a Gestión Integral»
+  if (!A.sinRegreso) h += '<div class="rp-sec f4-gi"><div class="rp-t">' + f4Tx(G.titulo || t('f4_gi_t')) + '</div><div class="ag-gi"><p class="ag-p">' + (G.intro ? f4Tx(G.intro) : f4T(it, 'f4_gi_p')) + '</p><ol class="ag-ol">' +
     (pts.length ? pts.map(function(p){ return '<li>' + f4Tx(p) + '</li>'; }).join('') : '<li>' + f4T(it, 'f4_gi_1') + '</li><li>' + f4T(it, 'f4_gi_2') + '</li><li>' + f4T(it, 'f4_gi_3') + '</li>') +
     '</ol><p class="ag-p ag-p2">' + (G.cierre ? f4Tx(G.cierre) : f4T(it, 'f4_gi_fin')) + '</p></div></div>';
   h += '<div class="ag-sin f4-nota">' + (A.notaPie ? f4Tx(A.notaPie) : f4T(it, 'f4_nota')) + '</div></div>';
