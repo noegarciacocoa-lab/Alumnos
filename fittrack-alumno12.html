@@ -8028,7 +8028,11 @@ function f4Post(){
 (function(){
   try{ var _cd = _chqDetalle; _chqDetalle = function(it){ if (f4EsAG(it)) return f4Detalle(it); return _cd.apply(this, arguments); }; }catch(e){}
   try{ var _c2 = _chqDos; _chqDos = function(it){ if (f4EsAG(it)) return false; return _c2.apply(this, arguments); }; }catch(e){}   // sin pestaña de reporte: cuenta como visto al abrirlo
-  try{ var _rc = renderChequeos; renderChequeos = function(){ var r = _rc.apply(this, arguments); try{ f4Post(); }catch(e){} return r; }; }catch(e){}
+  try{ var _rc = renderChequeos; renderChequeos = function(){ var r = _rc.apply(this, arguments); try{ f4Post(); }catch(e){}
+      // FIX-VISTOS-1203 (Noé 3 dic; Isela 3737 / Valeria 9986): en Autogestión el mensaje va en la MISMA vista (sin pestañas) y antes solo se
+      // escribía vistoEn → el panel decía «mensaje sin abrir». Al abrir el chequeo de Autogestión se escribe también vistoMensaje (no vistoReporte: no hay reporte).
+      try{ var _s = (typeof _chqSel0 !== 'undefined' && _chqSel0) || null; if (_s && f4EsAG(_s) && _s.mensaje && !_s.vistoMensaje) _chqParte(_s, 'fb'); }catch(e){}
+      return r; }; }catch(e){}
   // plan de acción: ningún alumno de Autogestión lo ve (regla 454 prevalece sobre 105/174/235/390 para Autogestión)
   try{ var _av = r174AvisoPlan; r174AvisoPlan = function(nip){ if (f1Autog()){ try{ _r174PlanPend = false; }catch(e){} return; } return _av.apply(this, arguments); }; }catch(e){}
   try{ var _am = r174Mostrar; r174Mostrar = function(){ if (f1Autog()){ try{ _r174PlanPend = false; }catch(e){} return; } return _am.apply(this, arguments); }; }catch(e){}
