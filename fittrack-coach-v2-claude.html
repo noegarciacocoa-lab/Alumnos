@@ -10633,5 +10633,97 @@ function cuCargar(){
 })();
 </script>
 <!-- /CRETO-1203 -->
+
+<!-- CNOTAS-1203 (Noé 3 dic 2026 12:27): «👁️ Vista el …» / «Sin ver» junto a cada nota · solo lectura de fittrack_vistos/<nip>/notas -->
+<style id="cnotas-css">
+.cn-fila{margin-top:5px}
+.cn-v{display:inline-block;font-size:11px;font-weight:700;line-height:1.3;padding:2px 8px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+.warn-meta .cn-v{margin-left:6px}
+.cn-si{background:#DCFCE7;color:#166534}
+.cn-no{background:var(--surface2,#F1F5F9);color:var(--text2,#475569);border:1px solid var(--border2,#CBD5E1)}
+.cn-q{background:transparent;color:var(--text3,#94A3B8);font-weight:600}
+</style>
+<script id="cnotas-js">
+// ══ CNOTAS-1203 (Noé 3 dic 12:27 «obviamente sí») ══ FitTrack Coach: ¿el alumno ya vio cada nota que le dejaste?
+// Junto a cada nota: «👁️ Vista el 3 dic 12:40» o «Sin ver». Dónde: ventana de Perfil del alumno (lista de notas) y «Historial de notas».
+// Dato: fittrack_vistos/<nip>/notas/<clave> = ISO, lo escribe la app del alumno al abrir Progresiones (NOTASVISTAS-1203, etapa1 §16).
+// <clave> = id de la nota con . # $ [ ] / → _ ; si la app del alumno no tenía id, 'h' + FNV-1a 32 bits (base 36) de «txt|fecha»
+// (aquí se prueban las tres: id, hash con fecha y hash sin fecha, porque ensureNotaIds pone id/fecha a notas viejas solo en memoria).
+// SOLO LECTURA — nunca escribe en Firebase. Lectura eficiente: solo …/<nip>/notas de los alumnos que se están mostrando, de 4 en 4,
+// con caché en memoria de 2 min (al reabrir el perfil o el historial después de eso, se vuelve a leer).
+(function(){
+  var CN = window.CN = {v: {}, en: {}, cola: [], act: 0, MAX: 4, TTL: 2 * 60 * 1000, lecturas: [], esperando: {}};
+  var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function hash(s){ var h = 0x811c9dc5; s = String(s); for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
+  function claves(n){
+    if (n == null) return [];
+    if (typeof n !== 'object') n = {txt: n};
+    var tx = typeof n.txt === 'string' ? n.txt : JSON.stringify(n.txt == null ? '' : n.txt), k = [];
+    if (n.id) k.push(String(n.id).replace(/[.#$\[\]\/]/g, '_'));
+    k.push('h' + hash(tx + '|' + (n.fecha || ''))); if (n.fecha) k.push('h' + hash(tx + '|'));
+    return k;
+  }
+  function cuando(iso){
+    var d = new Date(iso); if (isNaN(d)) return '';
+    try{ var p = {}; new Intl.DateTimeFormat('es-MX', {timeZone: 'America/Mexico_City', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false})
+      .formatToParts(d).forEach(function(x){ p[x.type] = x.value; });
+      return (+p.day) + ' ' + MES[(+p.month) - 1] + ' ' + (p.hour === '24' ? '00' : p.hour) + ':' + p.minute; }
+    catch(e){ return d.getDate() + ' ' + MES[d.getMonth()] + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  }
+  CN.claves = claves; CN.cuando = cuando;
+  CN.vista = function(nip, n){   // → ISO | null (sin ver) | undefined (aún no se sabe)
+    var m = CN.v[String(nip)]; if (!m) return undefined;
+    var k = claves(n); for (var i = 0; i < k.length; i++) if (m[k[i]]) return m[k[i]];
+    return null;
+  };
+  CN.html = function(nip, n){
+    var v = nip == null ? undefined : CN.vista(nip, n);
+    if (v === undefined) return '<span class="cn-v cn-q" data-cn="?">👁️ …</span>';
+    if (v) return '<span class="cn-v cn-si" data-cn="si" title="El alumno abrió sus notas en la app (Progresiones)">👁️ Vista el ' + cuando(v) + '</span>';
+    return '<span class="cn-v cn-no" data-cn="no" title="El alumno aún no abre esta nota en su app">Sin ver</span>';
+  };
+  function siguiente(){
+    while (CN.act < CN.MAX && CN.cola.length){
+      var nip = CN.cola.shift(); CN.act++; CN.lecturas.push(nip);
+      (function(nip){
+        var fin = function(val, ok){ CN.act--; delete CN.esperando[nip]; if (ok){ CN.v[nip] = val || {}; CN.en[nip] = Date.now(); } CN.repinta(); siguiente(); };
+        try{ db.ref('fittrack_vistos/' + nip + '/notas').once('value').then(function(s){ fin(s && s.val ? s.val() : null, true); }, function(){ fin(null, false); }); }
+        catch(e){ fin(null, false); }
+      })(nip);
+    }
+  }
+  CN.pide = function(nip){
+    nip = String(nip || ''); if (!/^\d+$/.test(nip) || CN.esperando[nip]) return;
+    if (CN.v[nip] && Date.now() - (CN.en[nip] || 0) < CN.TTL) return;
+    CN.esperando[nip] = 1; CN.cola.push(nip); siguiente();
+  };
+  function nipDe(nombre){ var a = (typeof ALUMNOS_DATA !== 'undefined' && ALUMNOS_DATA[nombre]) || null; return a && a.nip != null ? String(a.nip) : null; }
+  // ── Perfil del alumno: una etiqueta debajo de cada nota (mismo orden que a.notas)
+  CN.pintaModal = function(){
+    var el = document.getElementById('modal-notas-list'); if (!el) return;
+    var nombre = CN.modal, a = nombre && ALUMNOS_DATA[nombre]; if (!a || !a.notas || !a.notas.length) return;
+    var nip = nipDe(nombre); if (nip) CN.pide(nip);
+    var hijos = [].filter.call(el.children, function(x){ return x.tagName === 'DIV'; });
+    hijos.forEach(function(d, i){ var n = a.notas[i]; if (n == null) return;
+      var t = d.querySelector(':scope > .cn-fila'); if (!t){ t = document.createElement('div'); t.className = 'cn-fila'; d.appendChild(t); }
+      var h = CN.html(nip, n); if (t.innerHTML !== h) t.innerHTML = h; });
+  };
+  // ── Historial de notas (todas las notas, todos los alumnos)
+  CN.pintaHist = function(){
+    var cont = document.getElementById('hist-notas-list'); if (!cont) return;
+    [].forEach.call(cont.querySelectorAll('.warn-item[data-id]'), function(it){
+      var ref = null; try{ ref = findNotaById(it.getAttribute('data-id')); }catch(e){} if (!ref) return;
+      var nip = nipDe(ref.nombre); if (nip) CN.pide(nip);
+      var meta = it.querySelector('.warn-meta'); if (!meta) return;
+      var t = meta.querySelector('.cn-v'), h = CN.html(nip, ref.nota);
+      if (!t){ meta.insertAdjacentHTML('beforeend', h); } else if (t.outerHTML !== h){ t.outerHTML = h; }
+    });
+  };
+  CN.repinta = function(){ try{ CN.pintaModal(); }catch(e){} try{ CN.pintaHist(); }catch(e){} };
+  try{ var _op = openProfileModal; openProfileModal = function(nombre){ CN.modal = nombre; var r = _op.apply(this, arguments); try{ CN.pintaModal(); }catch(e){ console.warn('cnotas', e); } return r; }; }catch(e){}
+  try{ var _rh = renderHistorialNotas; renderHistorialNotas = function(){ var r = _rh.apply(this, arguments); try{ CN.pintaHist(); }catch(e){ console.warn('cnotas', e); } return r; }; }catch(e){}
+})();
+</script>
+<!-- /CNOTAS-1203 -->
 </body>
 </html>

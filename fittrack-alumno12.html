@@ -11953,6 +11953,79 @@ function e1qNovSale(){   // novedades se abrió: si la pregunta estaba abierta, 
     if (nm && window.MutationObserver) new MutationObserver(function(){ if (e1qNov()) e1qNovSale(); }).observe(nm, {attributes: true, attributeFilter: ['style', 'class']});
   }catch(e){}
 })();
+
+// ═════════════════════════ 16) NOTAS DEL COACH VISTAS EN FIREBASE (NOTASVISTAS-1203, Noé 3 dic 12:27 «obviamente sí»)
+// Antes: al abrir Progresiones las notas se marcaban vistas SOLO en la copia local de fittrack_data del teléfono y la lectura de
+// Firebase la reemplazaba al abrir la app → «Tienes novedades · Tu coach te dejó N notas» salía en CADA entrada.
+// Ahora: al abrir Progresiones (o «Ver notas ›») se guarda fittrack_vistos/<nip>/notas/<clave> = ISO (mismo patrón que
+// fittrack_vistos/<nip>/medallero/<id>, avisos, f1…), UNA escritura (update) solo con las notas que aún no estaban.
+// <clave> = el id estable de la nota (n.id, lo pone FitTrack Coach: «n-<ts>-xxxxx») con . # $ [ ] / → _; si la nota no trae id,
+// 'h' + hash FNV-1a 32 bits (base 36) de «txt|fecha». FitTrack Coach calcula la misma clave para mostrar «👁️ Vista el …» / «Sin ver».
+// Al calcular «novedades», el puntito y la marca «NUEVA», las notas con clave en ese nodo cuentan como vistas.
+// Lectura eficiente: UNA lectura de fittrack_vistos/<nip>/notas al entrar (unos bytes por nota) + caché localStorage ft_nv_<nip>
+// para pintar al instante; si una escritura no llegó (sin red), se reintenta en la siguiente entrada. Nunca escribe fittrack_data.
+// Autogestión no ve notas técnicas (i18n7): ahí no se marca nada.
+var E1N = {nip: null, v: {}, listo: null, ok: false};
+function e1nHash(s){ var h = 0x811c9dc5; s = String(s); for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
+function e1nClave(n){
+  if (n == null) return '';
+  if (typeof n !== 'object') n = {txt: n};
+  if (n.id) return String(n.id).replace(/[.#$\[\]\/]/g, '_');
+  var tx = typeof n.txt === 'string' ? n.txt : JSON.stringify(n.txt == null ? '' : n.txt);
+  return 'h' + e1nHash(tx + '|' + (n.fecha || ''));
+}
+function e1nLS(nip, v){ try{ if (v) localStorage.setItem('ft_nv_' + nip, JSON.stringify(v)); else return JSON.parse(localStorage.getItem('ft_nv_' + nip) || '{}') || {}; }catch(e){ return {}; } }
+function e1nAplica(){   // marca como vistas (en memoria) las notas que Firebase dice que ya vio
+  try{
+    var a = currentAlumno && ALL_ALUMNOS[currentAlumno]; if (!a || !a.notas || E1N.nip !== currentAlumno) return;
+    a.notas.forEach(function(n){ if (!n || typeof n !== 'object' || !E1N.v[e1nClave(n)]) return;
+      if (n.tipo === 'new') n.tipo = 'seen'; if (n.tipo === 'positive') n.visto = true; });
+  }catch(e){}
+}
+function e1nCargar(nip){
+  E1N.nip = nip; E1N.ok = false; E1N.v = e1nLS(nip);
+  E1N.listo = new Promise(function(res){
+    try{
+      db.ref('fittrack_vistos/' + nip + '/notas').once('value').then(function(s){
+        if (E1N.nip !== nip) return res();
+        var srv = (s && s.val && s.val()) || {}, pend = {};
+        Object.keys(E1N.v).forEach(function(k){ if (!srv[k]) pend[k] = E1N.v[k]; });   // vistas en este teléfono que no llegaron a Firebase
+        Object.keys(srv).forEach(function(k){ E1N.v[k] = srv[k]; });
+        e1nLS(nip, E1N.v); E1N.ok = true;
+        if (Object.keys(pend).length) try{ db.ref('fittrack_vistos/' + nip + '/notas').update(pend).catch(function(){}); }catch(e){}
+        res();
+        try{ var a = ALL_ALUMNOS[nip]; if (currentAlumno === nip && a && a.notas){ renderNotas(a.notas); _dots(); } }catch(e){}   // quita «NUEVA» y el puntito
+      }, function(){ res(); });
+    }catch(e){ res(); }
+  });
+  return E1N.listo;
+}
+function e1nMarcar(){   // al abrir Progresiones: todas las notas que tiene en pantalla quedan vistas
+  try{
+    var nip = currentAlumno, a = nip && ALL_ALUMNOS[nip]; if (!a || !a.notas || !a.notas.length) return;
+    if (typeof _agSinEval === 'function' && _agSinEval()) return;
+    if (E1N.nip !== nip) e1nCargar(nip);
+    var ahora = new Date().toISOString(), up = {};
+    a.notas.forEach(function(n){ var k = e1nClave(n); if (k && !E1N.v[k] && !up[k]) up[k] = ahora; });
+    if (!Object.keys(up).length) return;
+    Object.keys(up).forEach(function(k){ E1N.v[k] = up[k]; }); e1nLS(nip, E1N.v);
+    db.ref('fittrack_vistos/' + nip + '/notas').update(up).catch(function(){});
+  }catch(e){ console.warn('e1n marcar', e); }
+}
+(function(){
+  try{ var _fi = ftInit; ftInit = function(nip){ var r = _fi.apply(this, arguments); try{ e1nCargar(nip); }catch(e){} return r; }; }catch(e){}   // después: ftInit llama ftReset
+  try{ var _nm = novedadesMostrar; novedadesMostrar = function(){
+      var self = this, args = arguments, nip = currentAlumno;
+      if (E1N.ok || !E1N.listo || E1N.nip !== nip){ e1nAplica(); return _nm.apply(self, args); }
+      var hecho = false, va = function(){ if (hecho || currentAlumno !== nip) return; hecho = true; e1nAplica(); _nm.apply(self, args); };
+      E1N.listo.then(va, va); setTimeout(va, 4000);   // tope: si Firebase no contesta, sale como antes
+    }; }catch(e){}
+  try{ var _rn = renderNotas; renderNotas = function(n){ e1nAplica(); return _rn.apply(this, arguments); }; }catch(e){}
+  try{ var _dt = _dots; _dots = function(){ e1nAplica(); return _dt.apply(this, arguments); }; }catch(e){}
+  try{ var _sp = showNotifPopup; showNotifPopup = function(){ e1nAplica(); return _sp.apply(this, arguments); }; }catch(e){}
+  try{ var _nv = navTo; navTo = function(id){ if (id === 'alertas') e1nMarcar(); return _nv.apply(this, arguments); }; }catch(e){}
+  try{ var _fr = ftReset; ftReset = function(){ E1N.nip = null; E1N.v = {}; E1N.ok = false; E1N.listo = null; return _fr.apply(this, arguments); }; }catch(e){}
+})();
 </script>
 </body>
 </html>
