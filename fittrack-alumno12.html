@@ -12113,6 +12113,127 @@ function e1vnEsNotas(btn){
         if (/novedadesIr\('sug'\)/.test(b.getAttribute('onclick') || '') && e1vnEsNotas(b)) b.setAttribute('onclick', "novedadesIr('notas')"); }); }catch(e){}
       return r; }; }catch(e){}
 })();
+
+// ═════════════════════════ 18) «MIS EXTRAS» SE ACTUALIZA SOLO (FXRELEE-1203, Noé 3 dic)
+// fxInit lee fittrack_extras/<nip> UNA vez al entrar; si el vigía calcula después, la pantalla abierta seguía en «⏳ Calculando».
+// Mientras haya registros en estado 'pendiente_kcal' (sin estimado) se vuelve a leer SOLO cada uno de esos registros
+// (fittrack_extras/<nip>/<fecha>/<id>, sin foto) cada 60 s y al volver a la app (visibilitychange / focus). Si cambió el estado
+// o el estimado, se repinta la tarjeta SIN tocar el formulario abierto (#fx-form se conserva tal cual: texto, foto elegida, foco).
+// Sin pendientes → no hay temporizador ni lecturas. Solo lee; nunca escribe.
+var E1FR = {tm: null, lee: false, ult: 0, seg: 60000};
+function e1frPend(){
+  var out = [], D = (typeof FX !== 'undefined' && FX.dias) || {};
+  Object.keys(D).forEach(function(f){ if (f.charAt(0) === '_' || !D[f] || typeof D[f] !== 'object') return;
+    Object.keys(D[f]).forEach(function(id){ var x = D[f][id]; if (x && !x.maqueta && x.estado === 'pendiente_kcal' && !x.estimado) out.push([f, id]); }); });
+  return out;
+}
+function e1frOk(){ try{ return E1_FOTO_MODO === 'on' && !!FX.nip && currentAlumno === FX.nip && e1fActivo(); }catch(e){ return false; } }
+function e1frAsegura(){   // programa la siguiente lectura solo si hace falta (idempotente)
+  if (E1FR.tm || E1FR.lee) return;
+  if (!e1frOk() || !e1frPend().length) return;
+  E1FR.tm = setTimeout(function(){ E1FR.tm = null; e1frLeer(); }, E1FR.seg);
+}
+function e1frLeer(){
+  clearTimeout(E1FR.tm); E1FR.tm = null;
+  if (E1FR.lee || !e1frOk()) return;
+  var P = e1frPend(); if (!P.length) return;
+  if (document.hidden) return;   // en segundo plano no se lee; al volver (visibilitychange) se lee
+  var nip = FX.nip; E1FR.lee = true; E1FR.ult = Date.now();
+  Promise.all(P.map(function(p){
+    return db.ref('fittrack_extras/' + nip + '/' + p[0] + '/' + p[1]).once('value').then(function(s){ return [p, s ? s.val() : undefined]; }, function(){ return [p, undefined]; });
+  })).then(function(R){
+    E1FR.lee = false; if (FX.nip !== nip || currentAlumno !== nip) return;
+    var cambio = false;
+    R.forEach(function(r){ var f = r[0][0], id = r[0][1], v = r[1], D = FX.dias[f];
+      if (!v || typeof v !== 'object' || !D || !D[id]) return;   // null = aún no llega / se borró en otro lado: se deja como está
+      var a = D[id];
+      if (v.estado !== a.estado || JSON.stringify(v.estimado || null) !== JSON.stringify(a.estimado || null)){ D[id] = v; cambio = true; } });
+    if (cambio) e1frRepintar();
+    e1frAsegura();
+  }, function(){ E1FR.lee = false; e1frAsegura(); });
+}
+function e1frRepintar(){
+  var card = document.getElementById('fx-card'); if (!card) return;   // la tarjeta no está montada: el dato ya quedó en FX.dias
+  var fm = document.getElementById('fx-form'), lleno = !!(fm && fm.firstChild), ae = document.activeElement, enF = lleno && ae && fm.contains(ae), s0 = null, s1 = null;
+  if (enF) try{ s0 = ae.selectionStart; s1 = ae.selectionEnd; }catch(e){}
+  var V = document.getElementById('nut-view'), st = V ? V.scrollTop : null;
+  fxPintar();
+  if (lleno){ var nw = document.getElementById('fx-form'); if (nw && nw !== fm) nw.parentNode.replaceChild(fm, nw);
+    if (enF) try{ ae.focus({preventScroll: true}); if (s0 != null) ae.setSelectionRange(s0, s1); }catch(e){} }
+  if (V && st != null) V.scrollTop = st;
+}
+function e1frVuelve(){ if (document.hidden) return; if (Date.now() - E1FR.ult < 3000) return; if (e1frOk() && e1frPend().length) e1frLeer(); }
+(function(){
+  try{ var _fp = fxPintar; fxPintar = function(){ var r = _fp.apply(this, arguments); try{ e1frAsegura(); }catch(e){} return r; }; }catch(e){}
+  try{ var _fi = fxInit; fxInit = function(){ clearTimeout(E1FR.tm); E1FR.tm = null; return _fi.apply(this, arguments); }; }catch(e){}
+  try{ var _fr = ftReset; ftReset = function(){ clearTimeout(E1FR.tm); E1FR.tm = null; return _fr.apply(this, arguments); }; }catch(e){}
+  try{ document.addEventListener('visibilitychange', e1frVuelve); window.addEventListener('focus', e1frVuelve); }catch(e){}
+})();
+
+// ═════════════════════════ 19) «📸 PROPUESTA PARA TUS HISTORIAS» SE QUITA TAMBIÉN CON «AHORA NO» Y LA ✕ (HISTVISTA-1203, Noé 3 dic 13:24)
+// Antes: solo «Ver mi tarjeta» la quitaba (Pr.marca → localStorage c348_<nip> / c348a_<nip>, solo en ese teléfono).
+// Ahora: «Ver mi tarjeta», «Ahora no» (.nov-close) o la ✕ (.e1x) de «Tienes novedades» la marcan vista → no vuelve por esa misma
+// tarjeta/semana; vuelve solo con una tarjeta nueva (obra terminada nueva, semana nueva con ladrillos, entrenamiento aprobado nuevo,
+// graduación). Además se guarda fittrack_vistos/<nip>/historias/<clave> = ISO (mismo patrón que notas) para que no salga en otro teléfono.
+// <clave>: fin_<n.º de obras terminadas>_<obra> · sem_<lunes de la semana> · grad · aprob_<día>. Lectura: UNA de
+// fittrack_vistos/<nip>/historias al entrar (unas claves). Los demás avisos NO cambian (p. ej. el del chequeo solo con «Ver mi chequeo»).
+var E1H = {nip: null, v: {}, listo: null, ok: false, pr: null};
+function e1hClave(Pr){
+  if (!Pr || !Pr.tipo) return '';
+  var lim = function(s){ return String(s).replace(/[.#$\[\]\/\s]/g, '_').slice(0, 80); };
+  try{
+    if (Pr.tipo === 'grad') return 'grad';
+    if (Pr.tipo.indexOf('aprob:') === 0) return lim('aprob_' + Pr.tipo.slice(6));
+    var E = c348Estado(); if (!E) return '';
+    if (Pr.tipo === 'fin'){ var h = E.A.hechas, u = h[h.length - 1]; return lim('fin_' + h.length + '_' + (u && u[0] != null ? u[0] : '')); }
+    return lim('sem_' + ((E.P.semana || {}).desde || ''));   // 'obra' / 'semana'
+  }catch(e){ return ''; }
+}
+function e1hCargar(nip){
+  E1H.nip = nip; E1H.ok = false; E1H.v = {}; E1H.pr = null;
+  E1H.listo = new Promise(function(res){
+    try{ db.ref('fittrack_vistos/' + nip + '/historias').once('value').then(function(s){
+        if (E1H.nip === nip){ E1H.v = (s && s.val && s.val()) || {}; E1H.ok = true; } res(); }, function(){ res(); });
+    }catch(e){ res(); }
+  });
+  return E1H.listo;
+}
+function e1hGuarda(k){
+  var nip = currentAlumno; if (!k || !nip || E1H.v[k]) return;
+  var up = {}; up[k] = new Date().toISOString(); E1H.v[k] = up[k];
+  try{ db.ref('fittrack_vistos/' + nip + '/historias').update(up).catch(function(){}); }catch(e){}
+}
+function e1hEnModal(){   // ¿«Tienes novedades» está abierta y trae la propuesta para historias?
+  var m = document.getElementById('nov-modal'); if (!m || m.style.display === 'none' || !m.style.display) return false;
+  var t0 = ''; try{ t0 = String(c348T('c348_nov_t')).trim(); }catch(e){}
+  return [].some.call(m.querySelectorAll('.nov-acc summary b'), function(b){ return String(b.textContent).trim() === t0; });
+}
+(function(){
+  try{ var _pr = c348Propuesta; c348Propuesta = function(){
+      var Pr = null;
+      for (var i = 0; i < 6; i++){   // las que ya se vieron en otro teléfono se marcan aquí también y se pasa a la siguiente
+        Pr = _pr.apply(this, arguments); if (!Pr) break;
+        var k = e1hClave(Pr); if (!(k && E1H.nip === currentAlumno && E1H.v[k])) break;
+        try{ Pr.marca(); }catch(e){ Pr = null; break; } Pr = null;
+      }
+      if (Pr){ var k2 = e1hClave(Pr), m0 = Pr.marca, hecho = false;
+        Pr.marca = function(){ if (hecho) return; hecho = true; try{ m0.apply(this, arguments); }catch(e){} e1hGuarda(k2); };
+        Pr.clave = k2; }
+      E1H.pr = Pr; return Pr; }; }catch(e){}
+  try{ var _fi = ftInit; ftInit = function(nip){ var r = _fi.apply(this, arguments); try{ e1hCargar(nip); }catch(e){} return r; }; }catch(e){}
+  try{ var _fr = ftReset; ftReset = function(){ E1H.nip = null; E1H.v = {}; E1H.ok = false; E1H.listo = null; E1H.pr = null; return _fr.apply(this, arguments); }; }catch(e){}
+  try{ var _nm = novedadesMostrar; novedadesMostrar = function(){   // espera la lectura de historias (tope 4 s, como notas)
+      var self = this, args = arguments, nip = currentAlumno;
+      if (E1H.ok || !E1H.listo || E1H.nip !== nip) return _nm.apply(self, args);
+      var hecho = false, va = function(){ if (hecho || currentAlumno !== nip) return; hecho = true; _nm.apply(self, args); };
+      E1H.listo.then(va, va); setTimeout(va, 4000);
+    }; }catch(e){}
+  try{ document.addEventListener('click', function(ev){   // «Ahora no» y la ✕ de «Tienes novedades» (captura: antes de que se cierre)
+      var t = ev.target; if (!t || !t.closest) return;
+      if (!t.closest('#nov-modal .nov-close') && !t.closest('#nov-modal .e1x')) return;
+      if (E1H.pr && e1hEnModal()){ try{ E1H.pr.marca(); }catch(e){} E1H.pr = null; }
+    }, true); }catch(e){}
+})();
 </script>
 </body>
 </html>
