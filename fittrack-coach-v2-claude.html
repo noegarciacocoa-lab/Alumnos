@@ -10392,5 +10392,123 @@ function cuCargar(){
 })();
 
 </script>
+
+<!-- CFOTO-1203 (Noé 3 dic 2026): foto de perfil de cada alumno (fittrack_perfil/<nip>/foto) en lista, ficha y revisiones · solo lectura -->
+<style id="cfoto-css">
+.cf-con{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:transparent!important;text-shadow:none!important}
+.cf-av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;border-radius:50%;margin-right:8px;vertical-align:middle;font:700 10px 'Space Grotesk',sans-serif;background:linear-gradient(135deg,var(--teal-light),var(--teal-2));color:var(--teal-dark)}
+</style>
+<script id="cfoto-js">
+// ══ CFOTO-1203 (Noé 3 dic 10:23, idea 3) ══ FitTrack Coach: la foto de perfil de cada alumno (fittrack_perfil/<nip>/foto, la que el
+// alumno pone en su app) en la lista de Alumnos, «Requieren atención», la ficha (encabezado de Evaluar y ventana de Perfil), las listas
+// del Team y las Propuestas de evaluación. Sin foto → las iniciales de siempre (no se toca su círculo de color).
+// SOLO LECTURA — nunca escribe en Firebase. Lectura eficiente:
+//   1) UNA lectura «shallow» por REST de fittrack_perfil (solo las claves = NIP que tienen algo; no baja ninguna foto).
+//      Si falla (red/reglas), se usan los NIP de ALUMNOS_DATA.
+//   2) Por cada NIP, por lotes de 4: fittrack_perfil/<nip>/foto/en (unos bytes) y la imagen SOLO si «en» cambió desde la guardada.
+//   3) Caché: en memoria + miniatura 96×96 (~3–5 KB) en localStorage «ft_cfoto_<nip>» = {en, img}. Se vuelve a revisar cada 30 min.
+(function(){
+  var CF = window.CF = {f: {}, tmp: {}, vista: {}, cola: [], pend: {}, act: 0, MAX: 4, LS: 'ft_cfoto_', lecturas: [], lista: null, listaEn: 0, REV: 30 * 60 * 1000};
+  var BASE = 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com';
+  function base(){ try{ var u = firebase.app().options.databaseURL; if (u) return String(u).replace(/\/$/, ''); }catch(e){} return BASE; }
+  function ok(v){ return typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function ini(n){ try{ var a = ALUMNOS_DATA[n]; if (a && a.ini) return a.ini; }catch(e){} return String(n || '').trim().split(/\s+/).map(function(w){ return w.charAt(0); }).slice(0, 2).join('').toUpperCase(); }
+  function nipDe(nombre){   // nombre exacto; si el texto trae algo más (p. ej. «Nombre ✏️»), el nombre de alumno más largo con el que empieza
+    try{ var t = String(nombre || '').trim(), a = ALUMNOS_DATA[t]; if (a && a.nip) return String(a.nip);
+      var k = Object.keys(ALUMNOS_DATA).filter(function(n){ return n && t.indexOf(n) === 0; }).sort(function(x, y){ return y.length - x.length; })[0];
+      return k && ALUMNOS_DATA[k].nip ? String(ALUMNOS_DATA[k].nip) : ''; }catch(e){ return ''; } }
+  function ls(nip, v){
+    try{
+      if (v === undefined){ var o = JSON.parse(localStorage.getItem(CF.LS + nip) || 'null'); return o && ok(o.img) ? o : null; }
+      if (v) localStorage.setItem(CF.LS + nip, JSON.stringify(v)); else localStorage.removeItem(CF.LS + nip);
+    }catch(e){ return null; }
+  }
+  function mini(src, cb){
+    try{ var im = new Image();
+      im.onload = function(){ try{ var c = document.createElement('canvas'); c.width = c.height = 96; var g = c.getContext('2d'), w = im.naturalWidth, h = im.naturalHeight, s = Math.min(w, h);
+        g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96); g.drawImage(im, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 96, 96); cb(c.toDataURL('image/jpeg', 0.8)); }catch(e){ cb(src); } };
+      im.onerror = function(){ cb(''); }; im.src = src;
+    }catch(e){ cb(src); }
+  }
+  // 1) lista de NIP con perfil (una sola lectura shallow)
+  function lista(){
+    if (CF.lista && Date.now() - CF.listaEn < CF.REV) return CF.lista;
+    CF.listaEn = Date.now(); CF.lecturas.push('GET fittrack_perfil.json?shallow=true');
+    CF.lista = (typeof fetch === 'function' ? fetch(base() + '/fittrack_perfil.json?shallow=true', {cache: 'no-store'}) : Promise.reject())
+      .then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function(o){ return (o && typeof o === 'object') ? Object.keys(o) : []; })
+      .catch(function(){ try{ return Object.keys(ALUMNOS_DATA).map(function(n){ return String(ALUMNOS_DATA[n].nip || ''); }).filter(Boolean); }catch(e){ return []; } });
+    return CF.lista;
+  }
+  // 2) por lotes: «en» y, solo si cambió, la imagen
+  function pedir(nip){ if (!nip || CF.f[nip] !== undefined || CF.pend[nip]) return; CF.pend[nip] = 1; CF.cola.push(nip); sig(); }
+  function sig(){
+    while (CF.act < CF.MAX && CF.cola.length) (function(nip){
+      CF.act++;
+      var fin = function(img){ CF.act--; delete CF.pend[nip]; CF.f[nip] = img || ''; delete CF.tmp[nip]; pintarNip(nip); sig(); };
+      try{
+        CF.lecturas.push('fittrack_perfil/' + nip + '/foto/en');
+        db.ref('fittrack_perfil/' + nip + '/foto/en').once('value').then(function(s){
+          var en = s && s.val(); if (!en){ ls(nip, null); return fin(''); }
+          var c = ls(nip); if (c && c.en === en) return fin(c.img);
+          CF.lecturas.push('fittrack_perfil/' + nip + '/foto/img');
+          return db.ref('fittrack_perfil/' + nip + '/foto/img').once('value').then(function(s2){
+            var img = s2 && s2.val(); if (!ok(img)) return fin('');
+            mini(img, function(m){ if (m) ls(nip, {en: en, img: m}); fin(m); });
+          });
+        }).catch(function(){ fin(''); });
+      }catch(e){ fin(''); }
+    })(CF.cola.shift());
+  }
+  function foto(nip){ return CF.f[nip] !== undefined ? CF.f[nip] : (CF.tmp[nip] || ''); }   // confirmada · o la guardada en el teléfono mientras se confirma
+  function cargar(){
+    lista().then(function(L){
+      var con = {}; (L || []).forEach(function(n){ con[String(n)] = 1; });
+      var nips = []; try{ Object.keys(ALUMNOS_DATA).forEach(function(n){ var x = String(ALUMNOS_DATA[n].nip || ''); if (x && nips.indexOf(x) < 0) nips.push(x); }); }catch(e){}
+      nips.forEach(function(nip){
+        if (!con[nip]){ CF.f[nip] = ''; delete CF.tmp[nip]; ls(nip, null); pintarNip(nip); return; }   // sin perfil: ni se pregunta
+        if (CF.vista[nip]) return; CF.vista[nip] = 1;
+        if (CF.f[nip]) CF.tmp[nip] = CF.f[nip]; else if (CF.f[nip] === undefined){ var c = ls(nip); if (c){ CF.tmp[nip] = c.img; pintarNip(nip); } }
+        delete CF.f[nip]; pedir(nip);
+      });
+    });
+  }
+  // pintar
+  function pintarEl(el, nip){
+    var src = foto(nip), antes = el._cf || '';
+    if (el.getAttribute('data-cf') !== nip){ el.setAttribute('data-cf', nip); }
+    if (el._cf !== undefined && antes === src) return; el._cf = src;
+    if (!src && !antes) return;
+    if (el._cfBg === undefined) el._cfBg = el.style.backgroundImage || '';
+    el.classList.toggle('cf-con', !!src); el.style.backgroundImage = src ? 'url("' + src + '")' : el._cfBg;
+    if (src) el.setAttribute('aria-label', 'Foto de perfil'); else el.removeAttribute('aria-label');
+  }
+  function pintarNip(nip){ [].forEach.call(document.querySelectorAll('[data-cf="' + String(nip).replace(/["\\]/g, '') + '"]'), function(el){ pintarEl(el, nip); }); }
+  function marcar(el, nombre){ if (!el) return; var nip = nipDe(nombre); if (!nip){ if (el.getAttribute('data-cf')){ el.removeAttribute('data-cf'); if (el._cf){ el.classList.remove('cf-con'); el.style.backgroundImage = el._cfBg || ''; } el._cf = undefined; } return; } if (el.getAttribute('data-cf') !== nip) el._cf = el._cf ? '__' : undefined; pintarEl(el, nip); }
+  function decorar(){
+    [].forEach.call(document.querySelectorAll('.alumno-item[data-nombre] > .avatar, .alumno-item[data-ctl-nombre] > .avatar'), function(av){ var it = av.parentNode; marcar(av, it.getAttribute('data-nombre') || it.getAttribute('data-ctl-nombre')); });
+    var ev = document.getElementById('eval-nombre'), ce = ''; try{ ce = currentEvalAlumno || ''; }catch(e){}
+    marcar(document.getElementById('eval-avatar'), ce && ALUMNOS_DATA[ce] ? ce : (ev && ev.textContent));
+    var mn = document.getElementById('modal-nombre'), cm = ''; try{ cm = currentModalAlumno || ''; }catch(e){}
+    marcar(document.getElementById('modal-avatar'), cm && ALUMNOS_DATA[cm] ? cm : (mn && mn.textContent));
+    [].forEach.call(document.querySelectorAll('.lista-person'), function(r){ var n = r.querySelector('.lista-name'), av = r.querySelector('.lista-avatar'); if (n && av) marcar(av, n.textContent); });
+    [].forEach.call(document.querySelectorAll('.pse-it[data-acdnip] .pse-nom'), function(nm){   // Propuestas de evaluación (revisiones)
+      if (nm.querySelector('.cf-av')) return; var it = nm.closest('.pse-it'), nip = String(it.getAttribute('data-acdnip') || ''), nombre = nm.textContent;
+      if (!nip) return; nm.insertAdjacentHTML('afterbegin', '<span class="cf-av" aria-hidden="true">' + esc(ini(nombre)) + '</span>'); pintarEl(nm.firstChild, nip);
+    });
+  }
+  CF.decorar = decorar; CF.cargar = cargar;
+  var pend = false;
+  function pide(){ if (pend) return; pend = true; setTimeout(function(){ pend = false; try{ decorar(); }catch(e){ console.warn('[CFOTO]', e); } }, 60); }
+  try{ new MutationObserver(pide).observe(document.body, {childList: true, subtree: true, characterData: true}); }catch(e){}
+  ['openEvaluar', 'openProfileModal', 'renderAlumnosList', 'renderListas'].forEach(function(fn){
+    try{ var o = window[fn]; if (typeof o !== 'function') return; window[fn] = function(){ var r = o.apply(this, arguments); try{ decorar(); }catch(e){} return r; }; }catch(e){}
+  });
+  // arranque: cuando ya hay alumnos (ALUMNOS_DATA llega de Firebase/almacenamiento), y se revisa otra vez cada 30 min
+  var tries = 0; (function arranca(){ var n = 0; try{ n = Object.keys(ALUMNOS_DATA).length; }catch(e){} if (n || ++tries > 40){ cargar(); decorar(); } else setTimeout(arranca, 500); })();
+  setInterval(function(){ if (document.visibilityState !== 'hidden'){ CF.vista = {}; CF.lista = null; cargar(); } }, CF.REV);
+})();
+</script>
 </body>
 </html>
