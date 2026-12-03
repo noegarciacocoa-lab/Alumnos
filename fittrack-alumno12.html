@@ -11896,6 +11896,63 @@ function e1rtPos(){
     e1rtPos();
   }catch(e){}
 })();
+
+// ═════════════════════════ 15) COLA DE AVISOS AL ENTRAR (AVISOS-1203, Noé 3 dic 11:54, captura de María Fuentes)
+// Salían DOS ventanas encimadas: «Tienes novedades» (#nov-modal) y, debajo, la hoja «¿Esta última semana comiste algo fuera de tu plan?» (#fx-ov).
+// Ahora van UNA POR UNA. Prioridad: 1) novedades del coach (notas, chequeo, sugerencias, avisos de batería/Pinocho, foto del reto)
+// 2) la pregunta de «Mis extras». La pregunta espera a que:
+//    · la app termine de decidir si hay novedades (ftInit → … → novedadesMostrar, con tope de 8 s si algo falla),
+//    · no haya NINGUNA otra ventana abierta (novedades, bienvenida, medallero, reto, etc.: _mdOtroModal).
+// Si el alumno cierra novedades con «Ahora no» o ✕ → la pregunta sale enseguida (~0.6 s).
+// Si toca «Ver notas ›» / «Ver mi chequeo ›» (novedadesIr) → NO se le encima en esa pantalla; queda para la siguiente entrada
+// (sigue tocando ese día porque no se marcó _vista) y mientras tanto la pregunta también está en la tarjeta «Mis extras».
+// Si novedades se abre DESPUÉS (p. ej. al cerrar la bienvenida, o los avisos de batería que llegan tarde) y la pregunta ya estaba
+// abierta, la pregunta se esconde y vuelve a la cola. Lo que se guarda en Firebase NO cambia (fxMarcaVista / fxResp de siempre).
+var E1Q = {nip: null, pend: false, t0: 0, fx: false, tm: null, ir: false};
+function e1qVis(id){ var e = document.getElementById(id); if (!e || !e.isConnected) return false; var s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden'; }
+function e1qNov(){ return e1qVis('nov-modal'); }
+function e1qBloq(){
+  if (E1Q.pend && Date.now() - E1Q.t0 < 8000) return true;         // todavía no se sabe si hay novedades
+  if (e1qNov()) return true;
+  var bv = document.getElementById('bv'); if (bv && bv.classList.contains('on')) return true;
+  if (e1qVis('md-av')) return true;
+  try{ if (typeof _mdOtroModal === 'function' && _mdOtroModal()) return true; }catch(e){}
+  return false;
+}
+function e1qIntenta(){
+  clearTimeout(E1Q.tm); E1Q.tm = null;
+  if (!E1Q.fx) return;
+  try{ if (!currentAlumno || currentAlumno !== FX.nip || !fxToca()){ E1Q.fx = false; return; } }catch(e){ E1Q.fx = false; return; }
+  if (E1Q.ir){ E1Q.fx = false; return; }                            // fue a ver sus novedades: la pregunta queda para la próxima entrada
+  if (e1qBloq()){ E1Q.tm = setTimeout(e1qIntenta, 600); return; }
+  E1Q.fx = false;
+  try{ E1Q.fxOrig.apply(this, []); }catch(e){ console.warn('e1q fx', e); }
+}
+function e1qNovSale(){   // novedades se abrió: si la pregunta estaba abierta, se esconde y vuelve a la cola
+  var o = document.getElementById('fx-ov');
+  if (o && o.classList.contains('on')){ o.classList.remove('on'); E1Q.fx = true; E1Q.ir = false; e1qIntenta(); }
+}
+(function(){
+  try{
+    E1Q.fxOrig = fxAlEntrar;
+    fxAlEntrar = function(){ try{ if (!fxToca()) return; }catch(e){ return; } E1Q.fx = true; e1qIntenta(); };
+  }catch(e){}
+  try{ var _fi = ftInit; ftInit = function(nip){ clearTimeout(E1Q.tm); E1Q.nip = nip; E1Q.pend = true; E1Q.t0 = Date.now(); E1Q.fx = false; E1Q.ir = false; return _fi.apply(this, arguments); }; }catch(e){}
+  try{ var _fr = ftReset; ftReset = function(){ clearTimeout(E1Q.tm); E1Q.fx = false; E1Q.ir = false; return _fr.apply(this, arguments); }; }catch(e){}
+  try{ var _nm = novedadesMostrar; novedadesMostrar = function(){
+      var r = _nm.apply(this, arguments), nip = currentAlumno;
+      if (e1qNov()) e1qNovSale();
+      // los avisos de batería/Pinocho se agregan cuando _f1.listo termina: se espera eso antes de soltar la pregunta
+      var fin = function(){ setTimeout(function(){ if (currentAlumno === nip){ E1Q.pend = false; if (e1qNov()) e1qNovSale(); e1qIntenta(); } }, 300); };
+      try{ (typeof _f1 !== 'undefined' && _f1.listo ? Promise.resolve(_f1.listo) : Promise.resolve()).then(fin, fin); }catch(e){ fin(); }
+      return r; }; }catch(e){}
+  try{ var _nc = novedadesCerrar; novedadesCerrar = function(){ var r = _nc.apply(this, arguments); if (E1Q.fx){ clearTimeout(E1Q.tm); E1Q.tm = setTimeout(e1qIntenta, 600); } return r; }; }catch(e){}
+  try{ var _ni = novedadesIr; novedadesIr = function(){ E1Q.ir = true; return _ni.apply(this, arguments); }; }catch(e){}
+  try{   // cualquier otro camino que abra #nov-modal (p. ej. f1AvisosAgregar, foto del reto): la pregunta cede su lugar
+    var nm = document.getElementById('nov-modal');
+    if (nm && window.MutationObserver) new MutationObserver(function(){ if (e1qNov()) e1qNovSale(); }).observe(nm, {attributes: true, attributeFilter: ['style', 'class']});
+  }catch(e){}
+})();
 </script>
 </body>
 </html>
