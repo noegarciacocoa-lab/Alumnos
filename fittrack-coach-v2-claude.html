@@ -10510,5 +10510,128 @@ function cuCargar(){
   setInterval(function(){ if (document.visibilityState !== 'hidden'){ CF.vista = {}; CF.lista = null; cargar(); } }, CF.REV);
 })();
 </script>
+
+<!-- CRETO-1203 (Noé 30 nov 2026, reto Body Art 3): etiquetas 🏆 Reto / 🏆 Reto + 🎥 Adaptación y filtro por grupo en la lista de alumnos · solo lectura de fittrack_ingreso/<nip>/reto -->
+<style id="creto-css">
+.cr-grupos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+.cr-lbl{font-size:12px;color:var(--text2);font-weight:600;margin-right:2px}
+.cr-g{font:inherit;font-size:12.5px;font-weight:700;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer}
+.cr-g b{font-family:'Space Grotesk',sans-serif;font-weight:700;margin-left:2px;opacity:.75}
+.cr-g.on{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.cr-chip{margin-left:4px;background:#FFF7D6;color:#7A5200;white-space:nowrap}
+.cr-chip.cr-ad{background:#FCE7F3;color:#9D174D}
+.cr-chip.cr-mal{outline:1.5px solid #DC2626;outline-offset:-1px}
+</style>
+<script id="creto-js">
+// ══ CRETO-1203 (Noé 30 nov 23:49, PENDIENTES_JUEVES_0312 §B.2) ══ FitTrack Coach: quién es del Reto Body Art 3 en la lista de alumnos.
+// Etiqueta en cada fila: «🏆 Reto» (sin adaptación: tipoRevision esperado 'no_aplica') · «🏆 Reto + 🎥 Adaptación» (con adaptación pagada:
+// 'ingreso', revisión de videos como Gestión Integral) · al Team se le agrega «· Team» (su app y su revisión no cambian, regla 220-team).
+// Si el tipoRevision de FitTrack (fittrack_data) no es el esperado para un inscrito no Team, la etiqueta lleva ⚠️ y lo dice al pasar el dedo.
+// Filtro por grupo arriba de la lista: Todos · Coaching · Reto · Reto + Adaptación (con cuántos hay en cada uno). Se combina con el
+// filtro de tipo de revisión, la búsqueda y las vistas Activos/Archivados. «Coaching» = todos los que no son del reto (el Team cuenta
+// en Coaching y también en su grupo del reto).
+// SOLO LECTURA — nunca escribe en Firebase. Datos: fittrack_ingreso/<nip>/reto (lo publica tools/reto_publicar.py).
+// Lectura eficiente: solo …/<nip>/reto/id (unos bytes) de cada NIP de la lista, de 4 en 4; el objeto completo (…/reto, 4 campos) SOLO
+// de quien sí tiene id. Caché en localStorage «ft_creto» = {en, r:{nip:{id,team,adaptacion,tipoRevision}}} para pintar al instante;
+// se vuelve a revisar al abrir y cada 10 min (como la lectura de gestión de ingreso).
+(function(){
+  var CR = window.CR = {r: {}, listo: false, cola: [], act: 0, MAX: 4, lecturas: [], LS: 'ft_creto', REV: 10 * 60 * 1000, grupo: 'todos', nuevo: {}};
+  try{ CR.grupo = localStorage.getItem('fittrack_alumnos_filtro_grupo') || 'todos'; }catch(e){}
+  try{ var c0 = JSON.parse(localStorage.getItem(CR.LS) || 'null'); if (c0 && c0.r && typeof c0.r === 'object') CR.r = c0.r; }catch(e){}
+  var GR = [['todos', 'Todos'], ['coaching', 'Coaching'], ['reto', '🏆 Reto'], ['retoadapt', '🏆 Reto + 🎥 Adaptación']];
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function retoDe(a){ var r = a && a.nip != null ? CR.r[String(a.nip)] : null; return r && r.id ? r : null; }
+  function grupoDe(a){ var r = retoDe(a); if (!r) return 'coaching'; return r.adaptacion ? 'retoadapt' : 'reto'; }
+  function enGrupo(a, g){
+    if (g === 'todos') return true;
+    var r = retoDe(a);
+    if (g === 'coaching') return !r || !!r.team;
+    return !!r && (g === 'retoadapt' ? !!r.adaptacion : !r.adaptacion);
+  }
+  function chip(a){
+    var r = retoDe(a); if (!r) return '';
+    var esperado = r.tipoRevision || (r.adaptacion ? 'ingreso' : 'no_aplica');
+    var real = a.tipoRevision || '';
+    var mal = !r.team && real !== esperado;
+    var txt = (r.adaptacion ? '🏆 Reto + 🎥 Adaptación' : '🏆 Reto') + (r.team ? ' · Team' : '') + (mal ? ' ⚠️' : '');
+    var tit = r.adaptacion ? 'Reto Body Art 3 con adaptación de entrenamiento: revisión de videos (tipo de revisión «nuevo ingreso»)'
+                           : 'Reto Body Art 3 sin adaptación: sin videos ni evaluación (tipo de revisión «no aplica»)';
+    if (r.team) tit = 'Alumno del Team inscrito al Reto Body Art 3: su app y su revisión siguen igual';
+    if (mal) tit += ' · ⚠️ En FitTrack su tipo de revisión es «' + (real || 'sin tipo') + '» y para el reto debería ser «' + esperado + '»';
+    return '<span class="pill cr-chip' + (r.adaptacion ? ' cr-ad' : '') + (mal ? ' cr-mal' : '') + '" title="' + esc(tit) + '" data-cr="' + (r.adaptacion ? 'retoadapt' : 'reto') + '">' + esc(txt) + '</span>';
+  }
+  function cuenta(){
+    var n = {todos: 0, coaching: 0, reto: 0, retoadapt: 0};
+    try{ Object.keys(ALUMNOS_DATA).forEach(function(k){ var a = ALUMNOS_DATA[k];
+      try{ if (typeof esArchivado === 'function' && (VISTA_ALUMNOS === 'archivados') !== esArchivado(a)) return; }catch(e){}
+      n.todos++; GR.slice(1).forEach(function(g){ if (enGrupo(a, g[0])) n[g[0]]++; }); }); }catch(e){}
+    return n;
+  }
+  function barra(){
+    var sc = document.getElementById('sc-alumnos'), card = document.getElementById('alumnos-list-card'); if (!sc || !card) return;
+    var b = document.getElementById('cr-grupos');
+    if (!b){
+      b = document.createElement('div'); b.id = 'cr-grupos'; b.className = 'cr-grupos'; b.setAttribute('role', 'group'); b.setAttribute('aria-label', 'Filtrar por grupo');
+      var ft = document.getElementById('alumno-filtro-tipo'), fila = ft && ft.parentNode;
+      if (fila && fila.parentNode === sc) sc.insertBefore(b, fila.nextSibling); else sc.insertBefore(b, document.getElementById('alumnos-vista-tabs') || card);
+    }
+    var n = cuenta();
+    b.innerHTML = '<span class="cr-lbl">Grupo:</span>' + GR.map(function(g){
+      return '<button type="button" class="cr-g' + (CR.grupo === g[0] ? ' on' : '') + '" aria-pressed="' + (CR.grupo === g[0]) + '" data-g="' + g[0] + '">' + esc(g[1]) + ' <b>' + n[g[0]] + '</b></button>'; }).join('');
+    [].forEach.call(b.querySelectorAll('.cr-g'), function(x){ x.onclick = function(){ CR.grupo = x.getAttribute('data-g'); try{ localStorage.setItem('fittrack_alumnos_filtro_grupo', CR.grupo); }catch(e){} renderAlumnosList(); }; });
+  }
+  function aplicar(){
+    var hay = 0, items = document.querySelectorAll('#alumnos-list-card .alumno-item[data-nombre]');
+    [].forEach.call(items, function(it){
+      var a = ALUMNOS_DATA[it.getAttribute('data-nombre')]; if (!a) return;
+      if (!enGrupo(a, CR.grupo)){ it.remove(); return; }
+      hay++;
+      var sub = it.querySelector('.alumno-sub'), c = chip(a);
+      if (sub && c && !sub.querySelector('.cr-chip')) sub.insertAdjacentHTML('beforeend', c);
+    });
+    barra();
+    var s = document.getElementById('alumno-search');
+    if (s && s.value) filtrarAlumnos(s.value);
+    else if (CR.grupo !== 'todos' || (typeof FILTRO_TIPO_REV !== 'undefined' && FILTRO_TIPO_REV !== 'todos')){
+      var nr = document.getElementById('no-results'); if (nr) nr.style.display = hay ? 'none' : 'block';
+      var card = document.getElementById('alumnos-list-card'); if (card) card.style.display = hay ? '' : 'none';
+    }
+  }
+  // ── lectura: …/reto/id de cada NIP (de 4 en 4); el objeto solo si hay id
+  function nips(){ var L = []; try{ Object.keys(ALUMNOS_DATA).forEach(function(k){ var x = String((ALUMNOS_DATA[k] || {}).nip || ''); if (/^\d+$/.test(x) && L.indexOf(x) < 0) L.push(x); }); }catch(e){} return L; }
+  function guarda(){ try{ localStorage.setItem(CR.LS, JSON.stringify({en: new Date().toISOString(), r: CR.r})); }catch(e){} }
+  var vuelta = null;
+  function sig(){
+    while (CR.act < CR.MAX && CR.cola.length) (function(nip){
+      CR.act++;
+      var fin = function(v){ CR.act--; if (v && v.id) CR.nuevo[nip] = {id: String(v.id), team: !!v.team, adaptacion: !!v.adaptacion, tipoRevision: v.tipoRevision || (v.adaptacion ? 'ingreso' : 'no_aplica')}; sig(); termina(); };
+      try{
+        CR.lecturas.push('fittrack_ingreso/' + nip + '/reto/id');
+        db.ref('fittrack_ingreso/' + nip + '/reto/id').once('value').then(function(s){
+          var id = s && s.val(); if (!id) return fin(null);
+          CR.lecturas.push('fittrack_ingreso/' + nip + '/reto');
+          return db.ref('fittrack_ingreso/' + nip + '/reto').once('value').then(function(s2){ fin(s2 && s2.val()); });
+        }).catch(function(){ fin(CR.r[nip] || null); });   // si una lectura falla se conserva lo que había
+      }catch(e){ fin(CR.r[nip] || null); }
+    })(CR.cola.shift());
+  }
+  function termina(){
+    if (CR.act || CR.cola.length || !vuelta) return;
+    vuelta = null;
+    var antes = JSON.stringify(CR.r); CR.r = CR.nuevo; CR.nuevo = {}; CR.listo = true; guarda();
+    if (JSON.stringify(CR.r) !== antes) try{ renderAlumnosList(); }catch(e){}
+  }
+  function cargar(){
+    if (vuelta) return; var L = nips(); if (!L.length) return;
+    vuelta = Date.now(); CR.nuevo = {}; CR.cola = L.slice(); sig();
+  }
+  CR.cargar = cargar; CR.enGrupo = enGrupo; CR.grupoDe = grupoDe;
+  // ── enganche (aditivo): después de todos los filtros de siempre
+  try{ var _ral = renderAlumnosList; renderAlumnosList = function(){ var r = _ral.apply(this, arguments); try{ aplicar(); }catch(e){ console.warn('[CRETO]', e); } return r; }; }catch(e){}
+  var tries = 0; (function arranca(){ var n = 0; try{ n = Object.keys(ALUMNOS_DATA).length; }catch(e){} if (n || ++tries > 40){ try{ renderAlumnosList(); }catch(e){} cargar(); } else setTimeout(arranca, 500); })();
+  setInterval(function(){ if (document.visibilityState !== 'hidden') cargar(); }, CR.REV);
+})();
+</script>
+<!-- /CRETO-1203 -->
 </body>
 </html>
