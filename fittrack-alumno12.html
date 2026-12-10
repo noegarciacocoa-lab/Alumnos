@@ -12296,11 +12296,13 @@ e1Votos();
       f112_nv_Excelente: 'Excelente', f112_nv_Bueno: 'Bueno', f112_nv_Regular: 'Regular', f112_nv_Comprometido: 'Comprometido',
       f112_estres_alto: '🥵 Estrés metabólico sostenido (2 semanas seguidas o 3 de 4): tu proceso va a tardar más si no se corrige.',
       f112_estres_moderado: '🥵 Una semana con estrés metabólico: cuida que no se repita.',
-      f112_DN: 'L,M,M,J,V,S,D', f112_S: 'S',
+      f112_DN: 'L,M,M,J,V,S,D', f112_S: 'Sem ', f112_cau_t: '¿Qué dejó fuera esta semana?', f112_cau_per: 'Lo que dejó fuera cada semana',
+      f112_homeo0: 'Tu cuerpo busca mantenerse estable (<b>homeostasis</b>): regula la energía en cada célula, con tus hormonas y en todo el sistema.',
       f114_t1: 'Si tu cuerpo viene de tiempo con sedentarismo, malos hábitos, excesos, ultraprocesados, alcohol, poco descanso o dietas extremas, puede tardar más en responder. Lo que lo restablece es mantener tu batería estable en tu zona, con constancia: a eso le llamamos hackear tu metabolismo.'
     }
   };
   TX.es.f112_tt_u = TX.es.f112_tt;
+  TX.es.f112_homeo0_u = 'Su cuerpo busca mantenerse estable (<b>homeostasis</b>): regula la energía en cada célula, con sus hormonas y en todo el sistema.';
   TX.es.f114_t1_u = 'Si su cuerpo viene de tiempo con sedentarismo, malos hábitos, excesos, ultraprocesados, alcohol, poco descanso o dietas extremas, puede tardar más en responder. Lo que lo restablece es mantener su batería estable en su zona, con constancia: a eso le llamamos hackear su metabolismo.';
   TX.es.f112_kcal_u = 'Comió <b>{c}</b> kcal/día (dieta + extras) · gastó <b>{g}</b> kcal/día (cuerpo + pasos + pesas + cardio), estimado';
   TX.es.f112_x_enZona_u = 'Lo que comió y lo que gastó quedaron en su zona: así se aprovecha su fase.';
@@ -12365,6 +12367,12 @@ e1Votos();
   }
   function colSem(w, z, fase){ if (w.color) return w.color; var v = w.bateria == null ? null : Math.round(w.bateria); if (v == null) return 'gris';
     var e = estSem(v, z, fase); return e === 'enZona' ? 'verde' : ((e === 'estres' || e === 'reventada' || e === 'desbalance' || fueraZ(v, z) > 15) ? 'rojo' : 'naranja'); }
+  function usT(x){ var u = false; try{ u = f1Us(); }catch(e){} if (!u) return x;
+    [['Comiste', 'Comió'], ['comiste', 'comió'], ['Registraste', 'Registró'], ['Gastaste', 'Gastó'], ['hiciste', 'hizo'], ['tu plan', 'su plan'],
+     ['tu meta', 'su meta'], ['tu batería', 'su batería'], ['tu zona', 'su zona']].forEach(function(p){ x = x.split(p[0]).join(p[1]); }); return x; }
+  function cauHtml(w){ return (w && w.causas && w.causas.length) ? '<ul class="f112-cau">' + w.causas.map(function(c){ return '<li>' + f1Esc(usT(c)) + '</li>'; }).join('') + '</ul>' : ''; }
+  function rangoSem(l){ var a = new Date(l + 'T12:00:00'), b = new Date(a); b.setDate(b.getDate() + 6); var M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    return 'del ' + a.getDate() + (a.getMonth() !== b.getMonth() ? ' ' + M[a.getMonth()] : '') + ' al ' + b.getDate() + ' ' + M[b.getMonth()]; }
   function faseTxt(R){ return T('f112_fase_' + R.fase, {p: R.pct != null ? Math.round(R.pct) : ''}); }
   function semActual(R){ var S = R.semanas || []; for (var i = S.length - 1; i >= 0; i--) if (S[i].bateria != null) return S[i]; return S[S.length - 1]; }
   function periodo(R){
@@ -12388,8 +12396,9 @@ e1Votos();
       (k.consumo ? '<div class="f112-mut2">' + T('f112_kcal', {c: f1N(k.consumo), g: f1N(k.gasto)}) + '</div>' : '') +
       (sinreg ? '<div class="f112-mut2">' + T('f112_sinreg', {n: sinreg}) + '</div>' : '') +
       '<p class="f112-exp">' + T('f112_x_' + est) + '</p>' +
+      (modo === 's' && s.causas && s.causas.length ? '<div class="f112-caut">' + T('f112_cau_t') + '</div>' + cauHtml(s) : '') +
       (R.estres === 'alto' ? '<p class="f112-exp f112-alerta">' + T('f112_estres_alto') + '</p>' : (s.estresSemana === 'moderado' ? '<p class="f112-exp f112-alerta">' + T('f112_estres_moderado') + '</p>' : '')) +
-      '<details class="f112-que"><summary>' + T('f112_que_t') + '</summary><div>' + T('f112_que_d') + (LANGS.es.f114_t1 ? '<p class="f112-homeo">' + T('f114_t1') + '</p>' : '') + '</div></details></div>';
+      '<details class="f112-que"><summary>' + T('f112_que_t') + '</summary><div><p>' + T('f112_homeo0') + '</p>' + T('f112_que_d') + (LANGS.es.f1b_homeo ? '<p class="f112-homeo">' + T('f1b_homeo') + '</p>' : '') + (LANGS.es.f114_t1 ? '<p class="f112-homeo">' + T('f114_t1') + '</p>' : '') + '</div></details></div>';
   }
   function apCard(R, modo){
     var A = R.aprovechamiento || {}, s = semActual(R) || {};
@@ -12413,6 +12422,8 @@ e1Votos();
       '<div class="f112-big">' + ring(A.pct || 0, c2, 116) + '<div><div class="f112-nivel" style="color:' + c2 + '">' + T('f112_nv_' + nv2) + ' · ' + (A.pct || 0) + ' %</div><div class="f112-mut2">' + T('f112_ap_d_per', {n: A.diasEnZona || 0, t: A.dias || 0}) +
       (A.promedio != null ? '<br>' + T('f112_ap_prom', {p: Math.round(A.promedio), a: z[0], b: z[1]}) : '') + (fuera ? '<br>' + T('f112_ap_fuera', {s: fuera}) : '') + '</div></div></div>' +
       '<div class="f112-wk" style="grid-template-columns:repeat(' + Math.max(1, S.length) + ',1fr)">' + bars + '</div><div class="f112-wl" style="grid-template-columns:repeat(' + Math.max(1, S.length) + ',1fr)">' + S.map(function(w, i){ return '<div>' + T('f112_S') + (i + 1) + '</div>'; }).join('') + '</div>' +
+      (S.some(function(w){ return w.causas && w.causas.length; }) ? '<div class="f112-caut">' + T('f112_cau_per') + '</div>' + S.map(function(w, i){ return (w.causas && w.causas.length) ?
+        '<div class="f112-cw"><b>' + T('f112_S') + (i + 1) + '</b> <span>(' + rangoSem(w.lunes) + ') · ' + Math.round(w.bateria) + ' % · ' + String(T('f112_e_' + w.estado)).replace(/^\S+\s/, '').toLowerCase() + '</span>' + cauHtml(w) + '</div>' : ''; }).join('') : '') +
       '<div class="f112-mut2" style="margin-top:6px">' + T('f112_ap_niv') + '</div></div>';
   }
   window.f112Modo = function(m){ try{ localStorage.setItem('f112modo', m); }catch(e){} try{ f1PintarBat(); }catch(e){} try{ var o = document.getElementById('f1b-ov'); if (o && o.classList.contains('on')) f1BateriaHoja(); }catch(e){} };
@@ -12462,6 +12473,7 @@ e1Votos();
     '.f112-dias{display:flex;gap:4px;margin-top:10px}.f112-dias div{flex:1;text-align:center}.f112-dias i{display:block;height:7px;border-radius:4px}.f112-dias span{display:block;font-size:10.5px;color:#9CC2CA;margin-top:3px}' +
     '.f112-mut2{font-size:12.5px;color:#9CC2CA;line-height:1.45;margin-top:8px}.f112-mut2 b{color:#fff}.f112-exp{font-size:13px;line-height:1.45;color:#D7EBEE;margin:10px 0 0}.f112-alerta{color:#FFCDD2}' +
     '.f112-que{margin-top:10px;font-size:13px;line-height:1.45;color:#D7EBEE}.f112-que summary{color:#7FE3F0;font-weight:700;cursor:pointer}.f112-homeo{color:#BFFFE0}' +
+    '.f112-caut{margin-top:12px;font-size:12.5px;font-weight:800;color:#FFE082}.f112-cau{margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45;color:#D7EBEE}.f112-cau li{margin:3px 0}.f112-cw{margin-top:10px;font-size:12.5px;color:#BFD9DE}.f112-cw b{color:#fff}' +
     '.f112-big{display:flex;align-items:center;gap:14px;margin-top:6px}.f112-big>svg{flex:none}.f112-nivel{font-size:19px;font-weight:900}' +
     '.f112-wk{display:grid;gap:6px;height:130px;margin-top:12px}.f112-wl{display:grid;gap:6px;font-size:10.5px;color:#9CC2CA;text-align:center;margin-top:4px}' +
     '@keyframes f112w{from{transform:translateY(0)}to{transform:translateY(-80px)}}.f112-wv{animation:f112w 3.2s linear infinite}' +
