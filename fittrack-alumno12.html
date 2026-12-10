@@ -12351,17 +12351,29 @@ e1Votos();
     }
     return '<div class="f112-dias">' + out + '</div>';
   }
+  // misma regla que motor/balance_real.estado_semana (SEM-10, Noé 10 dic 07:54): verde hasta 10 fuera de la zona, con candado de fase
+  function fueraZ(b, z){ return b >= z[0] && b <= z[1] ? 0 : (b < z[0] ? z[0] - b : b - z[1]); }
+  function estSem(b, z, fase){
+    if (b == null) return 'sinDatos';
+    if (fase === 'mantenimiento') return (b < 80 || b > 120) ? 'desbalance' : (fueraZ(b, z) <= 10 ? 'enZona' : 'fueraFase');
+    if (b < 80) return 'estres'; if (b > 120) return 'reventada';
+    if (fase === 'deficit' && b >= 98) return b <= 105 ? 'sinDeficit' : 'fueraFase';
+    if (fase === 'superavit' && b <= 102) return b >= 95 ? 'sinSuperavit' : 'fueraFase';
+    if (fueraZ(b, z) <= 10) return 'enZona';
+    if (fase === 'deficit') return b < z[0] ? 'masDeficit' : (b <= 105 ? 'sinDeficit' : 'fueraFase');
+    return b > z[1] ? 'masSuperavit' : (b >= 95 ? 'sinSuperavit' : 'fueraFase');
+  }
+  function colSem(w, z, fase){ if (w.color) return w.color; var v = w.bateria == null ? null : Math.round(w.bateria); if (v == null) return 'gris';
+    var e = estSem(v, z, fase); return e === 'enZona' ? 'verde' : ((e === 'estres' || e === 'reventada' || e === 'desbalance' || fueraZ(v, z) > 15) ? 'rojo' : 'naranja'); }
   function faseTxt(R){ return T('f112_fase_' + R.fase, {p: R.pct != null ? Math.round(R.pct) : ''}); }
   function semActual(R){ var S = R.semanas || []; for (var i = S.length - 1; i >= 0; i--) if (S[i].bateria != null) return S[i]; return S[S.length - 1]; }
   function periodo(R){
     var S = (R.semanas || []).filter(function(s){ return s.bateria != null; }), c = 0, g = 0;
     S.forEach(function(s){ var k = s.kcalDia || {}, n = 7 - (s.sinRegistro || 0); if (k.consumo && k.gasto){ c += k.consumo * n; g += k.gasto * n; } });
-    var b = R.aprovechamiento && R.aprovechamiento.promedio != null ? Math.round(R.aprovechamiento.promedio) : null, z = R.zona, est = b == null ? 'sinDatos' : (b >= z[0] && b <= z[1] ? 'enZona' : null);
-    if (!est){ est = 'fueraFase'; if (b < 80) est = R.fase === 'mantenimiento' ? 'desbalance' : 'estres'; else if (b > 120) est = R.fase === 'mantenimiento' ? 'desbalance' : 'reventada';
-      else if (R.fase === 'deficit') est = b < z[0] ? 'masDeficit' : (b <= 105 ? 'sinDeficit' : 'fueraFase');
-      else if (R.fase === 'superavit') est = b > z[1] ? 'masSuperavit' : (b >= 95 ? 'sinSuperavit' : 'fueraFase'); }
+    var b = R.aprovechamiento && R.aprovechamiento.promedio != null ? Math.round(R.aprovechamiento.promedio) : null, est = estSem(b, R.zona, R.fase);
     var n = S.reduce(function(a, s){ return a + 7 - (s.sinRegistro || 0); }, 0);
-    return {bateria: b, estado: est, kcal: n ? {consumo: Math.round(c / n), gasto: Math.round(g / n)} : {}, semanas: S.length};
+    var kd = (R.aprovechamiento || {}).kcalDia;   // misma cuenta que el promedio (motor/balance_real)
+    return {bateria: b, estado: est, kcal: (kd && kd.consumo) ? kd : (n ? {consumo: Math.round(c / n), gasto: Math.round(g / n)} : {}), semanas: S.length};
   }
   function batCard(R, modo){
     var s = modo === 'p' ? periodo(R) : semActual(R); if (!s) return '';
@@ -12390,8 +12402,8 @@ e1Votos();
         '<div class="f112-big">' + ring(p, c, 116) + '<div><div class="f112-nivel" style="color:' + c + '">' + T('f112_ap_dias', {n: n, t: ds.length}) + '</div><div class="f112-mut2">' + T('f112_ap_d_sem') + '</div></div></div>' + tira(R, s.lunes) + '</div>';
     }
     var nv2 = A.nivel || 'Comprometido', c2 = {Excelente: DOT.verde, Bueno: DOT.verde, Regular: DOT.naranja, Comprometido: DOT.rojo}[nv2];
-    var S = (R.semanas || []), z = R.zona, HH = 130, MIN2 = 60, hh = function(v){ return HH * ((Math.min(MAX, Math.max(MIN2, v)) - MIN2) / (MAX - MIN2)); };
-    var bars = S.map(function(w){ var v = w.bateria == null ? null : Math.round(w.bateria), cc = v == null ? ['#3C5A61', '#3C5A61'] : (v >= z[0] && v <= z[1]) ? ['#5EF2A8', '#16A86A'] : (v < 80 || v > 120) ? ['#FF8A80', '#E53935'] : ['#FFC07A', '#F08A2A'];
+    var S = (R.semanas || []), z = R.zona, HH = 130, MIN2 = 40, hh = function(v){ return HH * ((Math.min(MAX, Math.max(MIN2, v)) - MIN2) / (MAX - MIN2)); };
+    var bars = S.map(function(w){ var v = w.bateria == null ? null : Math.round(w.bateria), cc = {verde: ['#5EF2A8', '#16A86A'], naranja: ['#FFC07A', '#F08A2A'], rojo: ['#FF8A80', '#E53935'], gris: ['#3C5A61', '#3C5A61']}[colSem(w, z, R.fase)];
       return '<div style="position:relative;height:' + HH + 'px"><div style="position:absolute;left:0;right:0;bottom:' + hh(z[0]) + 'px;height:' + (hh(z[1]) - hh(z[0])) + 'px;background:repeating-linear-gradient(45deg,rgba(191,255,224,.22) 0 5px,transparent 5px 10px);border-top:1.5px dashed #BFFFE0;border-bottom:1.5px dashed #BFFFE0"></div><div style="position:absolute;left:0;right:0;bottom:' + hh(100) + 'px;border-top:2px solid #fff"></div>' +
         (v == null ? '<div style="position:absolute;bottom:6px;width:100%;text-align:center;font-size:10px;color:#7FA3AA">—</div>' : '<div style="position:absolute;left:0;right:0;bottom:0;height:' + hh(v) + 'px;border-radius:7px 7px 3px 3px;background:linear-gradient(' + cc[0] + ',' + cc[1] + ')"></div><div style="position:absolute;left:0;right:0;bottom:' + (hh(v) + 3) + 'px;text-align:center;font-size:10px;font-weight:800">' + Math.round(v) + '</div>') + '</div>'; }).join('');
     var idx = {}; S.forEach(function(w, i){ idx[w.lunes] = i + 1; });
@@ -12408,6 +12420,26 @@ e1Votos();
   function real(){ var B = _f1 && _f1.bat; return B && B.real && B.real.semanas && B.real.zona ? B.real : null; }
   window.f112Html = function(){ var R = real(); if (!R) return ''; var m = modo(); return '<div class="f112">' + batCard(R, m) + apCard(R, m) + '</div>'; };
 
+  // F1.13 en el REPORTE del chequeo (Mis chequeos): anillo + batería semana a semana con su zona, guardados en el reporte
+  // (reporte.herramientas.fase.graf), así el reporte de un periodo pasado se sigue viendo igual aunque el nodo cambie.
+  window.f113Graf = function(G){
+    if (!G || !G.zona) return '';
+    var R = {zona: G.zona, fase: G.fase, pct: G.pct, semanas: G.semanas || [], aprovechamiento: G.aprovechamiento || {}, dias: {}};
+    var A = R.aprovechamiento; R.aprovechamiento.semanasFuera = R.semanas.filter(function(w){ return w.bateria != null && w.estado !== 'enZona'; });
+    return apCard(R, 'p').replace(/<div class="f112-seg">[\s\S]*?<\/div>/, '').replace('<div class="f112-card">', '<div class="f112-card" style="margin-top:8px">');
+  };
+  var _rc = window.rcReporteHTML;
+  if (typeof _rc === 'function') window.rcReporteHTML = function(r){
+    var h = _rc.apply(this, arguments);
+    try{
+      var G = r && r.herramientas && r.herramientas.fase && r.herramientas.fase.graf;
+      if (G && h.indexOf('data-h="fase"') >= 0){
+        var i = h.indexOf('data-h="fase"'), j = h.indexOf('</div>', i) + 6;
+        h = h.slice(0, j) + f113Graf(G) + h.slice(j);
+      }
+    }catch(e){}
+    return h;
+  };
   var _pb = window.f1PintarBat, _bh = window.f1BateriaHoja;
   window.f1PintarBat = function(){
     if (!real() || !f1Vis()) return _pb && _pb.apply(this, arguments);
