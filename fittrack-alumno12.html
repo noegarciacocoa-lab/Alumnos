@@ -12257,5 +12257,190 @@ function e1Votos(){
 }
 e1Votos();
 </script>
+<script>
+// ══ F1.12 · F1.13 · F1.14 (Noé 6 dic 19:29–21:26; construido 10 dic) ══
+// Batería = BALANCE ENERGÉTICO REAL (fittrack_bateria/<nip>.real, de motor/balance_real.py) y, debajo, «Aprovechamiento de tu
+// fase». Diseño aprobado (work/bateria_demo): batería 3D horizontal, 0–100 % ocupa el 82 % y 100–120 % el 18 %, línea blanca del
+// 100 % = tu mantenimiento, franja «tu zona», abajo de 80 estrés, arriba de 120 revienta; tira L–D; selector Semana / Periodo.
+// Las DOS tarjetas completas y SEPARADAS (Noé 20:18). La explicación de la homeostasis va UNA vez, en «ⓘ ¿Qué es mi batería?».
+// Sin `real` en el nodo, todo sigue como antes (f1PintarBat original). Los % de dieta/pesas/cardio/pasos (APEGO) quedan aparte.
+(function(){
+  var TX = {
+    es: {
+      f112_tt: '🔋 Tu batería', f112_ap_tt: '📈 Aprovechamiento de tu fase', f112_sem: 'Esta semana', f112_per: 'Todo el periodo',
+      f112_fase_deficit: 'Déficit {p} %', f112_fase_superavit: 'Superávit {p} %', f112_fase_mantenimiento: 'Mantenimiento',
+      f112_e_enZona: '✅ En tu zona', f112_e_masDeficit: '⚠️ Más déficit del que te toca', f112_e_estres: '🥵 Estrés metabólico',
+      f112_e_reventada: '💥 Reventada', f112_e_masSuperavit: '⚠️ Más superávit del que te toca', f112_e_sinDeficit: '⚠️ No alcanzaste tu déficit',
+      f112_e_sinSuperavit: '⚠️ No alcanzaste tu superávit', f112_e_fueraFase: '⚠️ Fuera de tu fase', f112_e_desbalance: '🚨 Desbalance fuerte',
+      f112_e_sinDatos: 'Sin registro de comida',
+      f112_zona: 'Tu zona: {a}–{b} %', f112_zona_d: 'El rango donde puedes moverte sin comprometer lo que busca tu fase.',
+      f112_100: '━ 100 % = tu mantenimiento (lo que gastas)', f112_tope: 'Tope 120 %: máximo superávit controlado · abajo de 80 %: estrés metabólico',
+      f112_kcal: 'Comiste <b>{c}</b> kcal/día (dieta + extras) · gastaste <b>{g}</b> kcal/día (cuerpo + pasos + pesas + cardio), estimado',
+      f112_sinreg: '{n} día(s) sin registro de comida: no cuentan como aprovechados.',
+      f112_x_enZona: 'Lo que comiste y lo que gastaste quedaron en tu zona: así se aprovecha tu fase.',
+      f112_x_masDeficit: 'Comiste menos de lo que te toca para tu fase. Un día suelto pesa poco, pero sostenido es estrés para tu cuerpo.',
+      f112_x_estres: 'Te quedaste muy abajo de tu gasto: tu cuerpo entra en estrés metabólico. Puedes perder músculo, desajustar el hambre y la energía (falta de apetito o atracones), retener líquidos y hasta guardar más grasa: lo contrario de lo que se piensa de comer menos.',
+      f112_x_reventada: 'Pasaste el tope: más energía de la que tu cuerpo puede usar bien. Sostenido, se va a grasa en vez de músculo y afecta tu salud.',
+      f112_x_masSuperavit: 'Comiste más de lo que te toca para tu fase. Sostenido, se vuelve más grasa que músculo limpio.',
+      f112_x_sinDeficit: 'Lo que comiste quedó muy cerca de lo que gastaste: así tu déficit no se da. Revisa extras y que se cumplan pesas, cardio y pasos.',
+      f112_x_sinSuperavit: 'Te faltó energía para tu superávit: así no hay material para construir músculo.',
+      f112_x_fueraFase: 'Saliste de tu fase: compromete tu masa muscular y no conviene ni para perder grasa, ni para ganar músculo, ni para tu salud.',
+      f112_x_desbalance: 'Desbalance fuerte: tu cuerpo opera en estrés y compromete tu masa muscular y tu salud.',
+      f112_x_sinDatos: 'Sin registros de comida no puedo saber cómo estuvo tu batería.',
+      f112_que_t: 'ⓘ ¿Qué es mi batería?',
+      f112_que_d: 'Tu batería compara lo que comes con lo que gastas. El <b>100 %</b> es tu <b>mantenimiento</b>: no es «tener todo al 100», es comer justo lo que gasta tu cuerpo. Tu plan te pone en una <b>fase</b> (déficit, mantenimiento o superávit) y esa fase tiene su <b>zona</b>. El plan por sí solo no logra la fase: lo logra lo que ejecutas, con constancia, en equilibrio. Gastas con tu cuerpo en reposo, tus pasos, tus pesas y tu cardio; por eso, si no entrenas o caminas menos, tu batería sube aunque comas igual.',
+      f112_hack: '{x}',
+      f112_ap_dias: '{n} de {t} días', f112_ap_d_sem: 'dentro de tu zona esta semana.', f112_ap_d_per: '{n} de {t} días en tu zona.',
+      f112_ap_prom: 'Promedio: <b>{p} %</b> (zona {a}–{b} %).', f112_ap_fuera: 'Semanas fuera de tu zona: {s}.',
+      f112_ap_niv: 'Niveles: Excelente ≥ 85 % · Bueno 70–84 · Regular 50–69 · Comprometido &lt; 50',
+      f112_nv_Excelente: 'Excelente', f112_nv_Bueno: 'Bueno', f112_nv_Regular: 'Regular', f112_nv_Comprometido: 'Comprometido',
+      f112_estres_alto: '🥵 Estrés metabólico sostenido (2 semanas seguidas o 3 de 4): tu proceso va a tardar más si no se corrige.',
+      f112_estres_moderado: '🥵 Una semana con estrés metabólico: cuida que no se repita.',
+      f112_DN: 'L,M,M,J,V,S,D', f112_S: 'S',
+      f114_t1: 'Si tu cuerpo viene de tiempo con sedentarismo, malos hábitos, excesos, ultraprocesados, alcohol, poco descanso o dietas extremas, puede tardar más en responder. Lo que lo restablece es mantener tu batería estable en tu zona, con constancia: a eso le llamamos hackear tu metabolismo.'
+    }
+  };
+  TX.es.f112_tt_u = TX.es.f112_tt;
+  TX.es.f114_t1_u = 'Si su cuerpo viene de tiempo con sedentarismo, malos hábitos, excesos, ultraprocesados, alcohol, poco descanso o dietas extremas, puede tardar más en responder. Lo que lo restablece es mantener su batería estable en su zona, con constancia: a eso le llamamos hackear su metabolismo.';
+  TX.es.f112_kcal_u = 'Comió <b>{c}</b> kcal/día (dieta + extras) · gastó <b>{g}</b> kcal/día (cuerpo + pasos + pesas + cardio), estimado';
+  TX.es.f112_x_enZona_u = 'Lo que comió y lo que gastó quedaron en su zona: así se aprovecha su fase.';
+  try{ Object.keys(TX.es).forEach(function(k){ if (LANGS.es[k] === undefined) LANGS.es[k] = TX.es[k]; }); }catch(e){}
+  var T = function(k, v){ try{ return f1T(k, v); }catch(e){ return _tFmt(TX.es[k] || k, v); } };
+
+  var COL = {ok: ['#5EF2A8', '#16A86A', '#0B6B44'], warn: ['#FFC07A', '#F08A2A', '#A9520C'], bad: ['#FF8A80', '#E53935', '#8E1B14']};
+  var DOT = {verde: '#2BD48A', naranja: '#F59E42', rojo: '#EF5350', gris: '#3C5A61'};
+  var TONO = {enZona: 'ok', masDeficit: 'warn', masSuperavit: 'warn', sinDeficit: 'warn', sinSuperavit: 'warn', fueraFase: 'warn', estres: 'bad', reventada: 'bad', desbalance: 'bad', sinDatos: 'warn'};
+  var uid = 0, MAX = 120;
+
+  function bat(v, z, est){   // batería 3D horizontal (mock aprobado v4 + escala 82/18 de las 20:23)
+    var id = 'f112b' + (uid++), W = 330, H = 118, x0 = 10, y0 = 20, bw = 290, bh = 94;
+    var px = function(x){ x = Math.min(MAX, Math.max(0, x)); return x0 + bw * (x <= 100 ? 0.82 * x / 100 : 0.82 + 0.18 * (x - 100) / (MAX - 100)); };
+    var t = TONO[est] || 'warn', c = COL[t], burst = est === 'reventada', stress = est === 'estres' || est === 'desbalance' && v < 80;
+    var fx = px(v == null ? 0 : v), z0 = px(z[0]), z1 = px(z[1]), l100 = px(100), s80 = px(80);
+    return '<svg class="f112-bat' + (burst ? ' f112-shake' : '') + '" width="100%" viewBox="0 0 ' + W + ' ' + (H + 28) + '" style="max-width:' + W + 'px">' +
+      '<defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".45" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>' +
+      '<linearGradient id="' + id + 'gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".18" stop-color="#fff" stop-opacity=".12"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>' +
+      '<linearGradient id="' + id + 'm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8EEF0"/><stop offset=".5" stop-color="#8FA3A8"/><stop offset="1" stop-color="#4E6267"/></linearGradient>' +
+      '<clipPath id="' + id + 'c"><rect x="' + x0 + '" y="' + y0 + '" width="' + bw + '" height="' + bh + '" rx="22"/></clipPath>' +
+      '<pattern id="' + id + 'z" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="#fff" fill-opacity=".22"/></pattern>' +
+      '<pattern id="' + id + 's" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="3" height="8" fill="#EF5350" fill-opacity=".35"/></pattern></defs>' +
+      '<ellipse cx="' + (x0 + bw / 2) + '" cy="' + (y0 + bh + 6) + '" rx="' + (bw / 2 - 10) + '" ry="5" fill="#000" opacity=".3"/>' +
+      '<rect x="' + x0 + '" y="' + y0 + '" width="' + bw + '" height="' + bh + '" rx="22" fill="#0D2228" stroke="' + (burst ? '#EF5350' : '#9DB3B9') + '" stroke-width="3"' + (burst ? ' stroke-dasharray="8 5"' : '') + '/>' +
+      '<g clip-path="url(#' + id + 'c)"><rect x="' + x0 + '" y="' + y0 + '" width="' + (s80 - x0) + '" height="' + bh + '" fill="url(#' + id + 's)"/>' +
+      '<rect class="f112-fill" x="' + x0 + '" y="' + y0 + '" width="' + Math.max(0, fx - x0) + '" height="' + bh + '" fill="url(#' + id + 'g)"/>' +
+      '<g transform="translate(' + (fx - 6) + ',0)"><g class="f112-wv"><path d="M0 ' + y0 + ' q8 10 0 20 t0 20 t0 20 t0 20 t0 20 t0 20 t0 20 t0 20 V' + (y0 + bh + 80) + ' h-12 V' + y0 + ' z" fill="' + c[0] + '" opacity=".55"/></g></g>' +
+      [0, 1, 2, 3, 4].map(function(i){ return '<circle class="f112-bub" style="animation-delay:' + (i * .5) + 's" cx="' + (x0 + 30 + i * ((fx - x0 - 50) / 5)) + '" cy="' + (y0 + bh - 10) + '" r="' + (2 + i % 2) + '" fill="#fff" opacity=".7"/>'; }).join('') +
+      '<rect x="' + z0 + '" y="' + y0 + '" width="' + (z1 - z0) + '" height="' + bh + '" fill="url(#' + id + 'z)" stroke="#BFFFE0" stroke-dasharray="5 4" stroke-width="1.6"/>' +
+      '<rect x="' + x0 + '" y="' + y0 + '" width="' + bw + '" height="' + bh + '" fill="url(#' + id + 'gl)"/></g>' +
+      '<line x1="' + l100 + '" y1="' + (y0 - 6) + '" x2="' + l100 + '" y2="' + (y0 + bh + 6) + '" stroke="#fff" stroke-width="3"/>' +
+      '<rect x="' + (x0 + bw + 2) + '" y="' + (y0 + bh / 2 - 18) + '" width="16" height="36" rx="5" fill="url(#' + id + 'm)"/>' +
+      (burst ? '<g class="f112-spark"><path d="M' + (x0 + bw + 6) + ' ' + (y0 + 6) + ' l14 -16 l-4 14 l14 -6 l-12 16 l12 2 l-18 6" fill="#FFD54F" stroke="#FF7043" stroke-width="1.5"/></g>' : '') +
+      (stress ? '<text x="' + (x0 + 16) + '" y="' + (y0 + bh / 2 + 8) + '" font-size="22">🥵</text>' : '') +
+      (v != null ? '<text x="' + Math.min(Math.max(fx, x0 + 40), x0 + bw - 30) + '" y="' + (y0 + bh / 2 + 7) + '" fill="#fff" font-size="20" font-weight="900" text-anchor="middle" style="paint-order:stroke;stroke:#0D2228;stroke-width:3px">' + Math.round(v) + ' %</text>' : '') +
+      '<text x="' + l100 + '" y="' + (y0 - 8) + '" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">100 %</text>' +
+      '<text x="' + ((z0 + z1) / 2) + '" y="' + (y0 + bh + 22) + '" fill="#BFFFE0" font-size="10.5" font-weight="700" text-anchor="middle">' + (T('f112_zona', {a: z[0], b: z[1]}).replace(/:.*/, '') || 'tu zona') + '</text>' +
+      '<text x="' + ((x0 + s80) / 2) + '" y="' + (y0 + bh + 22) + '" fill="#EF9A9A" font-size="10" text-anchor="middle">estrés</text>' +
+      '<text x="' + (x0 + bw - 4) + '" y="' + (y0 - 8) + '" fill="#9CC2CA" font-size="10" text-anchor="end">tope</text></svg>';
+  }
+  function ring(p, c, s){ var L = 2 * Math.PI * 48; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"/><circle cx="60" cy="60" r="48" fill="none" stroke="' + c + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (L * p / 100) + ' ' + L + '" transform="rotate(-90 60 60)"/><text x="60" y="62" text-anchor="middle" font-size="28" font-weight="900" fill="#fff">' + p + '%</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="#9CC2CA">aprovechado</text></svg>'; }
+  function tira(R, lunes){
+    var dn = String(T('f112_DN')).split(','), out = '';
+    for (var i = 0; i < 7; i++){
+      var d = new Date(lunes + 'T12:00:00'); d.setDate(d.getDate() + i); var k = d.toISOString().slice(0, 10), x = (R.dias || {})[k];
+      out += '<div><i style="background:' + DOT[x ? x[3] : 'gris'] + '"></i><span>' + dn[i] + '</span></div>';
+    }
+    return '<div class="f112-dias">' + out + '</div>';
+  }
+  function faseTxt(R){ return T('f112_fase_' + R.fase, {p: R.pct != null ? Math.round(R.pct) : ''}); }
+  function semActual(R){ var S = R.semanas || []; for (var i = S.length - 1; i >= 0; i--) if (S[i].bateria != null) return S[i]; return S[S.length - 1]; }
+  function periodo(R){
+    var S = (R.semanas || []).filter(function(s){ return s.bateria != null; }), c = 0, g = 0;
+    S.forEach(function(s){ var k = s.kcalDia || {}, n = 7 - (s.sinRegistro || 0); if (k.consumo && k.gasto){ c += k.consumo * n; g += k.gasto * n; } });
+    var b = R.aprovechamiento && R.aprovechamiento.promedio != null ? Math.round(R.aprovechamiento.promedio) : null, z = R.zona, est = b == null ? 'sinDatos' : (b >= z[0] && b <= z[1] ? 'enZona' : null);
+    if (!est){ est = 'fueraFase'; if (b < 80) est = R.fase === 'mantenimiento' ? 'desbalance' : 'estres'; else if (b > 120) est = R.fase === 'mantenimiento' ? 'desbalance' : 'reventada';
+      else if (R.fase === 'deficit') est = b < z[0] ? 'masDeficit' : (b <= 105 ? 'sinDeficit' : 'fueraFase');
+      else if (R.fase === 'superavit') est = b > z[1] ? 'masSuperavit' : (b >= 95 ? 'sinSuperavit' : 'fueraFase'); }
+    var n = S.reduce(function(a, s){ return a + 7 - (s.sinRegistro || 0); }, 0);
+    return {bateria: b, estado: est, kcal: n ? {consumo: Math.round(c / n), gasto: Math.round(g / n)} : {}, semanas: S.length};
+  }
+  function batCard(R, modo){
+    var s = modo === 'p' ? periodo(R) : semActual(R); if (!s) return '';
+    var est = s.estado || 'sinDatos', v = s.bateria, k = modo === 'p' ? s.kcal : (s.kcalDia || {}), t = TONO[est] || 'warn';
+    var col = {ok: DOT.verde, warn: DOT.naranja, bad: DOT.rojo}[t];
+    var sinreg = modo === 'p' ? (R.aprovechamiento || {}).sinRegistro : s.sinRegistro;
+    return '<div class="f112-card"><div class="f112-top"><span class="f112-fase">' + T('f112_tt') + ' · ' + faseTxt(R) + '</span><span class="f112-est" style="color:' + col + '">' + T('f112_e_' + est) + '</span></div>' +
+      '<div class="f112-seg"><span class="' + (modo === 's' ? 'on' : '') + '" onclick="f112Modo(\'s\')">' + T('f112_sem') + '</span><span class="' + (modo === 'p' ? 'on' : '') + '" onclick="f112Modo(\'p\')">' + T('f112_per') + '</span></div>' +
+      bat(v, R.zona, est) +
+      '<div class="f112-leg"><div class="f112-zl">▨ <b>' + T('f112_zona', {a: R.zona[0], b: R.zona[1]}) + '</b><br><span>' + T('f112_zona_d') + '</span></div><div><b>' + T('f112_100') + '</b></div><div class="f112-mut">' + T('f112_tope') + '</div></div>' +
+      (modo === 's' ? tira(R, s.lunes) : '') +
+      (k.consumo ? '<div class="f112-mut2">' + T('f112_kcal', {c: f1N(k.consumo), g: f1N(k.gasto)}) + '</div>' : '') +
+      (sinreg ? '<div class="f112-mut2">' + T('f112_sinreg', {n: sinreg}) + '</div>' : '') +
+      '<p class="f112-exp">' + T('f112_x_' + est) + '</p>' +
+      (R.estres === 'alto' ? '<p class="f112-exp f112-alerta">' + T('f112_estres_alto') + '</p>' : (s.estresSemana === 'moderado' ? '<p class="f112-exp f112-alerta">' + T('f112_estres_moderado') + '</p>' : '')) +
+      '<details class="f112-que"><summary>' + T('f112_que_t') + '</summary><div>' + T('f112_que_d') + (LANGS.es.f114_t1 ? '<p class="f112-homeo">' + T('f114_t1') + '</p>' : '') + '</div></details></div>';
+  }
+  function apCard(R, modo){
+    var A = R.aprovechamiento || {}, s = semActual(R) || {};
+    if (modo === 's'){
+      var ds = [0, 1, 2, 3, 4, 5, 6].map(function(i){ var d = new Date(s.lunes + 'T12:00:00'); d.setDate(d.getDate() + i); return d.toISOString().slice(0, 10); }).filter(function(d){ return (R.dias || {})[d]; }), n = ds.filter(function(d){ return R.dias[d][3] === 'verde'; }).length;
+      var p = ds.length ? Math.round(100 * n / ds.length) : 0, nv = p >= 85 ? 'Excelente' : p >= 70 ? 'Bueno' : p >= 50 ? 'Regular' : 'Comprometido';
+      var c = {Excelente: DOT.verde, Bueno: DOT.verde, Regular: DOT.naranja, Comprometido: DOT.rojo}[nv];
+      return '<div class="f112-card"><div class="f112-top"><span class="f112-fase">' + T('f112_ap_tt') + '</span><span class="f112-est" style="color:' + c + '">' + T('f112_nv_' + nv) + '</span></div>' +
+        '<div class="f112-seg"><span class="on" onclick="f112Modo(\'s\')">' + T('f112_sem') + '</span><span onclick="f112Modo(\'p\')">' + T('f112_per') + '</span></div>' +
+        '<div class="f112-big">' + ring(p, c, 116) + '<div><div class="f112-nivel" style="color:' + c + '">' + T('f112_ap_dias', {n: n, t: ds.length}) + '</div><div class="f112-mut2">' + T('f112_ap_d_sem') + '</div></div></div>' + tira(R, s.lunes) + '</div>';
+    }
+    var nv2 = A.nivel || 'Comprometido', c2 = {Excelente: DOT.verde, Bueno: DOT.verde, Regular: DOT.naranja, Comprometido: DOT.rojo}[nv2];
+    var S = (R.semanas || []), z = R.zona, HH = 130, MIN2 = 60, hh = function(v){ return HH * ((Math.min(MAX, Math.max(MIN2, v)) - MIN2) / (MAX - MIN2)); };
+    var bars = S.map(function(w){ var v = w.bateria == null ? null : Math.round(w.bateria), cc = v == null ? ['#3C5A61', '#3C5A61'] : (v >= z[0] && v <= z[1]) ? ['#5EF2A8', '#16A86A'] : (v < 80 || v > 120) ? ['#FF8A80', '#E53935'] : ['#FFC07A', '#F08A2A'];
+      return '<div style="position:relative;height:' + HH + 'px"><div style="position:absolute;left:0;right:0;bottom:' + hh(z[0]) + 'px;height:' + (hh(z[1]) - hh(z[0])) + 'px;background:repeating-linear-gradient(45deg,rgba(191,255,224,.22) 0 5px,transparent 5px 10px);border-top:1.5px dashed #BFFFE0;border-bottom:1.5px dashed #BFFFE0"></div><div style="position:absolute;left:0;right:0;bottom:' + hh(100) + 'px;border-top:2px solid #fff"></div>' +
+        (v == null ? '<div style="position:absolute;bottom:6px;width:100%;text-align:center;font-size:10px;color:#7FA3AA">—</div>' : '<div style="position:absolute;left:0;right:0;bottom:0;height:' + hh(v) + 'px;border-radius:7px 7px 3px 3px;background:linear-gradient(' + cc[0] + ',' + cc[1] + ')"></div><div style="position:absolute;left:0;right:0;bottom:' + (hh(v) + 3) + 'px;text-align:center;font-size:10px;font-weight:800">' + Math.round(v) + '</div>') + '</div>'; }).join('');
+    var idx = {}; S.forEach(function(w, i){ idx[w.lunes] = i + 1; });
+    var FU = A.semanasFuera || [], fuera = FU.length ? FU.length + ' de ' + S.filter(function(w){ return w.bateria != null; }).length + ' (' + FU.map(function(w){ return T('f112_S') + idx[w.lunes] + (w.estado === 'estres' ? ' 🥵' : w.estado === 'reventada' ? ' 💥' : ''); }).join(', ') + ')' : '';
+    return '<div class="f112-card"><div class="f112-top"><span class="f112-fase">' + T('f112_ap_tt') + '</span><span class="f112-est" style="color:' + c2 + '">' + T('f112_nv_' + nv2) + '</span></div>' +
+      '<div class="f112-seg"><span onclick="f112Modo(\'s\')">' + T('f112_sem') + '</span><span class="on" onclick="f112Modo(\'p\')">' + T('f112_per') + '</span></div>' +
+      '<div class="f112-big">' + ring(A.pct || 0, c2, 116) + '<div><div class="f112-nivel" style="color:' + c2 + '">' + T('f112_nv_' + nv2) + ' · ' + (A.pct || 0) + ' %</div><div class="f112-mut2">' + T('f112_ap_d_per', {n: A.diasEnZona || 0, t: A.dias || 0}) +
+      (A.promedio != null ? '<br>' + T('f112_ap_prom', {p: Math.round(A.promedio), a: z[0], b: z[1]}) : '') + (fuera ? '<br>' + T('f112_ap_fuera', {s: fuera}) : '') + '</div></div></div>' +
+      '<div class="f112-wk" style="grid-template-columns:repeat(' + Math.max(1, S.length) + ',1fr)">' + bars + '</div><div class="f112-wl" style="grid-template-columns:repeat(' + Math.max(1, S.length) + ',1fr)">' + S.map(function(w, i){ return '<div>' + T('f112_S') + (i + 1) + '</div>'; }).join('') + '</div>' +
+      '<div class="f112-mut2" style="margin-top:6px">' + T('f112_ap_niv') + '</div></div>';
+  }
+  window.f112Modo = function(m){ try{ localStorage.setItem('f112modo', m); }catch(e){} try{ f1PintarBat(); }catch(e){} try{ var o = document.getElementById('f1b-ov'); if (o && o.classList.contains('on')) f1BateriaHoja(); }catch(e){} };
+  function modo(){ try{ return localStorage.getItem('f112modo') === 'p' ? 'p' : 's'; }catch(e){ return 's'; } }
+  function real(){ var B = _f1 && _f1.bat; return B && B.real && B.real.semanas && B.real.zona ? B.real : null; }
+  window.f112Html = function(){ var R = real(); if (!R) return ''; var m = modo(); return '<div class="f112">' + batCard(R, m) + apCard(R, m) + '</div>'; };
+
+  var _pb = window.f1PintarBat, _bh = window.f1BateriaHoja;
+  window.f1PintarBat = function(){
+    if (!real() || !f1Vis()) return _pb && _pb.apply(this, arguments);
+    var el = f1Div('f1-bat', 'nut-body'); if (!el) return;
+    el.style.display = 'block'; el.innerHTML = f112Html();
+  };
+  window.f1BateriaHoja = function(){
+    if (!real() || !f1Vis()) return _bh && _bh.apply(this, arguments);
+    var o = f1Ov('f1b-ov'), dir = (LANGS[currentLang] || {}).dir || 'ltr';
+    o.innerHTML = '<div class="f1-sh f112-sh" role="dialog" aria-modal="true" dir="' + dir + '"><div class="f1-hdl"></div>' + f112Html() + '<button class="f1-btn" onclick="f1Cerrar(\'f1b-ov\')">' + f1T('f1p_cerrar') + '</button></div>';
+    o.classList.add('on');
+  };
+  var css = '.f112-card{background:linear-gradient(160deg,#14414B,#0A1E23);color:#EAF6F8;border-radius:20px;padding:14px;margin:0 0 14px}' +
+    '.f112-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}' +
+    '.f112-fase{font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#7FE3F0;background:rgba(127,227,240,.12);padding:4px 9px;border-radius:99px}' +
+    '.f112-est{font-size:13px;font-weight:800}.f112-seg{display:flex;background:rgba(255,255,255,.08);border-radius:12px;padding:3px;margin:8px 0 6px}' +
+    '.f112-seg span{flex:1;text-align:center;padding:7px;font-size:12.5px;border-radius:10px;color:#9CC2CA;font-weight:700;cursor:pointer}.f112-seg .on{background:#fff;color:#0B6F80}' +
+    '.f112-bat{display:block;margin:0 auto;overflow:visible}.f112-leg{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#BFD9DE;margin-top:4px}' +
+    '.f112-leg b{color:#fff}.f112-zl{color:#BFFFE0}.f112-zl span{color:#A9D6C2;font-size:12px}.f112-mut{font-size:11.5px;color:#86AAB1}' +
+    '.f112-dias{display:flex;gap:4px;margin-top:10px}.f112-dias div{flex:1;text-align:center}.f112-dias i{display:block;height:7px;border-radius:4px}.f112-dias span{display:block;font-size:10.5px;color:#9CC2CA;margin-top:3px}' +
+    '.f112-mut2{font-size:12.5px;color:#9CC2CA;line-height:1.45;margin-top:8px}.f112-mut2 b{color:#fff}.f112-exp{font-size:13px;line-height:1.45;color:#D7EBEE;margin:10px 0 0}.f112-alerta{color:#FFCDD2}' +
+    '.f112-que{margin-top:10px;font-size:13px;line-height:1.45;color:#D7EBEE}.f112-que summary{color:#7FE3F0;font-weight:700;cursor:pointer}.f112-homeo{color:#BFFFE0}' +
+    '.f112-big{display:flex;align-items:center;gap:14px;margin-top:6px}.f112-big>svg{flex:none}.f112-nivel{font-size:19px;font-weight:900}' +
+    '.f112-wk{display:grid;gap:6px;height:130px;margin-top:12px}.f112-wl{display:grid;gap:6px;font-size:10.5px;color:#9CC2CA;text-align:center;margin-top:4px}' +
+    '@keyframes f112w{from{transform:translateY(0)}to{transform:translateY(-80px)}}.f112-wv{animation:f112w 3.2s linear infinite}' +
+    '@keyframes f112b{0%{transform:translate(0,0);opacity:0}15%{opacity:.8}100%{transform:translate(0,-38px);opacity:0}}.f112-bub{animation:f112b 2.6s ease-in infinite}' +
+    '@keyframes f112s{0%,100%{transform:translate(0,0)}25%{transform:translate(-1.5px,.5px) rotate(-.6deg)}75%{transform:translate(1.5px,-.5px) rotate(.6deg)}}.f112-shake{animation:f112s .35s ease-in-out infinite}' +
+    '@keyframes f112k{0%,100%{opacity:.2}50%{opacity:1}}.f112-spark{animation:f112k .9s ease-in-out infinite}' +
+    '@media (prefers-reduced-motion:reduce){.f112-wv,.f112-bub,.f112-shake,.f112-spark{animation:none}}';
+  try{ var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }catch(e){}
+  try{ if (_f1 && _f1.bat) f1PintarBat(); }catch(e){}
+})();
+
+</script>
 </body>
 </html>
