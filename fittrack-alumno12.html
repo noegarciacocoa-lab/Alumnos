@@ -12600,36 +12600,44 @@ e1Votos();
     '.mv-cs{background:#E3F6F6!important;color:#0E7F7F!important}.mv-ley i.mv-cs,.mv-dot.mv-cs{background:repeating-linear-gradient(135deg,#96E2E2 0 3px,#3CAAAA 3px 5px)!important}';
   (document.head || document.documentElement).appendChild(st);
   var TX = {
-    es: {mv_c_s: 'Trabajado como secundario', mv_chip_s: 'Secundario', mv_row_s: 'Trabajado como secundario · cuenta como {c} series (suma de ½, ⅓ y ¼)',
+    es: {mv_c_s: 'Trabajado como secundario', mv_chip_s: 'Secundario', mv_row_s: 'Trabajado como secundario · cuenta como {c} series (suma de {f})', mv_row_s1: 'Trabajado como secundario · cuenta como {c} series (cada serie suma {f})',
          mv_exp_s: 'Rayado: el grupo trabajó como apoyo en otros ejercicios; no tiene meta propia esta semana.'},
-    en: {mv_c_s: 'Worked as secondary', mv_chip_s: 'Secondary', mv_row_s: 'Worked as secondary · counts as {c} sets (sum of ½, ⅓ and ¼)',
+    en: {mv_c_s: 'Worked as secondary', mv_chip_s: 'Secondary', mv_row_s: 'Worked as secondary · counts as {c} sets (sum of {f})', mv_row_s1: 'Worked as secondary · counts as {c} sets (each set adds {f})',
          mv_exp_s: 'Striped: this group worked as support in other exercises; it has no target of its own this week.'},
-    pt: {mv_c_s: 'Trabalhado como secundário', mv_chip_s: 'Secundário', mv_row_s: 'Trabalhado como secundário · conta como {c} séries (soma de ½, ⅓ e ¼)',
+    pt: {mv_c_s: 'Trabalhado como secundário', mv_chip_s: 'Secundário', mv_row_s: 'Trabalhado como secundário · conta como {c} séries (soma de {f})', mv_row_s1: 'Trabalhado como secundário · conta como {c} séries (cada série soma {f})',
          mv_exp_s: 'Listrado: o grupo trabalhou como apoio em outros exercícios; não tem meta própria nesta semana.'},
-    it: {mv_c_s: 'Lavorato come secondario', mv_chip_s: 'Secondario', mv_row_s: 'Lavorato come secondario · conta come {c} serie (somma di ½, ⅓ e ¼)',
+    it: {mv_c_s: 'Lavorato come secondario', mv_chip_s: 'Secondario', mv_row_s: 'Lavorato come secondario · conta come {c} serie (somma di {f})', mv_row_s1: 'Lavorato come secondario · conta come {c} serie (ogni serie vale {f})',
          mv_exp_s: 'A righe: il gruppo ha lavorato come supporto in altri esercizi; non ha un obiettivo proprio questa settimana.'},
-    fr: {mv_c_s: 'Travaillé en secondaire', mv_chip_s: 'Secondaire', mv_row_s: 'Travaillé en secondaire · compte pour {c} séries (somme de ½, ⅓ et ¼)',
+    fr: {mv_c_s: 'Travaillé en secondaire', mv_chip_s: 'Secondaire', mv_row_s: 'Travaillé en secondaire · compte pour {c} séries (somme de {f})', mv_row_s1: 'Travaillé en secondaire · compte pour {c} séries (chaque série compte {f})',
          mv_exp_s: 'Rayé : ce groupe a travaillé en soutien dans d’autres exercices ; il n’a pas d’objectif propre cette semaine.'},
-    de: {mv_c_s: 'Als Hilfsmuskel trainiert', mv_chip_s: 'Sekundär', mv_row_s: 'Als Hilfsmuskel trainiert · zählt als {c} Sätze (Summe aus ½, ⅓ und ¼)',
+    de: {mv_c_s: 'Als Hilfsmuskel trainiert', mv_chip_s: 'Sekundär', mv_row_s: 'Als Hilfsmuskel trainiert · zählt als {c} Sätze (Summe aus {f})', mv_row_s1: 'Als Hilfsmuskel trainiert · zählt als {c} Sätze (jeder Satz zählt {f})',
          mv_exp_s: 'Gestreift: Die Gruppe hat bei anderen Übungen unterstützt; sie hat diese Woche kein eigenes Ziel.'},
-    ru: {mv_c_s: 'Работала как вспомогательная', mv_chip_s: 'Вспомогательная', mv_row_s: 'Работала как вспомогательная · засчитано {c} подхода (сумма ½, ⅓ и ¼)',
+    ru: {mv_c_s: 'Работала как вспомогательная', mv_chip_s: 'Вспомогательная', mv_row_s: 'Работала как вспомогательная · засчитано {c} подхода (сумма {f})', mv_row_s1: 'Работала как вспомогательная · засчитано {c} подхода (каждый подход — {f})',
          mv_exp_s: 'Штриховка: группа помогала в других упражнениях; своей цели на этой неделе у неё нет.'},
-    ar: {mv_c_s: 'عملت كعضلة مساعدة', mv_chip_s: 'مساعدة', mv_row_s: 'عملت كعضلة مساعدة · تُحسب {c} مجموعات (مجموع ½ و⅓ و¼)',
+    ar: {mv_c_s: 'عملت كعضلة مساعدة', mv_chip_s: 'مساعدة', mv_row_s: 'عملت كعضلة مساعدة · تُحسب {c} مجموعات (مجموع {f})', mv_row_s1: 'عملت كعضلة مساعدة · تُحسب {c} مجموعات (كل مجموعة تُحسب {f})',
          mv_exp_s: 'مخطط: عملت المجموعة كمساعدة في تمارين أخرى؛ ليس لها هدف خاص هذا الأسبوع.'},
-    zh_tw: {mv_c_s: '作為輔助肌群訓練', mv_chip_s: '輔助', mv_row_s: '作為輔助肌群訓練 · 計為 {c} 組（½、⅓、¼ 的總和）',
+    zh_tw: {mv_c_s: '作為輔助肌群訓練', mv_chip_s: '輔助', mv_row_s: '作為輔助肌群訓練 · 計為 {c} 組（{f} 的總和）', mv_row_s1: '作為輔助肌群訓練 · 計為 {c} 組（每組計 {f}）',
          mv_exp_s: '斜線：此肌群在其他動作中作為輔助參與；本週沒有自己的目標量。'},
-    zh_cn: {mv_c_s: '作为辅助肌群训练', mv_chip_s: '辅助', mv_row_s: '作为辅助肌群训练 · 计为 {c} 组（½、⅓、¼ 的总和）',
+    zh_cn: {mv_c_s: '作为辅助肌群训练', mv_chip_s: '辅助', mv_row_s: '作为辅助肌群训练 · 计为 {c} 组（{f} 的总和）', mv_row_s1: '作为辅助肌群训练 · 计为 {c} 组（每组计 {f}）',
          mv_exp_s: '斜线：该肌群在其他动作中作为辅助参与；本周没有自己的目标量。'},
-    pl: {mv_c_s: 'Pracowała jako pomocnicza', mv_chip_s: 'Pomocnicza', mv_row_s: 'Pracowała jako pomocnicza · liczy się jako {c} serii (suma ½, ⅓ i ¼)',
+    pl: {mv_c_s: 'Pracowała jako pomocnicza', mv_chip_s: 'Pomocnicza', mv_row_s: 'Pracowała jako pomocnicza · liczy się jako {c} serii (suma {f})', mv_row_s1: 'Pracowała jako pomocnicza · liczy się jako {c} serii (każda seria liczy się jako {f})',
          mv_exp_s: 'Paski: ta grupa pomagała w innych ćwiczeniach; nie ma w tym tygodniu własnego celu.'}
   };
   // LINEA-SEC-1210 (Noé 18:00): sin series totales, solo las que cuentan (suma de fracciones)
-  TX.es.mv_c_s_u = TX.es.mv_c_s; TX.es.mv_chip_s_u = TX.es.mv_chip_s; TX.es.mv_row_s_u = TX.es.mv_row_s; TX.es.mv_exp_s_u = TX.es.mv_exp_s;   // usted: texto neutro
+  TX.es.mv_c_s_u = TX.es.mv_c_s; TX.es.mv_row_s1_u = TX.es.mv_row_s1; TX.es.mv_chip_s_u = TX.es.mv_chip_s; TX.es.mv_row_s_u = TX.es.mv_row_s; TX.es.mv_exp_s_u = TX.es.mv_exp_s;   // usted: texto neutro
   try { if (typeof LANGS === 'object' && LANGS) Object.keys(TX).forEach(function(l){ var d = LANGS[l]; if (!d) return; Object.keys(TX[l]).forEach(function(k){ if (d[k] === undefined) d[k] = TX[l][k]; }); }); } catch (e) {}
   function tS(k, v){
     var r; try { r = (typeof r321cT === 'function') ? r321cT(k, v) : null; } catch (e) { r = null; }
     if (!r || r === k){ r = TX.es[k] || k; Object.keys(v || {}).forEach(function(x){ r = r.split('{' + x + '}').join(v[x]); }); }
     return r;
+  }
+  // OCTAVOS-SEC-1210 (Noé 18:04): solo las fracciones que de verdad aparecieron en ese grupo (½ · ¼ · ⅛)
+  var FR = {'0.5': '½', '0.3333': '⅓', '0.25': '¼', '0.125': '⅛'}, CONJ = {es: ' y ', en: ' and ', pt: ' e ', it: ' e ', fr: ' et ', de: ' und ', ru: ' и ', ar: ' و', zh_tw: '、', zh_cn: '、', pl: ' i '};
+  function fracTxt(fr){
+    var l = 'es'; try { if (typeof currentLang === 'string') l = currentLang; } catch (e) {}
+    var xs = (fr && fr.length ? fr : [0.5, 0.25, 0.125]).map(function(w){ return FR[String(Math.round(w * 10000) / 10000)] || String(w); });
+    var cj = CONJ[l] || ' y ', sep = (l === 'zh_tw' || l === 'zh_cn') ? '、' : (l === 'ar' ? '، ' : ', ');
+    return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(sep) + cj + xs[xs.length - 1];
   }
   function fmt(n){ n = Number(n) || 0; return (Math.round(n * 10) / 10).toString(); }
   try { if (typeof MV_CLS === 'object' && MV_CLS) MV_CLS.s = 'mv-cs'; } catch (e) {}
@@ -12641,7 +12649,7 @@ e1Votos();
       var ch = row.querySelector('.mv-chip'); if (ch){ ch.className = 'mv-chip mv-cs'; ch.textContent = tS('mv_chip_s'); }
       var dot = row.querySelector('.mv-dot'); if (dot) dot.className = 'mv-dot mv-cs';
       var st = row.querySelector('.mv-st'); if (st) st.parentNode.removeChild(st);
-      var rs = row.querySelector('.mv-rs'); if (rs) rs.textContent = tS('mv_row_s', {c: fmt(g.cuentan)});
+      var rs = row.querySelector('.mv-rs'); if (rs) var _fr = g.fracciones || []; rs.textContent = tS(_fr.length === 1 ? 'mv_row_s1' : 'mv_row_s', {c: fmt(g.cuentan), f: fracTxt(_fr)});
       ['.mv-nota', '.mv-bar'].forEach(function(q){ var x = row.querySelector(q); if (x) x.parentNode.removeChild(x); });
       row.classList.remove('mv-rowp'); mover.push(row);
     });
