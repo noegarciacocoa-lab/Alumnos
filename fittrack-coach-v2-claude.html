@@ -1509,6 +1509,47 @@ details.fa-card>summary .fa-h3{margin:0}
 <div id="prp-modal" style="display:none;position:fixed;inset:0;background:rgba(11,37,48,.45);z-index:200;align-items:flex-end;justify-content:center" onclick="if(event.target.id==='prp-modal')cerrarRevisionPropuesta()"><div class="prp-box" style="background:var(--surface);width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px"></div></div>
 <div class="toast" id="toast"></div>
 <script>
+/* BUSCADORES-1211: búsqueda sin acentos ni mayúsculas, por palabras (en cualquier orden), prefijo de palabra primero,
+   NIP/correo/teléfono, y tolerancia a 1 error en palabras de 4+ letras. window.__ftBusca(q, [campos]) -> puntaje (0 = no coincide). */
+(function(){
+  function nz(t){ return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9@.+ ]/g,' ').replace(/\s+/g,' ').trim(); }
+  function lev1(a,b){ // ¿distancia <= 1? (incluye dos letras volteadas)
+    if(a.length===b.length){ var d=[]; for(var x=0;x<a.length;x++) if(a[x]!==b[x]) d.push(x); if(d.length===2&&d[1]===d[0]+1&&a[d[0]]===b[d[1]]&&a[d[1]]===b[d[0]]) return true; }
+    if(Math.abs(a.length-b.length)>1) return false; var i=0,j=0,e=0;
+    while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;continue;} if(++e>1) return false;
+      if(a.length>b.length) i++; else if(b.length>a.length) j++; else {i++;j++;} }
+    return e+(a.length-i)+(b.length-j)<=1; }
+  function tokScore(t, words, full){
+    var best=0;
+    for(var k=0;k<words.length;k++){ var w=words[k];
+      if(w===t) best=Math.max(best,100);
+      else if(w.indexOf(t)===0) best=Math.max(best,80);
+      else if(t.length>=4 && lev1(t,w.slice(0,t.length))) best=Math.max(best,45);
+      else if(t.length>=4 && lev1(t,w)) best=Math.max(best,45);
+      else if(t.length>=3 && w.indexOf(t)>0) best=Math.max(best,25); }
+    if(!best && /^\d+$/.test(t) && full.replace(/\s/g,'').indexOf(t)>=0) best=90;
+    return best; }
+  window.__ftNz=nz;
+  window.__ftBusca=function(q, campos){
+    var qq=nz(q); if(!qq) return 1;
+    var full=nz((campos||[]).join(' ')), words=full.split(' ');
+    var toks=qq.split(' '), sum=0;
+    for(var i=0;i<toks.length;i++){ var sc=tokScore(toks[i],words,full); if(!sc) return 0; sum+=sc; }
+    if(words[0] && words[0].indexOf(toks[0])===0) sum+=15; // empieza por el nombre
+    return sum; };
+  // Ordena una lista de claves por puntaje (desc) y luego alfabético; filtra las que no coinciden.
+  window.__ftRank=function(q, keys, camposDe){
+    if(!nz(q)) return keys.slice();
+    return keys.map(function(k){ return [k, window.__ftBusca(q, camposDe(k))]; })
+      .filter(function(x){ return x[1]>0; })
+      .sort(function(a,b){ return b[1]-a[1] || nz(a[0]).localeCompare(nz(b[0])); })
+      .map(function(x){ return x[0]; }); };
+  window.__ftCamposAlumno=function(nombre){
+    var a=(window.ALUMNOS_DATA||{})[nombre]||{};
+    return [nombre, a.nip, a.email, a.correo, a.tel, a.telefono, a.phone, a.apodo]; };
+})();
+</script>
+<script>
   // ── FIREBASE ─────────────────────────────────────────────────────────────
   var firebaseConfig = {
     apiKey: "AIzaSyAwJJYZJSSlXByAZDFaWQzXdOEqbLBQgaI",
@@ -3204,7 +3245,7 @@ function filtrarRutinaAlumnos(query){
   var dd = document.getElementById('rutina-dropdown');
   if(!dd) return;
   var nombres = Object.keys(ALUMNOS_DATA);
-  var matches = q ? nombres.filter(function(n){ return n.toLowerCase().includes(q); }) : nombres;
+  var matches = q ? window.__ftRank(query, nombres, window.__ftCamposAlumno) : nombres;
   if(!matches.length){
     dd.innerHTML='<div style="padding:12px 14px;font-size:13px;color:var(--text3)">No se encontraron alumnos</div>';
     dd.style.display='block'; return;
@@ -3259,7 +3300,7 @@ function filtrarAlumnos(query){
   var visible = 0;
   items.forEach(function(item){
     var nombre = item.getAttribute('data-nombre') || '';
-    var match = nombre.toLowerCase().includes(q);
+    var match = !q || window.__ftBusca(query, window.__ftCamposAlumno(nombre))>0;
     item.style.display = match ? '' : 'none';
     if(match) visible++;
   });
@@ -3560,8 +3601,8 @@ function filtrarAlumnosReporte(query){
   var q = query.toLowerCase().trim();
   var dd = document.getElementById('reporte-dropdown');
   if(!dd) return;
-  var nombres = Object.keys(ALUMNOS_DATA).sort();
-  var matches = q ? nombres.filter(function(n){ return n.toLowerCase().includes(q); }) : nombres;
+  var nombres = Object.keys(ALUMNOS_DATA).sort(function(a,b){ return window.__ftNz(a).localeCompare(window.__ftNz(b)); });
+  var matches = q ? window.__ftRank(query, nombres, window.__ftCamposAlumno) : nombres;
   if(!matches.length){
     dd.innerHTML='<div style="padding:12px 14px;font-size:13px;color:var(--text3)">No se encontraron alumnos</div>';
     dd.style.display='block'; return;
@@ -8004,7 +8045,7 @@ function badgeCiclo(sid){
 }
 function vAlumnos(){
   var st=getStudents(), q=V.q.trim().toLowerCase(), nl=sinLeer();
-  var lista=st.filter(function(s){ if(!q) return true; return String(s.name||'').toLowerCase().includes(q)||String(s.nip||'').includes(q)||GL(s.goal).toLowerCase().includes(q); });
+  var lista=st.filter(function(s){ if(!q) return true; return window.__ftBusca(q,[s.name,s.nip,GL(s.goal)])>0; });
   var h='<div class="fa-row" style="margin-bottom:12px"><div class="fa-grow"><div class="fa-h3" style="margin:0">Alumnos <small>'+(q?lista.length+' de '+st.length:st.length)+'</small></div></div>'+
     '<button type="button" class="fa-btn p" onclick="FA.nuevoAbrir()">+ Registrar alumno</button></div>';
   h+='<div class="fa-search"><span aria-hidden="true">🔍</span><input class="fa-in" id="fa-q" type="search" placeholder="Buscar por nombre, NIP u objetivo" value="'+esc(V.q)+'" oninput="FA.buscar(this.value)" aria-label="Buscar alumno">'+(V.q?'<button type="button" onclick="FA.buscar(\'\',1)" aria-label="Limpiar búsqueda">✕</button>':'')+'</div>';
@@ -8055,7 +8096,7 @@ function genNip(){ var u=nipsOcupados(), n, t=0; do{ n=String(Math.floor(1000+Ma
 function nuevoAbrir(){ REG.sel=''; REG.q=''; REG.avanzado=false; REG.nip=''; pintarRegistro(); cargarAlumnosFitTrack().then(function(){ if($('fa-h-nuevo')) pintarRegistro(); }); }
 function listaReg(){
   if(REG.lista==null) return '<div class="fa-vacio">Cargando alumnos de FitTrack…</div>';
-  var q=REG.q.trim().toLowerCase(), c=candidatos(), f=c.filter(function(a){ return !q||String(a.name).toLowerCase().includes(q)||a.nip.includes(q); });
+  var q=REG.q.trim().toLowerCase(), c=candidatos(), f=c.filter(function(a){ return !q||window.__ftBusca(q,[a.name,a.nip])>0; });
   if(!c.length) return '<div class="fa-vacio">Todos tus alumnos de FitTrack ya están en farmacología.</div>';
   if(!f.length) return '<div class="fa-vacio">Nadie coincide con «'+esc(REG.q)+'».</div>';
   return f.map(function(a){ var on=REG.sel===a.nip;
@@ -8465,7 +8506,7 @@ function procIniciarAbrir(){
 function listaIniciar(){
   if(REG.lista==null) return '<div class="fa-vacio">Cargando alumnos de FitTrack…</div>';
   var ya={}; Object.keys(C.proceso||{}).forEach(function(k){ ya[String(k).slice(1)]=1; });
-  var q=PROC.q.trim().toLowerCase(), c=candidatos().filter(function(a){ return !ya[a.nip]&&(!q||String(a.name).toLowerCase().includes(q)||a.nip.includes(q)); });
+  var q=PROC.q.trim().toLowerCase(), c=candidatos().filter(function(a){ return !ya[a.nip]&&(!q||window.__ftBusca(q,[a.name,a.nip])>0); });
   if(!c.length) return '<div class="fa-vacio">Nadie coincide.</div>';
   return c.map(function(a){ var on=PROC.sel===a.nip; return '<button type="button" role="option" aria-selected="'+on+'" class="fa-pick'+(on?' on':'')+'" onclick="FA.procElegir(\''+esc(a.nip)+'\')"><span class="fa-av">'+ini(a.name)+'</span><span style="min-width:0"><span class="fa-nm" style="display:block">'+esc(a.name)+'</span><span class="fa-meta">NIP <b>'+esc(a.nip)+'</b></span></span><span class="fa-pick-r" aria-hidden="true">'+(on?'✓':'')+'</span></button>'; }).join('');
 }
