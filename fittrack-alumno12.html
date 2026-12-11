@@ -1408,41 +1408,8 @@ function closeLangModal(){document.getElementById('lang-modal').style.display='n
 // ────────────────────────────────────────────────────────────
 // ── SHARED DATA (mirrors coach app) ──────────────────────────────────────────
 // ── DATOS BASE (defaults, se sobrescriben desde localStorage) ───────────────
-var ALL_ALUMNOS = {
-  '4823': {name:'Abby Gutierrez',   ini:'AG', nivel:'Intermedio', status:'graduado', pct:100, fechaInicio:'2026-03-03',
-    metricas:{ef:100,es:98,in:99,fu:97,re:100,rm:100,ca:98,tc:100,ud:90},
-    notas:[
-      {tipo:'positive',txt:'✅ Técnica perfecta en extensión de cadera. Rango de movimiento completo.',sem:'Sem. 3'},
-      {tipo:'positive',txt:'🏆 Graduada — liberada de revisión constante. ¡Excelente trabajo!',sem:'Sem. 5'}
-    ]},
-  '7391': {name:'Abdia Bautista',   ini:'AB', nivel:'Básico',     status:'activo',   pct:92.8, fechaInicio:'2026-03-17',
-    metricas:{ef:90,es:75,in:80,fu:85,re:70,rm:95,ca:80,tc:85,ud:60},
-    notas:[
-      {tipo:'new',txt:'⚠️ Falta de disciplina — No completaste las series de sentadilla dinámica.',sem:'Sem. 4'},
-      {tipo:'new',txt:'📉 Intensidad baja esta semana. Necesitas mayor compromiso.',sem:'Sem. 4'}
-    ]},
-  '9014': {name:'Adriana García',   ini:'AD', nivel:'Avanzado',   status:'graduado', pct:97, fechaInicio:'2026-03-03',
-    metricas:{ef:97,es:95,in:96,fu:98,re:94,rm:99,ca:97,tc:98,ud:88},
-    notas:[
-      {tipo:'positive',txt:'🏆 Alto rendimiento sostenido por 3 semanas consecutivas.',sem:'Sem. 4'}
-    ]},
-  '5102': {name:'Danna Torres',     ini:'DT', nivel:'Básico',     status:'liberado', pct:78, fechaInicio:'2026-03-24',
-    metricas:{ef:78,es:65,in:70,fu:72,re:60,rm:80,ca:68,tc:75,ud:55},
-    notas:[
-      {tipo:'new',txt:'⚠️ Técnica incorrecta en curl femoral: codos se separan del cuerpo.',sem:'Sem. 2'},
-      {tipo:'seen',txt:'🔴 Liberada por bajo desempeño.',sem:'Sem. 3'}
-    ]},
-  '3356': {name:'Carlos A. García', ini:'CG', nivel:'Intermedio', status:'activo',   pct:88, fechaInicio:'2026-03-17',
-    metricas:{ef:88,es:82,in:85,fu:87,re:78,rm:91,ca:75,tc:86,ud:72},
-    notas:[
-      {tipo:'seen',txt:'⚠️ Cadencia irregular esta semana. Controla el ritmo en la fase excéntrica.',sem:'Sem. 4'}
-    ]},
-  '6170': {name:'Jessica Muñoz',    ini:'JM', nivel:'Básico',     status:'activo',   pct:95, fechaInicio:'2026-03-24',
-    metricas:{ef:95,es:91,in:93,fu:90,re:92,rm:96,ca:88,tc:94,ud:82},
-    notas:[
-      {tipo:'positive',txt:'✅ Progresión destacada en resistencia esta semana. ¡Sigue así!',sem:'Sem. 3'}
-    ]}
-}
+var ALL_ALUMNOS = {}   // DATOS-REALES-1210: antes traía 6 alumnos reales incrustados (nombre, NIP, notas). Se llena solo desde fittrack_data.
+
 
 // ── SINCRONIZACIÓN: lee datos del coach desde localStorage ──────────────────
 function loadFromCoach(){
