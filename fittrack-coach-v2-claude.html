@@ -1356,7 +1356,7 @@ details.fa-card>summary .fa-h3{margin:0}
       </div>
       <div class="card">
         <div class="card-title">Nueva nota</div>
-        <div class="form-group"><label class="form-label">Alumno</label><select class="form-select" id="warn-alumno"></select></div>
+        <div class="form-group"><label class="form-label">Alumno</label><input class="form-input" id="warn-alumno-q" type="search" autocomplete="off" placeholder="🔎 Buscar alumno (nombre, apellido o NIP)…" oninput="filtraWarnAlumno()" style="margin-bottom:6px"><select class="form-select" id="warn-alumno" onchange="var q=document.getElementById('warn-alumno-q');if(q&&this.size>1){q.value=this.value;this.size=1;}"></select></div>
         <div class="form-group"><label class="form-label">Tipo de nota</label>
           <select class="form-select" id="warn-tipo-sel" onchange="updNotaLabel()">
             <optgroup label="⚠️ Advertencias"><option value="adv" data-sub="tec">⚠️ Técnica incorrecta</option><option value="adv" data-sub="disc">🔴 Falta de disciplina</option><option value="adv" data-sub="rend">📉 Bajo rendimiento</option><option value="adv" data-sub="act">❌ Actitud negativa</option><option value="adv" data-sub="asist">📅 Baja asistencia</option><option value="adv" data-sub="pers">💬 Nota personalizada</option></optgroup>
@@ -2993,6 +2993,20 @@ function populateWarnAlumno(){
     sel.appendChild(op);
   });
   if(prev && nombres.indexOf(prev)>=0) sel.value=prev;
+  if(typeof filtraWarnAlumno==='function') filtraWarnAlumno(true);
+}
+// ALERTAS-BUSCA-1211: el selector de alumno de «Nueva nota» se filtra con el buscador nuevo (__ftRank)
+function filtraWarnAlumno(silencio){
+  var sel=document.getElementById('warn-alumno'), q=document.getElementById('warn-alumno-q');
+  if(!sel||!q) return;
+  var txt=q.value||'';
+  var todos=Object.keys(window.ALUMNOS_DATA||ALUMNOS_DATA||{});
+  var orden=(txt.trim() && window.__ftRank)? window.__ftRank(txt, todos, window.__ftCamposAlumno) : todos.sort(function(a,b){return a.localeCompare(b);});
+  var prev=sel.value; sel.innerHTML='';
+  orden.forEach(function(n){ var op=document.createElement('option'); op.value=n; op.textContent=n; sel.appendChild(op); });
+  if(!orden.length){ var op=document.createElement('option'); op.value=''; op.textContent='— Sin coincidencias —'; op.disabled=true; sel.appendChild(op); sel.size=1; return; }
+  if(txt.trim()){ sel.size=Math.min(6, Math.max(2, orden.length)); sel.value=orden[0]; }
+  else { sel.size=1; if(prev && orden.indexOf(prev)>=0) sel.value=prev; }
 }
 function updNotaLabel(){
   var sel=document.getElementById('warn-tipo-sel');
