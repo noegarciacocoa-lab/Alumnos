@@ -1505,12 +1505,7 @@ function loadFromCoach(){
 // Indicator: show sync toast when coach updates data
 function setupSyncListener(){
   // Firebase real-time listener — fires instantly on ANY device when coach saves
-  FITTRACK_REF.on('value', function(snapshot){
-    var data = snapshot.val();
-    if(!data) return;
-    try{ localStorage.setItem('fittrack_data', JSON.stringify(data)); }catch(e){}
-    checkAndRefresh();
-  });
+  // FASE0-PROPIOS-1211: ya NO se escucha fittrack_data completo; al entrar se escucha solo el nodo del alumno (ftPropioEscuchar).
   // Fallback: localStorage polling for offline/same-tab
   window.addEventListener('storage', function(e){
     if(e.key!=='fittrack_data') return;
@@ -2159,13 +2154,30 @@ function renderNotasChart(notas){
 }
 
 // ── RENDER LISTAS DEL EQUIPO ──────────────────────────────────────────────────
+// FASE0-PROPIOS-1211: el equipo sale de fittrack_publico/equipo/lista/<id> = {n,i,nv,st,pa,pr,rev,rx,rt,f}
+//   (nombre, iniciales, nivel, estado, % aprob., % rend., con revisión, fuera de listas por reto, inscrito al reto, tiene foto).
+//   Sin NIP ni notas. La fila propia se reconoce por el nombre y se pinta con SUS datos.
+var PUB_EQUIPO = {}, _pubEqRef = null;
+function pubEqNom(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function pubEqCargar(){
+  if (_pubEqRef) return;
+  try{ _pubEqRef = db.ref('fittrack_publico/equipo/lista'); _pubEqRef.on('value', function(s){ PUB_EQUIPO = (s && s.val()) || {}; try{ if (currentAlumno) renderListas(currentAlumno); }catch(e){} }); }catch(e){ console.warn('pubEq', e); }
+}
+function pubEqItems(miNip){   // [{nip, a}] como antes: nip = 'p:<id>' para los demás, el NIP propio para la fila propia
+  var yo = ALL_ALUMNOS[miNip], nYo = yo ? pubEqNom(yo.name) : '', vi = false, out = [];
+  Object.keys(PUB_EQUIPO).forEach(function(id){ var e = PUB_EQUIPO[id]; if (!e || !e.n) return;
+    if (yo && !vi && pubEqNom(e.n) === nYo){ vi = true; if (!(_retoExcl && _retoExcl[miNip]) && !e.rx) out.push({nip: miNip, a: yo}); return; }
+    if (e.rx) return; // regla 220: participantes del reto fuera de las listas
+    out.push({nip: 'p:' + id, a: {name: e.n, ini: e.i || '', nivel: e.nv || '', status: e.st || 'activo', pctAprob: e.pa, pctRend: e.pr, _rev: !!e.rev, _pub: 1}});
+  });
+  if (yo && !vi && !(_retoExcl && _retoExcl[miNip])) out.push({nip: miNip, a: yo});
+  out.sort(function(x, y){ return pubEqNom(x.a.name) < pubEqNom(y.a.name) ? -1 : 1; });
+  return out;
+}
 function renderListas(miNip){
   var groups={graduado:[],liberado:[],autogest:[],activo:[]};
-  Object.keys(ALL_ALUMNOS).forEach(function(nip){
-    if(_retoExcl&&_retoExcl[nip]) return; // regla 220: participantes del reto fuera de las listas
-    var a=ALL_ALUMNOS[nip];
-    if(groups[a.status]) groups[a.status].push({nip:nip,a:a});
-  });
+  try{ pubEqCargar(); }catch(e){}
+  pubEqItems(miNip).forEach(function(it){ if(groups[it.a.status]) groups[it.a.status].push(it); });
 
   function buildGroup(containerId,items,avatarStyle){
     var el=document.getElementById(containerId); if(!el) return;
@@ -2224,8 +2236,64 @@ function nipKey(e,idx){
 }
 function getNip(){return Array.from(document.querySelectorAll('.nip-digit')).map(function(d){return d.value;}).join('');}
 
+// ── FASE0-PROPIOS-1211 (Noé 11 dic 06:43): la app descarga SOLO los datos del alumno que entra ──────────
+// Lee fittrack_data/alumnos/<nip>, fittrack_data/rutinas/<nip> y fittrack_data/ts (nunca el nodo completo).
+// localStorage['fittrack_data'] guarda la MISMA forma de siempre, pero con un solo alumno: {alumnos:{<nip>}, rutinas:{<nip>}, ts}.
+// Las Listas del equipo y las fotos de otros salen del resumen público fittrack_publico/equipo (sin NIP ni notas).
+var _ftPropio = {nip: null, refs: [], alumno: undefined, rutina: undefined, ts: null, cargando: false};
+function ftPropioLimpiarViejo(){   // borra la copia completa vieja (todos los alumnos) que ya tenían guardada los teléfonos
+  try{ var raw = localStorage.getItem('fittrack_data'); if (!raw) return; var d = JSON.parse(raw);
+    if (!d || !d.alumnos || Object.keys(d.alumnos).length !== 1) localStorage.removeItem('fittrack_data');
+  }catch(e){ try{ localStorage.removeItem('fittrack_data'); }catch(x){} }
+}
+function ftPropioGuardar(){
+  var P = _ftPropio; if (!P.nip) return;
+  var d = {alumnos: {}, rutinas: {}, ts: P.ts || Date.now()};
+  if (P.alumno) d.alumnos[P.nip] = P.alumno;
+  if (P.rutina) d.rutinas[P.nip] = P.rutina;
+  try{ if (P.alumno) localStorage.setItem('fittrack_data', JSON.stringify(d)); else localStorage.removeItem('fittrack_data'); }catch(e){}
+}
+function ftPropioSoltar(){ try{ _ftPropio.refs.forEach(function(r){ try{ r.off(); }catch(e){} }); }catch(e){} _ftPropio.refs = []; }
+function ftPropioEscuchar(nip){   // en vivo: cuando Noé guarda en Coach, llega solo lo de este alumno
+  ftPropioSoltar();
+  var P = _ftPropio, primera = {a: true, r: true};
+  function cambio(){ ftPropioGuardar(); lastSyncTs = 0; checkAndRefresh(); }
+  try{
+    var ra = db.ref('fittrack_data/alumnos/' + nip), rr = db.ref('fittrack_data/rutinas/' + nip), rt = db.ref('fittrack_data/ts');
+    ra.on('value', function(s){ var v = s && s.val(); if (primera.a){ primera.a = false; if (JSON.stringify(v) === JSON.stringify(P.alumno)) return; } if (!v || P.nip !== nip) return; P.alumno = v; cambio(); });
+    rr.on('value', function(s){ var v = s && s.val(); if (primera.r){ primera.r = false; if (JSON.stringify(v) === JSON.stringify(P.rutina)) return; } if (P.nip !== nip) return; P.rutina = v; cambio(); });
+    rt.on('value', function(s){ var v = s && s.val(); if (v && P.nip === nip){ P.ts = v; ftPropioGuardar(); } });
+    P.refs = [ra, rr, rt];
+  }catch(e){ console.warn('ftPropioEscuchar', e); }
+}
+function ftPropioLeer(nip){   // → Promise<'ok'|'no'|'sinred'>
+  var P = _ftPropio, lim = new Promise(function(res){ setTimeout(function(){ res('timeout'); }, 9000); });
+  var lee = Promise.all([db.ref('fittrack_data/alumnos/' + nip).once('value'), db.ref('fittrack_data/rutinas/' + nip).once('value'), db.ref('fittrack_data/ts').once('value').catch(function(){ return null; })])
+    .then(function(rr){
+      var a = rr[0] && rr[0].val(), r = rr[1] && rr[1].val(), ts = rr[2] && rr[2].val();
+      if (P.nip && P.nip !== nip){ ALL_ALUMNOS = {}; try{ ALL_RUTINAS = {}; }catch(e){} }
+      P.nip = nip; P.alumno = a || null; P.rutina = r || null; P.ts = ts || Date.now();
+      if (!a){ try{ localStorage.removeItem('fittrack_data'); }catch(e){} delete ALL_ALUMNOS[nip]; return 'no'; }
+      ftPropioGuardar(); return 'ok';
+    }).catch(function(){ return 'sinred'; });
+  return Promise.race([lee, lim]).then(function(x){ return x === 'timeout' ? 'sinred' : x; });
+}
 function doLogin(){
-  loadFromCoach(); // Pull latest data from coach before logging in
+  var nip = getNip();
+  if (nip.length < 4 || _ftPropio.cargando) return _doLoginSync();
+  _ftPropio.cargando = true;
+  var btn = document.querySelector('.login-btn'); try{ if (btn){ btn.disabled = true; btn.style.opacity = '.6'; } }catch(e){}
+  ftPropioLeer(nip).then(function(r){
+    _ftPropio.cargando = false; try{ if (btn){ btn.disabled = false; btn.style.opacity = ''; } }catch(e){}
+    if (r === 'sinred'){   // sin red: solo entra si en este teléfono ya estaba guardado ESTE alumno
+      try{ var d = JSON.parse(localStorage.getItem('fittrack_data') || 'null'); if (!(d && d.alumnos && d.alumnos[nip])) delete ALL_ALUMNOS[nip]; else _ftPropio.nip = nip; }catch(e){}
+    }
+    _doLoginSync();
+    if (currentAlumno === nip) ftPropioEscuchar(nip);
+  });
+}
+function _doLoginSync(){
+  loadFromCoach(); // ahora: solo el alumno que entra (FASE0-PROPIOS-1211)
   var nip=getNip();
   var err=document.getElementById('login-error');
   if(nip.length<4){err.style.display='block';err.textContent=t('login_err_digits');return;}
@@ -2327,6 +2395,7 @@ function doLogout(){
   document.getElementById('login-screen').style.display='flex';
   document.getElementById('main-app').classList.remove('visible');
   currentAlumno=null;
+  try{ ftPropioSoltar(); _ftPropio.nip = null; }catch(e){} // FASE0-PROPIOS-1211
   try{ ftReset(); }catch(e){}
   _notifShownThisSession=false;
   _celebShown={};
@@ -2870,13 +2939,7 @@ var _notifShownThisSession = false; // only show popup once per login session
 
 document.addEventListener('DOMContentLoaded', function(){
   // Try Firebase first, fallback to localStorage
-  FITTRACK_REF.once('value').then(function(snapshot){
-    var data = snapshot.val();
-    if(data){ try{ localStorage.setItem('fittrack_data', JSON.stringify(data)); }catch(e){} }
-    try{ loadFromCoach(); }catch(e){ console.warn('loadFromCoach:',e); }
-  }).catch(function(){ 
-    try{ loadFromCoach(); }catch(e){ console.warn('loadFromCoach:',e); }
-  });
+  try{ ftPropioLimpiarViejo(); }catch(e){ console.warn('limpia:',e); } // FASE0-PROPIOS-1211
   try{ setupSyncListener(); }catch(e){ console.warn('sync:',e); }
   try{ applyLang(); }catch(e){ console.warn('lang:',e); }
 });
@@ -4430,6 +4493,7 @@ function r357Rev(a){ // regla 357 (Noé 31 oct 16:09): % de aprobación SOLO con
       if(er && typeof er==='object' && er._v===1){ var n=0; Object.keys(er).forEach(function(d){ var l=er[d]; if(Array.isArray(l)) n+=l.length; }); if(!n) return false; }
       return true;
     }
+    if(a && a._pub) return !!a._rev; // FASE0-PROPIOS-1211: resumen público
     if(!a || ['ingreso','rendimiento','nivel'].indexOf(a.tipoRevision)<0) return false; // otro alumno (lista del equipo): sin _gestion() del usuario actual
     if(a.status==='liberado'||a.status==='autogest') return false;
     return true;
@@ -11645,6 +11709,7 @@ var E1R = {f: {}, pend: {}, cola: [], act: 0, MAX: 3, io: null, LS: 'ft_e1r_', l
 function e1rIni(nom){ return String(nom || '').trim().split(/\s+/).map(function(w){ return w.charAt(0); }).slice(0, 2).join('').toUpperCase(); }
 function e1rOk(v){ return typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v); }
 function e1rLS(nip, v){
+  nip = String(nip).replace(':', '_');
   try{
     if (v === undefined){ var o = JSON.parse(localStorage.getItem(E1R.LS + nip) || 'null'); return o && e1rOk(o.img) ? o : null; }
     if (v) localStorage.setItem(E1R.LS + nip, JSON.stringify(v)); else localStorage.removeItem(E1R.LS + nip);
@@ -11679,11 +11744,12 @@ function e1rSig(){
     var fin = function(img){ E1R.act--; delete E1R.pend[nip]; if (quien === currentAlumno){ E1R.f[nip] = img || ''; e1rPintarNip(nip); } e1rSig(); };
     try{
       E1R.lecturas++;
-      db.ref('fittrack_perfil/' + nip + '/foto/en').once('value').then(function(s){
+      var _pf = nip.indexOf('p:') === 0 ? 'fittrack_publico/equipo/fotos/' + nip.slice(2) : 'fittrack_perfil/' + nip + '/foto'; // FASE0-PROPIOS-1211
+      db.ref(_pf + '/en').once('value').then(function(s){
         var en = s && s.val(); if (!en){ e1rLS(nip, null); return fin(''); }
         var c = e1rLS(nip); if (c && c.en === en) return fin(c.img);
         E1R.lecturas++;
-        return db.ref('fittrack_perfil/' + nip + '/foto/img').once('value').then(function(s2){
+        return db.ref(_pf + '/img').once('value').then(function(s2){
           var img = s2 && s2.val(); if (!e1rOk(img)) return fin('');
           e1rMini(img, function(m){ if (m) e1rLS(nip, {en: en, img: m}); fin(m); });
         });
@@ -11703,13 +11769,13 @@ function e1rObservar(){
   });
 }
 function e1rEquipo(){   // mismas filas y mismo orden que renderListas → a cada avatar su NIP (se confirma con el nombre)
-  var G = {graduado: [], liberado: [], autogest: [], activo: []};
-  Object.keys(ALL_ALUMNOS).forEach(function(nip){ try{ if (_retoExcl && _retoExcl[nip]) return; }catch(e){} var a = ALL_ALUMNOS[nip]; if (a && G[a.status]) G[a.status].push(nip); });
+  var G = {graduado: [], liberado: [], autogest: [], activo: []}, A = {};
+  pubEqItems(currentAlumno).forEach(function(it){ A[it.nip] = it.a; if (G[it.a.status]) G[it.a.status].push(it.nip); }); // FASE0-PROPIOS-1211
   [['lista-graduados', 'graduado'], ['lista-liberados', 'liberado'], ['lista-autogest', 'autogest'], ['lista-activos', 'activo']].forEach(function(p){
     var el = document.getElementById(p[0]); if (!el) return;
     var rows = el.querySelectorAll('.lista-person-row'); if (rows.length !== G[p[1]].length) return;
     [].forEach.call(rows, function(r, i){
-      var nip = G[p[1]][i], a = ALL_ALUMNOS[nip] || {}, nm = r.querySelector('.lista-person-name'), av = r.querySelector('.lista-avatar-sm');
+      var nip = G[p[1]][i], a = A[nip] || {}, nm = r.querySelector('.lista-person-name'), av = r.querySelector('.lista-avatar-sm');
       if (!av || !nm || nm.textContent.indexOf(String(a.name || '')) !== 0) return;
       av.setAttribute('data-e1r', nip); av.removeAttribute('data-e1r-v'); av._e1r = undefined;
     });
@@ -11751,13 +11817,15 @@ function e1rrN(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[
 function e1rrCands(nombre){
   var n = e1rrN(nombre), tn = n.split(' '), ig = [], par = [];
   if (!n) return {ig: [], par: []};
-  try{ Object.keys(ALL_ALUMNOS).forEach(function(nip){ var a = ALL_ALUMNOS[nip]; if (!a || !a.name || !/^\d+$/.test(nip)) return;
+  try{ var _L = {}; Object.keys(PUB_EQUIPO || {}).forEach(function(id){ var e = PUB_EQUIPO[id]; if (e && e.n) _L['p:' + id] = {name: e.n}; }); // FASE0-PROPIOS-1211
+    Object.keys(_L).forEach(function(nip){ var a = _L[nip]; if (!a || !a.name) return;
     var m = e1rrN(a.name); if (m === n){ ig.push(nip); return; }
     var tm = m.split(' '), corto = tm.length <= tn.length ? tm : tn, largo = corto === tm ? tn : tm;
     if (corto.length >= 2 && corto.every(function(w){ return largo.indexOf(w) >= 0; })) par.push(nip); }); }catch(e){}
   return {ig: ig, par: par};
 }
 function e1rrInscrito(nip){   // → Promise<true|false|null(no se pudo leer)>
+  if (String(nip).indexOf('p:') === 0){ var _e = (PUB_EQUIPO || {})[String(nip).slice(2)]; return Promise.resolve(_e ? !!_e.rt : null); } // FASE0-PROPIOS-1211
   if (E1RR.ins[nip] !== undefined) return Promise.resolve(E1RR.ins[nip]);
   if (E1RR.insP[nip]) return E1RR.insP[nip];   // ya se está preguntando (dos nombres que llevan al mismo NIP): una sola lectura
   E1RR.lecturas++;
