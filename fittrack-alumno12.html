@@ -1940,8 +1940,9 @@ function renderAprobPorDia(){
       naBan.classList.toggle('ag-banner', _agB);
       naBan.innerHTML = (_agB
         ? '<div class="na-t">'+t('ag_t')+'</div><div class="na-b"><p>'+t('ag_p1')+'</p><div class="ag-li">'+t('ag_cons')+'</div><div class="ag-li">'+t('ag_sin')+'</div><div class="ag-li">'+t('ag_crit')+'</div><p style="margin-top:10px">'+t('ag_ref')+'</p></div>'
-        : '<div class="na-t">'+t('rut_na_titulo')+'</div><div class="na-b">'+t('rut_na_body')+'</div>')+
-        '<button class="na-btn" onclick="navTo(\'alertas\');try{window.scrollTo(0,0);}catch(e){}">📈 '+t('rut_na_btn')+'</button>';
+        : '<div class="na-t">'+t('rut_na_ct')+'</div><div class="na-b">'+t('rut_na_cs')+' <button class="na-lnk" onclick="navTo(\'alertas\');try{window.scrollTo(0,0);}catch(e){}">📈 '+t('rut_na_btn')+' ›</button></div>')+
+        (_agB ? '<button class="na-btn" onclick="navTo(\'alertas\');try{window.scrollTo(0,0);}catch(e){}">📈 '+t('rut_na_btn')+'</button>' : '');
+      naBan.classList.toggle('na-compacto', !_agB);
       naBan.style.display = 'block';
     } else { naBan.style.display = 'none'; naBan.innerHTML = ''; naBan.classList.remove('ag-banner'); }
   }
@@ -4639,12 +4640,13 @@ function r240Cargar(nip){
   try{
     var ref=db.ref('fittrack_chequeos/proximo/'+nip); _r240.ref=ref;
     ref.on('value',function(s){ if(currentAlumno!==nip) return; _r240.p=s&&s.val(); r240Pintar();
-      if(!_r240.t) _r240.t=setInterval(r240Pintar,1000); });
+      _r240Reloj(); });
   }catch(e){}
 }
 function _r240hoyMx(ms){ var d=new Date(ms-6*3600000); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
 function r240Pintar(){
   var box=document.getElementById('r240-cd'); if(!box) return; _r240Arriba(box);
+  try{ r240Chip(); }catch(e){}
   var P=_r240.p, a=(typeof ALL_ALUMNOS!=='undefined'&&ALL_ALUMNOS[currentAlumno])||{};
   var off=function(){ box.style.display='none'; box.innerHTML=''; };
   if(!P||!P.fecha||_r240.nip!==currentAlumno||P.estado==='cerrado'||a.estado==='archivado'){ off(); return; }
@@ -12291,6 +12293,98 @@ function e1Votos(){
   }catch(e){ return 0; }
 }
 e1Votos();
+</script>
+<!-- AVISOS-COMPACTOS-1211 (Noé 11 dic 07:23): recuadro «sin videos» compacto + aviso de chequeo como pastilla del encabezado -->
+<style>
+.na-banner.na-compacto{padding:10px 12px;margin:10px 0 4px;border-width:1.5px;border-left-width:6px;border-radius:12px;box-shadow:none}
+.na-banner.na-compacto .na-t{font-size:14px;margin-bottom:2px;line-height:1.3}
+.na-banner.na-compacto .na-b{font-size:12.5px;line-height:1.4}
+.na-banner .na-lnk{background:none;border:none;padding:0;margin:0 0 0 2px;color:#B3261E;font-weight:700;font-size:12.5px;text-decoration:underline;cursor:pointer;font-family:inherit}
+[dir=rtl] .na-banner.na-compacto{border-left-width:1.5px;border-right-width:6px}
+#r240-cd{display:none!important}
+.header-row .af-sync{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:0;z-index:3}
+.header-row .user-info{min-width:0;flex:1 1 auto}
+#r240-chip{margin-inline-start:auto;flex:0 1 auto;max-width:50%;min-width:0;display:none;align-items:center;gap:6px;border:1.5px solid rgba(255,255,255,.75);border-radius:14px;padding:5px 9px;color:#fff;font-family:inherit;cursor:pointer;text-align:start;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#r240-chip .rc-i{font-size:16px;line-height:1;flex:0 0 auto}
+#r240-chip .rc-t{display:flex;flex-direction:column;min-width:0}
+#r240-chip b{font-size:12px;font-weight:800;line-height:1.2;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#r240-chip .rc-n{display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;unicode-bidi:isolate;direction:ltr}
+#r240-chip span.rc-s{font-size:10.5px;font-weight:600;opacity:.95;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#r240-chip.rc-prox{background:linear-gradient(135deg,#0A8FA8,#14B8D4)}
+#r240-chip.rc-cerca{background:linear-gradient(135deg,#C46F00,#E8920A)}
+#r240-chip.rc-rep{background:linear-gradient(135deg,#1A7F4B,#25a866)}
+#r240-chip.rc-venc{background:linear-gradient(135deg,#A8231A,#D93025)}
+#r240-hoja{position:fixed;inset:0;z-index:9000;background:rgba(10,30,40,.55);display:none;align-items:flex-end;justify-content:center}
+#r240-hoja .rh-c{background:var(--surface,#fff);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:16px 16px 20px;max-height:85vh;overflow:auto}
+#r240-hoja .rh-b{display:flex;gap:8px;margin-top:12px}
+#r240-hoja .rh-b button{flex:1;border:none;border-radius:12px;padding:11px 10px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+#r240-hoja .rh-go{background:var(--teal,#0A8FA8);color:#fff}
+#r240-hoja .rh-x{background:var(--teal-xlight,#E6F6F9);color:var(--teal-dark,#076A7D)}
+</style>
+<script>
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({
+"es":{"rut_na_ct":"🚫 Por ahora no te pedimos videos de revisión","rut_na_ct_u":"🚫 Por ahora no le pedimos videos de revisión","rut_na_cs":"Tu rutina es de referencia: guíate con tus progresiones.","rut_na_cs_u":"Su rutina es de referencia: guíese con sus progresiones.","rut_na_btn_u":"Ver sus progresiones","r240_chip_ver":"Ver detalles","r240_chip_ir":"Ir a Mis chequeos","r240_chip_cerrar":"Cerrar","r240_chip_aria":"Tu próximo chequeo","r240_chip_aria_u":"Su próximo chequeo"},
+"en":{"rut_na_ct":"🚫 No review videos needed for now","rut_na_cs":"Your routine is for reference: follow your progressions.","r240_chip_ver":"See details","r240_chip_ir":"Go to My check-ins","r240_chip_cerrar":"Close","r240_chip_aria":"Your next check-in"},
+"pt":{"rut_na_ct":"🚫 Por enquanto não pedimos vídeos de revisão","rut_na_cs":"Sua rotina é de referência: siga suas progressões.","r240_chip_ver":"Ver detalhes","r240_chip_ir":"Ir para Meus check-ins","r240_chip_cerrar":"Fechar","r240_chip_aria":"Seu próximo check-in"},
+"it":{"rut_na_ct":"🚫 Per ora non ti chiediamo video di revisione","rut_na_cs":"La tua routine è di riferimento: segui le tue progressioni.","r240_chip_ver":"Vedi dettagli","r240_chip_ir":"Vai ai miei check-in","r240_chip_cerrar":"Chiudi","r240_chip_aria":"Il tuo prossimo check-in"},
+"fr":{"rut_na_ct":"🚫 Pour l'instant, pas de vidéos de révision à envoyer","rut_na_cs":"Ta routine sert de référence : suis tes progressions.","r240_chip_ver":"Voir les détails","r240_chip_ir":"Aller à Mes bilans","r240_chip_cerrar":"Fermer","r240_chip_aria":"Ton prochain bilan"},
+"de":{"rut_na_ct":"🚫 Vorerst keine Videos zur Überprüfung nötig","rut_na_cs":"Dein Plan dient als Orientierung: folge deinen Progressionen.","r240_chip_ver":"Details ansehen","r240_chip_ir":"Zu meinen Check-ins","r240_chip_cerrar":"Schließen","r240_chip_aria":"Dein nächster Check-in"},
+"ru":{"rut_na_ct":"🚫 Пока видео на проверку не нужны","rut_na_cs":"Программа — для ориентира: следуй своим прогрессиям.","r240_chip_ver":"Подробнее","r240_chip_ir":"К моим чекапам","r240_chip_cerrar":"Закрыть","r240_chip_aria":"Твой следующий чекап"},
+"ar":{"rut_na_ct":"🚫 لا نطلب منك فيديوهات للمراجعة حاليًا","rut_na_cs":"روتينك للاسترشاد فقط: اتبع تدرّجاتك.","r240_chip_ver":"عرض التفاصيل","r240_chip_ir":"الذهاب إلى متابعاتي","r240_chip_cerrar":"إغلاق","r240_chip_aria":"متابعتك القادمة"},
+"zh_tw":{"rut_na_ct":"🚫 目前不需要傳送審查影片","rut_na_cs":"你的課表僅供參考：請依照你的進階建議。","r240_chip_ver":"查看詳情","r240_chip_ir":"前往我的檢查","r240_chip_cerrar":"關閉","r240_chip_aria":"你的下次檢查"},
+"zh_cn":{"rut_na_ct":"🚫 目前不需要发送审查视频","rut_na_cs":"你的训练计划仅供参考：请按照你的进阶建议。","r240_chip_ver":"查看详情","r240_chip_ir":"前往我的检查","r240_chip_cerrar":"关闭","r240_chip_aria":"你的下次检查"},
+"pl":{"rut_na_ct":"🚫 Na razie nie potrzebujemy filmów do oceny","rut_na_cs":"Twój plan jest orientacyjny: kieruj się swoimi progresjami.","r240_chip_ver":"Zobacz szczegóły","r240_chip_ir":"Przejdź do Moich kontroli","r240_chip_cerrar":"Zamknij","r240_chip_aria":"Twoja następna kontrola"}});
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({"es": {"r240_chip_en_one": "Chequeo en {n} día", "r240_chip_en_other": "Chequeo en {n} días", "r240_chip_hm": "Chequeo en {h} h {m} min", "r240_chip_m": "Chequeo en {m} min", "r240_chip_pend": "Chequeo pendiente", "r240_chip_env": "Chequeo enviado"}, "en": {"r240_chip_en_one": "Check-in in {n} day", "r240_chip_en_other": "Check-in in {n} days", "r240_chip_hm": "Check-in in {h} h {m} min", "r240_chip_m": "Check-in in {m} min", "r240_chip_pend": "Check-in pending", "r240_chip_env": "Check-in sent"}, "pt": {"r240_chip_en_one": "Check-in em {n} dia", "r240_chip_en_other": "Check-in em {n} dias", "r240_chip_hm": "Check-in em {h} h {m} min", "r240_chip_m": "Check-in em {m} min", "r240_chip_pend": "Check-in pendente", "r240_chip_env": "Check-in enviado"}, "it": {"r240_chip_en_one": "Check-in tra {n} giorno", "r240_chip_en_other": "Check-in tra {n} giorni", "r240_chip_hm": "Check-in tra {h} h {m} min", "r240_chip_m": "Check-in tra {m} min", "r240_chip_pend": "Check-in in sospeso", "r240_chip_env": "Check-in inviato"}, "fr": {"r240_chip_en_one": "Bilan dans {n} jour", "r240_chip_en_other": "Bilan dans {n} jours", "r240_chip_hm": "Bilan dans {h} h {m} min", "r240_chip_m": "Bilan dans {m} min", "r240_chip_pend": "Bilan en attente", "r240_chip_env": "Bilan envoyé"}, "de": {"r240_chip_en_one": "Check-in in {n} Tag", "r240_chip_en_other": "Check-in in {n} Tagen", "r240_chip_hm": "Check-in in {h} Std. {m} Min.", "r240_chip_m": "Check-in in {m} Min.", "r240_chip_pend": "Check-in ausstehend", "r240_chip_env": "Check-in gesendet"}, "ru": {"r240_chip_en_one": "Чекап через {n} день", "r240_chip_en_few": "Чекап через {n} дня", "r240_chip_en_many": "Чекап через {n} дней", "r240_chip_en_other": "Чекап через {n} дня", "r240_chip_hm": "Чекап через {h} ч {m} мин", "r240_chip_m": "Чекап через {m} мин", "r240_chip_pend": "Чекап не отправлен", "r240_chip_env": "Чекап отправлен"}, "ar": {"r240_chip_en_other": "المتابعة بعد {n} يوم", "r240_chip_hm": "المتابعة بعد {h} س {m} د", "r240_chip_m": "المتابعة بعد {m} د", "r240_chip_pend": "المتابعة معلّقة", "r240_chip_env": "تم إرسال المتابعة"}, "zh_tw": {"r240_chip_en_other": "{n} 天後檢查", "r240_chip_hm": "{h} 小時 {m} 分後檢查", "r240_chip_m": "{m} 分後檢查", "r240_chip_pend": "檢查待完成", "r240_chip_env": "檢查已送出"}, "zh_cn": {"r240_chip_en_other": "{n} 天后检查", "r240_chip_hm": "{h} 小时 {m} 分后检查", "r240_chip_m": "{m} 分后检查", "r240_chip_pend": "检查待完成", "r240_chip_env": "检查已提交"}, "pl": {"r240_chip_en_one": "Kontrola za {n} dzień", "r240_chip_en_few": "Kontrola za {n} dni", "r240_chip_en_many": "Kontrola za {n} dni", "r240_chip_en_other": "Kontrola za {n} dni", "r240_chip_hm": "Kontrola za {h} godz. {m} min", "r240_chip_m": "Kontrola za {m} min", "r240_chip_pend": "Kontrola oczekuje", "r240_chip_env": "Kontrola wysłana"}});
+// VIVO-1211: reloj en vivo del chip
+(function(K){ Object.keys(K).forEach(function(l){ if(LANGS[l]) Object.keys(K[l]).forEach(function(k){ LANGS[l][k]=K[l][k]; }); }); })({"es": {"r240_chip_lbl": "Chequeo en", "r240_chip_d": "d"}, "en": {"r240_chip_lbl": "Check-in in", "r240_chip_d": "d"}, "pt": {"r240_chip_lbl": "Check-in em", "r240_chip_d": "d"}, "it": {"r240_chip_lbl": "Check-in tra", "r240_chip_d": "g"}, "fr": {"r240_chip_lbl": "Bilan dans", "r240_chip_d": "j"}, "de": {"r240_chip_lbl": "Check-in in", "r240_chip_d": "T"}, "ru": {"r240_chip_lbl": "Чекап через", "r240_chip_d": "д"}, "ar": {"r240_chip_lbl": "المتابعة بعد", "r240_chip_d": "ي"}, "zh_tw": {"r240_chip_lbl": "檢查倒數", "r240_chip_d": "天"}, "zh_cn": {"r240_chip_lbl": "检查倒计时", "r240_chip_d": "天"}, "pl": {"r240_chip_lbl": "Kontrola za", "r240_chip_d": "d"}});
+function _r240Esc(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function r240Chip(){
+  // Noé 07:26: cuenta regresiva en el encabezado (hora límite 10:00 a.m. de México, UTC-6, sin importar el país del alumno).
+  var fila=document.querySelector('#main-app .header-row'); if(!fila) return;
+  var c=document.getElementById('r240-chip');
+  if(!c){ c=document.createElement('button'); c.type='button'; c.id='r240-chip'; c.onclick=r240Hoja; var sy=fila.querySelector('.af-sync'); if(sy) fila.insertBefore(c,sy); else fila.appendChild(c); }
+  var P=_r240.p, a=(typeof ALL_ALUMNOS!=='undefined'&&ALL_ALUMNOS[currentAlumno])||{}, now=Date.now();
+  var off=function(){ c.style.display='none'; c.innerHTML=''; };
+  if(!P||!P.fecha||_r240.nip!==currentAlumno||P.estado==='cerrado'||a.estado==='archivado'){ off(); return; }
+  var m=String(P.fecha).match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m){ off(); return; }
+  var y=+m[1], mo=+m[2]-1, d=+m[3], meta=Date.UTC(y,mo,d,16,0,0);
+  var n=Math.round((Date.UTC(y,mo,d)-_r240hoyMx(now))/86400000);
+  if(P.estado!=='reportado' && now<meta && n>14){ off(); return; }   // se muestra desde 14 días antes
+  var dia=new Date(Date.UTC(y,mo,d)), corta=''; try{ corta=fDate(dia,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}); }catch(e){ corta=P.fecha; }
+  var cls, ic, b, sub='', vivo='';
+  if(P.estado==='reportado'){ cls='rc-rep'; ic='✅'; b=t('r240_chip_env'); sub=corta; }
+  else if(now>=meta){ cls='rc-venc'; ic='⚠️'; b=t('r240_chip_pend'); sub=corta; }
+  else { var seg=Math.floor((meta-now)/1000), dd=Math.floor(seg/86400), r=seg%86400, p2=function(x){ return (x<10?'0':'')+x; };
+    var hms=p2(Math.floor(r/3600))+':'+p2(Math.floor(r%3600/60))+':'+p2(r%60), num=(dd>0?dd+'\u00a0'+t('r240_chip_d')+'\u200e ':'')+hms;
+    cls=dd>0?'rc-prox':'rc-cerca'; ic=dd>0?'📋':'⏳';
+    var corta2=corta; if(dd<1){ try{ corta2=fDate(dia,{day:'numeric',month:'short',timeZone:'UTC'}); }catch(e){} }
+    b=t('r240_chip_lbl'); sub=dd>0?corta:corta2+' · 10:00'; vivo=num;
+  }
+  var h='<span class="rc-i" aria-hidden="true">'+ic+'</span><span class="rc-t"><b>'+_r240Esc(b)+(vivo?' <span class="rc-n">'+_r240Esc(vivo)+'</span>':'')+'</b><span class="rc-s">'+_r240Esc(sub)+'</span></span>';
+  if(c.className!==cls) c.className=cls;
+  var nEl=c.querySelector('.rc-n');
+  if(vivo && nEl && c.getAttribute('data-k')===cls+'|'+b+'|'+sub+'|'+vivo.length){ if(nEl.textContent!==vivo) nEl.textContent=vivo; }   // solo cambian los dígitos: sin repintar
+  else if(c.innerHTML!==h){ c.innerHTML=h; }
+  c.setAttribute('data-k',cls+'|'+b+'|'+sub+'|'+(vivo?vivo.length:''));
+  var al=t('r240_chip_aria')+': '+b+(vivo?' '+vivo.slice(0,-3):'')+' · '+sub; if(c.getAttribute('aria-label')!==al) c.setAttribute('aria-label',al);
+  c.style.display='flex';
+}
+// Noé 07:35: el reloj de 1 s solo corre con la página visible (al ocultarse se detiene; al volver se repinta y sigue).
+function _r240Reloj(){
+  var vis=(document.visibilityState||'visible')==='visible';
+  if(vis && _r240 && _r240.nip){ try{ r240Pintar(); }catch(e){} if(!_r240.t) _r240.t=setInterval(r240Pintar,1000); }
+  else if(_r240 && _r240.t){ clearInterval(_r240.t); _r240.t=null; }
+}
+try{ document.addEventListener('visibilitychange',_r240Reloj); }catch(e){}
+function r240Hoja(){
+  var o=document.getElementById('r240-hoja'); if(!o){ o=document.createElement('div'); o.id='r240-hoja'; o.onclick=function(e){ if(e.target===o) o.style.display='none'; }; document.body.appendChild(o); }
+  var box=document.getElementById('r240-cd'), c=document.getElementById('r240-chip'), body=box&&box.innerHTML;
+  if(!body){ var P=_r240.p||{}, m=String(P.fecha||'').match(/^(\d{4})-(\d{2})-(\d{2})$/), ft='';
+    if(m){ var dia=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); ft=(currentLang==='es'?_R240_DIAS[dia.getUTCDay()]+' '+(+m[3])+' de '+_R240_MES[+m[2]-1]:_cap(fDate(dia,{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})))+' · '+t('r240_hora'); }
+    body='<div style="border-radius:14px;padding:14px;color:#fff;background:linear-gradient(135deg,#0A8FA8,#14B8D4)"><div style="font-size:12px;font-weight:600;opacity:.92">'+t('r240_prox')+'</div><div style="font-size:24px;font-weight:800;margin:6px 0 2px">'+(c?_r240Esc((c.querySelector('b')||{}).textContent||''):'')+'</div><div style="font-size:12px;opacity:.95">'+ft+'</div><div style="margin-top:8px;font-size:12px;background:rgba(255,255,255,.16);border-radius:10px;padding:8px 10px">'+t('r240_tip')+'</div></div>'; }
+  o.innerHTML='<div class="rh-c" role="dialog">'+body+'<div class="rh-b"><button class="rh-go" onclick="document.getElementById(\'r240-hoja\').style.display=\'none\';try{ftModo(\'chq\');window.scrollTo(0,0);}catch(e){}">📋 '+t('r240_chip_ir')+'</button><button class="rh-x" onclick="document.getElementById(\'r240-hoja\').style.display=\'none\'">'+t('r240_chip_cerrar')+'</button></div></div>';
+  o.style.display='flex';
+}
 </script>
 <script>
 // ══ F1.12 · F1.13 · F1.14 (Noé 6 dic 19:29–21:26; construido 10 dic) ══
