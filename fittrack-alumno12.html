@@ -8182,7 +8182,7 @@ function _md479Vista(M){   // copia del alumno con las áreas «al día» marcad
     var dd = st - ant; if (!dd) return;
     if ((dd > 0) !== (acum > 0)) acum = 0; acum += dd;
     if (acum >= UMBRAL && !oculto && st > 60 && max > altoVisible() + 40) fijar(true);
-    else if (acum <= -UMBRAL && oculto) fijar(false);
+    /* HDR-ARRIBA-1220: las pestañas solo regresan arriba del todo */
   };
   document.addEventListener('scroll', f1scOn, true); window.__f1scOn = f1scOn;
   // Al cambiar de pestaña o de vista: si la nueva está arriba del todo, que vuelvan a verse.
@@ -12635,7 +12635,7 @@ function r240Hoja(){
     var d=y-prev; if(!d) return;
     if((d>0)!==(acum>0)) acum=0; acum+=d;
     if(acum>UMBRAL&&!oculto){ if(max>140) poner(true); acum=0; }        // solo si hay de verdad algo que recorrer
-    else if(acum<-UMBRAL&&oculto){ poner(false); }
+    /* HDR-ARRIBA-1220 (Noé 14:58): el panel solo vuelve a aparecer al llegar hasta arriba, no al empezar a subir */
   }
   function mini(){
     var m=document.getElementById('enc-mini'); if(!m) return;
