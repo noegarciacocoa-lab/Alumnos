@@ -12651,6 +12651,10 @@ function r240Hoja(){
     var al=c.getAttribute('aria-label')||''; if(m.getAttribute('aria-label')!==al) m.setAttribute('aria-label',al);
   }
   function abrirBit(){
+    /* BIT-IR-1220 (Noé 15:41): con alumno en ArtFitTrack el botón abre su Bitácora en «Mi plan y registros», donde sí puede escribir */
+    try{ if(window.__aftMud && typeof currentAlumno!=='undefined' && currentAlumno===window.__aftMud){ ftModo('mp'); var n=0, ok=false;
+      var h=function(ev){ var x=ev.data||{}; if(x.ft==='irOk'){ ok=true; window.removeEventListener('message',h); } }; window.addEventListener('message',h);
+      (function intenta(){ if(ok||n++>20){ window.removeEventListener('message',h); return; } try{ var f=document.getElementById('mp-frame'); if(f&&f.contentWindow) f.contentWindow.postMessage({ft:'ir',v:'bit'},'*'); }catch(e){} setTimeout(intenta,400); })(); return; } }catch(e){}
     try{ if(typeof r278Canales!=='function') return; r278Canales();
       var o=document.getElementById('r278-overlay'); if(!o) return; var cs=o.querySelectorAll('.r278-c'), hz=cs[1]; if(!hz) return;
       hz.classList.add('enc-luz'); setTimeout(function(){ try{ hz.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} },60);
