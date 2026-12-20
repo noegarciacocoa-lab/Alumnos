@@ -13503,6 +13503,15 @@ var AFTN_PAIS={"+1": {"pais": "EE. UU.", "lineas": {"vitE": "• Vitamina E 400 
   function ytLinks(root){ if (!root) return; root.querySelectorAll('.r374-rc:not([data-ytl]), .r374-hz:not([data-ytl])').forEach(function(el){ if (el.dataset.ytl) return; el.dataset.ytl = '1';
     el.innerHTML = el.innerHTML.replace(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s<"]+/g, function(u){ var id = ytId(u.replace(/&amp;/g, '&')); return id ? '<a href="https://www.youtube.com/watch?v=' + id + '" class="aft-ytl" data-yt="' + id + '" style="display:inline-block;margin:4px 0;padding:6px 10px;border-radius:8px;background:#c4302b;color:#fff;font-weight:700;text-decoration:none">' + VV[L()] + '</a>' : u; }); }); }
   try { new MutationObserver(function(){ ytLinks(document); }).observe(document.body, {childList: true, subtree: true}); } catch(e) {}
+  /* SUPER-OP-1220 (Noé 06:47): en «Súper › ¿Qué opción vas a usar esta semana?» tocar Opción 2 / Ambas no cambiaba nada: la pestaña de
+     Nutrición guardaba la lista en caché (E1.sKey) y r374Abrir la mandaba arriba. Ahora se vuelve a pintar ahí mismo, sin perder el scroll. */
+  try { var _rp0 = _r375repinta; _r375repinta = function(){
+    var enNut = false; try { enNut = typeof e1Modo === 'function' && e1Modo() === 'nut' && !!document.getElementById('nut-body'); } catch(e) {}
+    if (!enNut) return _rp0.apply(this, arguments);
+    var sc = [], n = document.getElementById('r374-in'); while (n) { if (n.scrollTop > 0) sc.push([n, n.scrollTop]); n = n.parentElement; }
+    var se = document.scrollingElement, y = se ? se.scrollTop : 0;
+    try { E1.sKey = ''; e1nPintar(); } catch(e) { console.warn('super op', e); return _rp0.apply(this, arguments); }
+    sc.forEach(function(x){ x[0].scrollTop = x[1]; }); if (se) se.scrollTop = y; }; } catch(e) {}
   var _ni0 = nutricionInit;
   nutricionInit = function(nip){
     var pa = window.aftNutriPlan(nip), r = _ni0.apply(this, arguments);
