@@ -7172,6 +7172,12 @@ function aftAtrasPaso(enMadre) {
   if (on && pl && on !== pl && pl.offsetParent !== null) { pl.click(); const c = document.querySelector('.content'); if (c) c.scrollTo(0, 0); return true; }
   return false;
 }
+function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,2), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
+  var o=document.createElement('div'); o.id='aft-salir-dlg'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true');
+  o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+  o.innerHTML='<div style="background:#fff;border-radius:18px;max-width:420px;width:100%;padding:20px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:inherit"><div style="font-size:18px;font-weight:800;color:#0b3d44;margin-bottom:14px;text-align:center">'+T[0]+'</div><div style="display:flex;gap:10px"><button type="button" data-q style="flex:1;min-height:48px;border:0;border-radius:12px;background:#0F8F9C;color:#fff;font-weight:800;font-size:16px">'+T[1]+'</button><button type="button" data-s style="flex:1;min-height:48px;border:2px solid #cfd8da;border-radius:12px;background:#fff;color:#0b3d44;font-weight:700;font-size:16px">'+T[2]+'</button></div></div>';
+  o.addEventListener('click', function(ev){ var t=ev.target; if (t.hasAttribute('data-s')) { o.remove(); salir(); } else if (t.hasAttribute('data-q') || t===o) { o.remove(); quedar(); } });
+  document.body.appendChild(o); }
 function aftAtrasToast(t) { const rs = document.getElementById('rs') || document.body; const m = document.createElement('div'); m.className = 'toast aft-salir'; m.textContent = t; rs.appendChild(m); setTimeout(() => m.remove(), 2400); }
 (function () {
   const EMB = window.parent !== window && /(^|[?&])embed=1/.test(location.search);
@@ -7191,11 +7197,13 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
   window.addEventListener('popstate', ev => {
     prof = (ev.state && ev.state.aftD) || 0;
     if (ignorar) { ignorar--; return; }
+    /* ATRAS-SALIR-1220 (Noé 05:18): en Inicio PREGUNTA antes de salir; solo sale con «Salir» o con un segundo atrás estando abierta la pregunta */
+    const dlg = document.getElementById('aft-salir-dlg');
+    const salir = () => { ignorar = 0; try { history.go(-(prof + 1)); } catch (e) {} };
+    if (dlg) { dlg.remove(); salir(); return; }
     let h = false; try { h = aftAtrasPaso(false); } catch (e) { console.warn('atras', e); }
     if (h) { armar(); return; }
-    /* Inicio: aviso y me quedo en la primera entrada; la siguiente vez que toque atrás sale de la app */
-    aftAtrasToast(aT('Toca otra vez para salir'));
-    if (prof > 0) { ignorar = 1; try { history.go(-prof); } catch (e) { ignorar = 0; } }
+    __aftSalirDlg(salir, armar);
   });
 })();
 
