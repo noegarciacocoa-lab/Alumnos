@@ -3969,8 +3969,10 @@ function bvInit(nip){
     var s=rr[0], est=rr[1]&&rr[1].val();
     var ing=s.val()||{};
     if(currentAlumno!==nip) return;
-    if(est==='archivado'){ inactivoMostrar(); return; }
-    if(est==='pausa'){ pausaMostrar(); return; }
+    var _pa=(typeof _ftPropio!=='undefined'&&_ftPropio.aft===nip&&_ftPropio.alumno)||null; /* AFT-MADRE-1220 */
+    if(est==='archivado'&&!_pa){ inactivoMostrar(); return; }
+    if(est==='pausa'&&!_pa){ pausaMostrar(); return; }
+    if(_pa&&_pa.aftReto&&!(ing.reto&&ing.reto.id)) ing.reto={id:'body-art-3', team:!!_pa.aftRetoTeam, aft:true}; /* RETO-MADRE-1220 */
     _ing=ing; renderHerrEntreno(); renderConstancia(); try{ retoInit(nip); }catch(e){} // regla 220
     try{ _r278Vis(); }catch(e){} // Noé 26 oct: canales ocultos para inscritos del reto (no Team)
     try{ if(retoAccesoCerrado()){ retoCerradoMostrar(); return; } }catch(e){}
@@ -13232,21 +13234,27 @@ function r240Hoja(){
     if ((x.ft === 'batVivo' || x.ft === 'bateria') && x.real && x.real.semanas) { try{ window.__aftBatVivo = {nip: currentAlumno, real: x.real}; if (typeof f1PintarBat === 'function') f1PintarBat(); }catch(e){} }   /* BAT-VIVO-1220: la batería calculada en vivo por Mi plan */
     if (x.ft === 'batVivo' && x.error) { window.__aftBatErr = {nip: currentAlumno, txt: x.falta || ''}; window.__aftBatVivo = null; }   /* 7780-1220: no se pudo calcular → se dice qué falta */
     if (x.ft === 'bateria') { try{ f1BateriaHoja(); }catch(e){} }   /* BAT-REAL-1219: «ver ›» de la batería en Mi plan abre esta misma ventana */
+    if (x.ft === 'modo' && x.m === 'chqv') { window.__chqViejo = 1; try{ ftModo('chq'); }catch(e){} window.__chqViejo = 0; return; }   /* CHQ-MADRE-1220: «Mis reportes anteriores» → la vista de siempre */
     if (x.ft === 'modo' && /^(chq|nut|md|farma|rt)$/.test(String(x.m || ''))) { try{ ftModo(x.m); }catch(e){} } });
   ftModo = function(m){
     var d = _device(); if (!d) return;
     /* ENT-AFT-1220 (Noé 16:12): para los alumnos en ArtFitTrack, «Entreno» abre el Entreno COMPLETO de Mi plan (rutina con aprobación, evaluación de rendimiento,
        aviso de revisión, Mi semana con tonelaje, mapa de volumen y su menú abajo) con los datos vivos de aft/. El Entreno viejo de esta app leía las copias de Harbiz
        (no ve los cambios de plan hechos en ArtFitTrack y no existe para los alumnos nuevos). */
-    if (m === 'ent' && _mpNip && typeof currentAlumno !== 'undefined' && currentAlumno === _mpNip) { _mpPill = 'ent'; m = 'mp'; }
+    /* ENTRENO-1220b (Noé 16:31): «Entreno» abre SIEMPRE el Entreno original de esta app (sus pestañas Rutina/Rendimiento/Alertas/Equipo/Perfil);
+       para los alumnos de ArtFitTrack sus datos ya vienen de aft (AFT-MADRE-1220). */
+    if (m === 'chq' && _mpNip && typeof currentAlumno !== 'undefined' && currentAlumno === _mpNip && !window.__chqViejo) { _mpPill = 'chq'; m = 'mp'; }   /* CHQ-MADRE-1220 */
     else if (m === 'mp') _mpPill = 'plan';
     if (m === 'mp' && !_mpNip) m = 'ent';
     d.classList.toggle('modo-mp', m === 'mp');
-    var b = document.getElementById('sw-mp'); if (b) b.classList.toggle('on', m === 'mp' && _mpPill !== 'ent');
+    var b = document.getElementById('sw-mp'); if (b) b.classList.toggle('on', m === 'mp' && _mpPill !== 'ent' && _mpPill !== 'chq');
     if (m === 'mp') {
       _modo = 'mp';
       ['ent','chq','nut','farma','md','rt'].forEach(function(k){ var x = document.getElementById('sw-'+k); if (x) x.classList.remove('on'); });
       if (_mpPill === 'ent') { var be = document.getElementById('sw-ent'); if (be) be.classList.add('on'); }
+      if (_mpPill === 'chq') { var bq = document.getElementById('sw-chq'); if (bq) bq.classList.add('on');
+        var nq = 0, okq = false, hq = function(ev){ var y = ev.data || {}; if (y.ft === 'irOk' && y.v === 'chq'){ okq = true; window.removeEventListener('message', hq); } }; window.addEventListener('message', hq);
+        (function intq(){ if (okq || nq++ > 25 || _mpPill !== 'chq'){ window.removeEventListener('message', hq); return; } try{ var fq = document.getElementById('mp-frame'); if (fq && fq.contentWindow) fq.contentWindow.postMessage({ft: 'ir', v: 'chq'}, '*'); }catch(e){} setTimeout(intq, 400); })(); }
       ['modo-farma','modo-chq','modo-nut'].forEach(function(c){ d.classList.remove(c); });
       var f = document.getElementById('mp-frame');
       var want = 'mi-plan.html?nip=' + encodeURIComponent(_mpNip) + '&embed=1';
@@ -13313,6 +13321,158 @@ function r240Hoja(){
   try{ var _bp0 = _bvPantallas; _bvPantallas = function(){ var P = _bp0.apply(this, arguments); if (!mud()) return P; return P.map(function(x){ var y = {}; Object.keys(x).forEach(function(k){ var v = x[k]; y[k] = typeof v === 'string' ? lim(v) : (Array.isArray(v) ? v.map(function(z){ return typeof z === 'string' ? lim(z) : z; }) : v); }); return y; }); }; }catch(e){}
   try{ var _bt0 = bvTerminar; bvTerminar = function(){ if (mud()) { try{ Object.keys(_BV_TXT).forEach(function(k){ _BV_TXT[k] = lim(_BV_TXT[k]); }); _BV_TXT.plan = "Entendido: en «Mi plan y registros» voy a encontrar mi plan y mi agenda, y ahí registro todo el mismo día"; /* CHK-PLAN-1219 (Noé 00:24): aún no conoce la app → compromiso, no «ya revisé» */ }catch(e){} } return _bt0.apply(this, arguments); }; }catch(e){}
   try{ var _bc0 = bvCerrar; bvCerrar = function(){ var m = mud(); var r = _bc0.apply(this, arguments); if (m) { try{ ftModo('mp'); }catch(e){} } return r; }; }catch(e){}
+})();
+</script>
+<script id="aft-madre-1220">
+/* AFT-MADRE-1220 (Noé 16:31): los alumnos que ya viven en ArtFitTrack (aft/alumnos/<nip>.estado === 'activo', no reto) entran a ESTA app
+   con todas sus pantallas de siempre (Entreno con Rutina/Rendimiento/Alertas/Equipo/Perfil, batería, Nutrición, chequeos, logros),
+   aunque no existan en FitTrack (alumnos nuevos como Alejandra 9896) o estén archivados ahí (Jadir 9475).
+   Lo que antes llegaba de FitTrack/Harbiz se toma de ArtFitTrack, que es lo que el Coach edita hoy:
+     · rutina de la semana: aft/agenda (entreno de cada día) + aft/planes (ejercicios, sin calentamiento) → ALL_RUTINAS[nip][día]
+     · aprobación por ejercicio y semana: aft/alumnos/<nip>/aprobacion (vista pública del Coach) → aprobaciones / aprobSemana / enRevision
+     · tipo de revisión, % de aprobación, evaluación del rendimiento (9 barras) y nivel: aft/alumnos/<nip>
+   Solo lee; no escribe nada en Firebase. Se actualiza solo cuando el Coach guarda (escucha aft/alumnos/<nip>). */
+(function(){
+  var DB = 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/';
+  var DIAS = ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+  var MET = {'Efectividad':'ef','Nivel de esfuerzo':'es','Intensidad':'in','Fuerza':'fu','Resistencia':'re','Rango de movimiento':'rm','Cadencia':'ca','Técnica':'tc','Tecnica':'tc','Umbral de dolor':'ud'};
+  function J(p){ return fetch(DB + p, {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); }
+  function iso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function lunesDe(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  function norm(n){ return String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.#$\/\[\]\u2215\u2024\uff03\uff04\uff3b\uff3d]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function tipoRev(t){ t = String(t || ''); return /ingreso/i.test(t) ? 'ingreso' : /rendimiento/i.test(t) ? 'rendimiento' : /nivel/i.test(t) ? 'nivel' : 'no_aplica'; }
+  function ejs(R){ var e = R && R.e; if (e && !Array.isArray(e)) e = Object.keys(e).sort(function(a, b){ return a - b; }).map(function(k){ return e[k]; });
+    return (e || []).filter(function(x){ return x && !x.b && x.n && !/calentamiento/i.test(x.n); }).map(function(x){ return String(x.n).trim(); }); }
+  function semana(ag, planes, L){ var out = {}, n = 0;
+    for (var i = 0; i < 7; i++){ var d = new Date(L); d.setDate(d.getDate() + i); var a = ag && ag[iso(d)];
+      if (!a || !a.entreno) continue; var P = planes && planes[a.plan], R = P && P.rutinas && P.rutinas[a.entreno];
+      if (!R && planes) Object.keys(planes).some(function(k){ var r = planes[k] && planes[k].rutinas && planes[k].rutinas[a.entreno]; if (r){ R = r; return true; } return false; });
+      var L2 = ejs(R); if (L2.length){ out[DIAS[i]] = L2; n++; } }
+    return n ? out : null; }
+  window.aftMadreCargar = function(nip, base){
+    return J('aft/alumnos/' + nip + '.json').then(function(A){
+      if (!A || A.estado !== 'activo') return null;
+      var esReto = /reto/i.test(String(A.mod || ''));   /* RETO-MADRE-1220: los del reto entran aquí en cuanto tienen plan; sin plan (solo su chequeo de inicio) siguen en su Mi plan */
+      var L = lunesDe(new Date()), L1 = new Date(L); L1.setDate(L1.getDate() + 7); var f2 = new Date(L1); f2.setDate(f2.getDate() + 6);
+      return Promise.all([J('aft/agenda/' + nip + '.json?orderBy=%22$key%22&startAt=%22' + iso(L) + '%22&endAt=%22' + iso(f2) + '%22'), J('aft/planes/' + nip + '.json')]).then(function(r){
+        var ag = r[0] || {}, planes = r[1] || {};
+        if (esReto && !Object.keys(planes).length) return null;
+        var rut = semana(ag, planes, L) || semana(ag, planes, L1) || {sinRutina: true, motivo: 'sin rutina programada esta semana'};
+        var Ap = A.aprobacion || {}, PE = Ap.porEjercicio || {}, idx = {}; Object.keys(PE).forEach(function(k){ idx[norm(k)] = PE[k]; });
+        var tr = tipoRev(Ap.tipoRevision || A.tipoRevision), aprob = {}, sem = {}, enRev = {_v: 1}, hayFuera = false;
+        DIAS.forEach(function(d){ var L3 = rut[d]; if (!Array.isArray(L3)) return;
+          aprob[d] = L3.map(function(n){ var x = idx[norm(n)]; return x && !x.fuera ? Math.max(0, Math.min(100, +x.pct || 0)) : 0; });
+          sem[d] = L3.map(function(n){ var x = idx[norm(n)]; return x && x.sem != null ? x.sem : null; });
+          enRev[d] = L3.filter(function(n){ var x = idx[norm(n)]; if (x && x.fuera){ hayFuera = true; return false; } return true; }); });
+        var R0 = A.rendimiento || {}, met = null;
+        if (R0.metricas){ met = {ef:0,es:0,in:0,fu:0,re:0,rm:0,ca:0,tc:0,ud:0}; Object.keys(R0.metricas).forEach(function(k){ var c = MET[k] || MET[String(k).trim()]; if (c) met[c] = +R0.metricas[k] || 0; }); }
+        var b = (base && base.estado !== 'archivado') ? JSON.parse(JSON.stringify(base)) : {};
+        var nm = b.name || String(A.nombre || 'Alumno').trim();
+        var x = Object.assign(b, {
+          name: nm, ini: b.ini || nm.split(/\s+/).slice(0, 2).map(function(w){ return (w[0] || '').toUpperCase(); }).join(''), estado: 'activo',
+          nivel: R0.nivel || A.nivel || b.nivel || 'Básico', tipoRevision: tr,
+          fechaInicio: A.fechaRevision || (A.chequeo && A.chequeo.periodo && A.chequeo.periodo.desde) || b.fechaInicio || iso(L),
+          aprobaciones: aprob, aprobSemana: sem, notas: b.notas || [], aft: true
+        });
+        if (esReto){ x.aftReto = true; x.aftRetoTeam = /team/i.test((A.etiquetas || []).join(' ') + ' ' + (A.retoTipo || '')); }
+        if (/auto/i.test(String(A.mod || ''))) x.status = 'autogest'; else if (!x.status || x.status === 'autogest') x.status = 'activo';
+        if (tr !== 'no_aplica' && Ap.pct != null) x.pctAprob = +Ap.pct; else delete x.pctAprob;
+        if (hayFuera) x.enRevision = enRev; else delete x.enRevision;
+        if (met){ x.metricas = met; if (R0.pct != null) x.pctRend = +R0.pct; }
+        return {alumno: x, rutina: rut};
+      });
+    });
+  };
+  function aplicar(nip, r){ var P = _ftPropio; if (!r || P.nip !== nip) return false; P.alumno = r.alumno; P.rutina = r.rutina; P.aft = nip; P.ts = Date.now(); ftPropioGuardar(); return true; }
+  var _leer = ftPropioLeer;
+  ftPropioLeer = function(nip){
+    return _leer(nip).then(function(res){
+      if (res === 'sinred') return res;
+      var P = _ftPropio; if (!P.nip) P.nip = nip;
+      return window.aftMadreCargar(nip, P.alumno).then(function(r){ if (r){ P.nip = nip; aplicar(nip, r); return 'ok'; } P.aft = null; return res; }).catch(function(){ return res; });
+    });
+  };
+  var _esc = ftPropioEscuchar;
+  ftPropioEscuchar = function(nip){
+    var P = _ftPropio; if (P.aft !== nip) return _esc(nip);
+    ftPropioSoltar();
+    try{
+      var primera = true, ref = db.ref('aft/alumnos/' + nip);
+      ref.on('value', function(){ if (primera){ primera = false; return; } if (P.nip !== nip) return;
+        window.aftMadreCargar(nip, P.alumno).then(function(r){ if (aplicar(nip, r)){ lastSyncTs = 0; checkAndRefresh(); try{ var dt = document.querySelector('.day-tab.active'); if (dt && dt.onclick) dt.onclick(); else renderExercises('lunes'); renderAprobPorDia(); updateEjerciciosStats(); }catch(e){} } }); });
+      P.refs = [ref];
+    }catch(e){ console.warn('aft escuchar', e); }
+  };
+})();
+</script>
+<script id="vivo-madre-1220">
+/* VIVO-MADRE-1220 (Noé 16:31): para los alumnos de ArtFitTrack, lo que antes salía de la corrida nocturna (fittrack_confiabilidad,
+   fittrack_faltas, fittrack_mapa, fittrack_tonelaje, fittrack_rendimiento) se arma EN TIEMPO REAL con lo que calcula Mi plan
+   (comun/aft_formulas.js, mensaje 'calcVivo') y se pinta con las mismas pantallas de siempre de esta app. Solo lee; no escribe. */
+(function(){
+  var COL = {verde: 'v', amarillo: 'a', naranja: 'n', rojo: 'r'};
+  var SIG = {'Sedentario': 'Moderado', 'Moderado': 'Activo', 'Activo': 'Muy activo'};
+  function nivelPasos(p){ return p == null ? null : p < 5000 ? 'Sedentario' : p < 7500 ? 'Moderado' : p < 10000 ? 'Activo' : 'Muy activo'; }
+  function tend(a, b){ if (a == null || b == null || !b) return null; var r = (a - b) / b; return r > 0.05 ? 'mejorando' : r < -0.05 ? 'bajando' : 'estable'; }
+  function r1(x){ return Math.round((+x || 0) * 10) / 10; }
+  function pinta(){ try{ if (typeof f1PintarMini === 'function') f1PintarMini(); }catch(e){} try{ var c = document.getElementById('f543-chip'); if (c){ c.remove(); f1PintarMini(); } }catch(e){}
+    try{ renderMapaVol(); }catch(e){} try{ renderRendimiento(); }catch(e){} try{ f1PintarTon(); }catch(e){}
+    try{ var av = f1T('f1u_aviso'), av2 = f1T('f1u_aviso_u'); ['rend-semana', 'f1-ton', 'mapa-vol'].forEach(function(id){ var el = document.getElementById(id); if (el) el.querySelectorAll('*').forEach(function(n){ var tx = n.children.length ? null : n.textContent.trim(); if (tx && (tx === av || tx === av2)) n.style.display = 'none'; }); }); }catch(e){} }
+  var ULT = null;
+  function aplicar(x){
+    if (!x || typeof currentAlumno === 'undefined' || x.nip !== currentAlumno) return;
+    var ahora = new Date().toISOString(), S = x.semanas || [], ult = S[S.length - 1] || null, ant = S[S.length - 2] || null;
+    try{   /* Pinocho */
+      var P = x.pinocho;
+      if (P && P.total != null) _f1.conf = {total: P.total, nariz: P.nariz, etapa: P.etapa, confiables: P.confiables, noConfiables: P.noConfiables, tardiosConstantes: P.tardiosConstantes || 0, nivel: P.nivel,
+        masivos: (P.masivos || []).map(function(m){ var i = String(m.inicio || ''), ti = m.tipos || []; return {fecha: i.slice(0, 10), horaIni: i.slice(11, 16), horaFin: i.slice(11, 16), n: m.n, pesas: ti.indexOf('pesas') >= 0 ? 1 : 0, cardio: ti.indexOf('cardio') >= 0 ? 1 : 0, dieta: ti.indexOf('dieta') >= 0 ? 1 : 0}; }),
+        actualizado: ahora, vivo: true};
+    }catch(e){}
+    try{   /* faltas de pesas del periodo */
+      var D = (x.faltas || []).slice().sort(), n = D.length; _f1.fal = {n: n, N: 8, estado: n === 0 ? 'cero' : n >= 8 ? 'muchas' : 'algunas', dias: D, periodo: x.periodo || null, actualizado: ahora, vivo: true};
+    }catch(e){}
+    try{   /* mapa de volumen de la semana (series que tocaban hasta hoy contra las hechas) */
+      var M = x.mapa, viejo = (typeof _mapa !== 'undefined' && _mapa) || {};
+      if (M && M.grupos){ var G = {}, th = 0, tt = 0, Gv = (viejo.semana && viejo.semana.grupos) || {};
+        Object.keys(M.grupos).forEach(function(k){ var g = M.grupos[k]; if (!g || !g.prog) return; th += +g.hechas || 0; tt += +g.prog || 0;
+          G[k] = {programadas: r1(g.prog), tocaban: r1(g.prog), hechas: r1(g.hechas), pct: g.pct, color: COL[g.color] || 'g', nombre: (Gv[k] && Gv[k].nombre) || k, prio: (Gv[k] && Gv[k].prio) || 0, nota: Gv[k] && Gv[k].nota}; });
+        _mapa = Object.assign({}, viejo, {semana: {desde: M.lunes, grupos: G, total: {hechas: r1(th), tocaban: r1(tt), pct: tt ? Math.round(100 * th / tt) : null}}, mujer: viejo.mujer != null ? viejo.mujer : !!x.mujer, actualizado: ahora, vivo: true});
+      }
+    }catch(e){}
+    try{   /* tonelaje por semana */
+      if (ult && ult.pesas){ var H = S.filter(function(s){ return s.pesas; }).map(function(s){ var p = s.pesas; return {desde: s.lunes, hasta: s.domingo, ton: Math.round(+p.tonelaje || 0), seriesEf: p.seriesEf || 0, sesiones: p.hechas || 0, kgSerie: p.seriesEf ? r1((+p.tonelaje || 0) / p.seriesEf) : 0, rpeN: 0, pctAltas: 0, seriesBajoRango: 0}; });
+        var sw = H[H.length - 1]; _f1.ton = {semana: Object.assign({}, sw), historial: H, tendencia: ult.pesas.tendencia || null, hoy: x.hoy, actualizado: ahora, vivo: true}; }
+    }catch(e){}
+    try{   /* Mi semana en números: actividad (pasos), cardio y pesas */
+      var cuatro = S.slice(-4), conP = cuatro.filter(function(s){ return s.pasos && s.pasos.diasConDato; });
+      var pp = conP.length ? Math.round(conP.reduce(function(a, s){ return a + (+s.pasos.promConDato || 0); }, 0) / conP.length) : null;
+      var ps = ult && ult.pasos && ult.pasos.diasConDato ? Math.round(+ult.pasos.promConDato || 0) : null, niv = nivelPasos(pp);
+      var cs = cuatro.filter(function(s){ return s.cardio; }), cH = cs.reduce(function(a, s){ return a + (s.cardio.hechas || 0); }, 0), cE = cs.reduce(function(a, s){ return a + (s.cardio.exigibles || 0); }, 0);
+      var cMin = cH ? r1(cs.reduce(function(a, s){ return a + (+s.cardio.min || 0); }, 0) / cH) : null, cK = cH ? Math.round(cs.reduce(function(a, s){ return a + (+s.cardio.kcal || 0); }, 0) / cH) : null;
+      var fp = cs.filter(function(s){ return s.cardio.fcProm; }), cFc = fp.length ? Math.round(fp.reduce(function(a, s){ return a + (+s.cardio.fcProm || 0); }, 0) / fp.length) : null;
+      var pH = cuatro.reduce(function(a, s){ return a + ((s.pesas && s.pesas.hechas) || 0); }, 0), pE = cuatro.reduce(function(a, s){ return a + ((s.pesas && s.pesas.exigibles) || 0); }, 0);
+      _rend = {actualizado: ahora, vivo: true,
+        actividad: pp == null ? null : {nivel: niv, pasosProm: pp, pasosSemana: ps, meta: ult && ult.pasos ? ult.pasos.meta : null, siguiente: SIG[niv] || null, tendencia: tend(ps, ant && ant.pasos && ant.pasos.promConDato)},
+        cardio: cE ? {aplica: true, conDatos: cH, total: cE, kcalProm: cK, minProm: cMin, lpmProm: cFc, tendencia: tend(ult && ult.cardio && ult.cardio.hechas, ant && ant.cardio && ant.cardio.hechas)} : {aplica: false},
+        fuerza: pE ? {conDatos: pH, total: pE, tendencia: tend(ult && ult.pesas && ult.pesas.tonelaje, ant && ant.pesas && ant.pesas.tonelaje)} : null};
+    }catch(e){}
+    pinta();
+  }
+  window.addEventListener('message', function(ev){
+    var x = ev.data || {}; if (x.ft !== 'calcVivo') return;
+    var f = document.getElementById('mp-frame'); if (!f || ev.source !== f.contentWindow) return;
+    ULT = x; aplicar(x);
+  });
+  function otraVez(){ if (ULT) aplicar(ULT); try{ var f = document.getElementById('mp-frame'); if (window.__aftMud && f && f.contentWindow) f.contentWindow.postMessage({ft: 'pideVivo'}, '*'); }catch(e){} }
+  /* la línea «Actualizado … con tus registros hasta ayer / próxima actualización» ya no aplica: para ellos es en tiempo real */
+  try{ var _upd = f1UpdLinea; f1UpdLinea = function(ts, modo, sinHora){ if (window.__aftMud && typeof currentAlumno !== 'undefined' && window.__aftMud === currentAlumno && ULT){
+    var L = (typeof currentLang !== 'undefined' && currentLang) || 'es', us = false; try{ us = L === 'es' && typeof f1Us === 'function' && !!f1Us(); }catch(e){}
+    var tx = {es: us ? 'Se actualiza en tiempo real con lo que registra' : 'Se actualiza en tiempo real con lo que registras', en: 'Updated in real time with what you log', pt: 'Atualizado em tempo real com o que você registra', it: 'Si aggiorna in tempo reale con ciò che registri', fr: 'Mis à jour en temps réel avec ce que tu enregistres', de: 'Wird in Echtzeit mit deinen Einträgen aktualisiert'}[L] || 'Updated in real time with what you log';
+    return '<div class="f1-upd">🔄 <span>' + tx + '</span></div>'; } return _upd.apply(this, arguments); }; }catch(e){}
+  /* si la madre vuelve a leer los nodos viejos (al entrar o al cambiar de alumno), se le vuelve a pedir el cálculo vivo a Mi plan */
+  ['f1Init', 'mapaVolInit', 'rendimientoInit'].forEach(function(n){ try{ var o = window[n]; if (typeof o !== 'function') return; window[n] = function(){ var r = o.apply(this, arguments);
+    var pr = (n === 'f1Init' && typeof _f1 !== 'undefined' && _f1.listo) ? _f1.listo : r;
+    Promise.resolve(pr).then(function(){ setTimeout(otraVez, 200); }, function(){}); setTimeout(otraVez, 1500); setTimeout(otraVez, 4000); return r; }; }catch(e){} });
 })();
 </script>
 <script id="aft-nutri-lib">
@@ -13584,7 +13744,7 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
     var d = (typeof _device === 'function') ? _device() : null;
     if (window.__aftMud) {
       var pill = window.__aftMpPill ? window.__aftMpPill() : 'plan';
-      if (d && (!d.classList.contains('modo-mp') || pill === 'ent')) { ftModo('mp'); return true; }
+      if (d && (!d.classList.contains('modo-mp') || pill === 'ent' || pill === 'chq')) { ftModo('mp'); return true; }
     } else if (typeof _modo !== 'undefined' && _modo && _modo !== 'ent' && typeof ftModo === 'function') { ftModo('ent'); return true; }
     var sc = document.querySelector('.screen.active'); if (sc && sc.id !== 'sc-rutina' && typeof navTo === 'function') { navTo('rutina'); return true; }
     return false;
@@ -13620,7 +13780,8 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
     if (dlg) { dlg.remove(); ocupado = false; salir(); return; }   /* ATRAS-SALIR-1220: segundo atrás con la pregunta abierta → sale */
     preguntarMiPlan().then(function(h){
       ocupado = false;
-      if (h || pasoMadre()) { armar(); return; }
+      if (h) { try{ if (window.__aftMpPill && window.__aftMpPill() === 'chq') ftModo('mp'); }catch(e){} armar(); return; }   /* CHQ-MADRE-1220: atrás cerró el chequeo → «Mi plan y registros» */
+      if (pasoMadre()) { armar(); return; }
       __aftSalirDlg(salir, armar);   /* en la pantalla principal PREGUNTA antes de salir */
     });
   });

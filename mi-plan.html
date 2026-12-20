@@ -6271,13 +6271,16 @@ function chqIndicaciones() { var d = chqDlg('<div class="chq-grab"></div><h2>Par
 /* ───────── Mis reportes ───────── */
 function chqReportes() {
   var T = CHQ.todos || {}, fs = Object.keys(T).filter(function (f) { return T[f] && (T[f].estado || T[f].confirmadoEn); }).sort().reverse();
-  if (!fs.length) return '<div class="chq-card"><h3>Mis reportes</h3><p class="chq-mu">Aquí llegan tu reporte y el feedback de tu coach después de cada chequeo.</p></div>';
+  /* CHQ-MADRE-1220: dentro de la app madre, al final van sus reportes anteriores (los de FitTrack, en la vista de siempre) */
+  var viejos = (window.parent !== window) ? '<button type="button" class="chq-btn ghost full" data-chqviejo>📜 ' + chqE(aT('Mis reportes anteriores')) + '</button>' : '';
+  if (!fs.length) return '<div class="chq-card"><h3>Mis reportes</h3><p class="chq-mu">Aquí llegan tu reporte y el feedback de tu coach después de cada chequeo.</p></div>' + viejos;
   var lab = {pendiente: ['am', 'En proceso'], reportado: ['t', 'Enviado · Noé lo revisa'], revisado: ['t', 'Revisado'], entregado: ['ok', 'Reporte entregado'], declinado: ['red', 'Declinado']};
   return fs.map(function (f) { var d = T[f], l = lab[d.estado] || ['t', d.estado || '']; var fb = d.feedback && (d.feedback.texto || d.feedback);
     return '<div class="chq-card"><div class="chq-row"><h3>' + chqE(chqFmt(f, {day: 'numeric', month: 'long', year: 'numeric'})) + '</h3><span class="chq-pill ' + l[0] + '">' + chqE(l[1]) + '</span></div>' +
       (d.confirmadoEn ? '<p class="chq-mu">Confirmado ' + chqE(chqHora(d.confirmadoEn)) + '</p>' : '') + (typeof fb === 'string' && fb ? '<details class="chq-det" open><summary>Feedback de tu coach</summary><div class="chq-fb">' + chqE(fb).replace(/\n/g, '<br>') + '</div></details>' : (d.estado === 'reportado' ? '<p class="chq-mu">Tu feedback llega aquí cuando Noé termine de revisarlo.</p>' : '')) +
-      (d.reporteUrl ? '<a class="chq-btn ghost full" href="' + chqE(d.reporteUrl) + '" target="_blank" rel="noopener">Ver mi reporte completo</a>' : '') + '</div>'; }).join('');
+      (d.reporteUrl ? '<a class="chq-btn ghost full" href="' + chqE(d.reporteUrl) + '" target="_blank" rel="noopener">Ver mi reporte completo</a>' : '') + '</div>'; }).join('') + viejos;
 }
+document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-chqviejo]'); if (!b) return; ev.preventDefault(); try { parent.postMessage({ft: 'modo', m: 'chqv', origen: 'mi-plan'}, '*'); } catch (e) {} }, true);
 
 /* ───────── Mi progreso (gráfica, medidas, fotos) ───────── */
 function chqProgreso() {
@@ -6906,8 +6909,7 @@ function fxResumenHTML(){
   const se=fxSeries(s.lunes),bat=s.bateria||{},fc=c.fechasChequeo||{};
   const t3=[`<button type="button" data-fxsem="vol"><b>${se?fxPct(se.pct):'—'}</b><small>${aT('series')}</small><i>${aT('ver mapa ›')}</i></button>`,
     `<button type="button" data-fxsem="ton"><b>${fxTon(s.pesas.tonelaje)}</b><small>${aT('tonelaje')}</small><i>${aT('ver ›')}</i></button>`,
-    ag?`<button type="button" data-fxsem="cum"><b>${fxPct(s.cumplimiento)}</b><small>${aT('cumplimiento')}</small><i>${aT('ver ›')}</i></button>`
-      :`<button type="button" data-fxsem="bat"><b>🔋 ${(()=>{const br=fxBatReal();return br&&br.v!=null?br.v+' %':'—'})()}</b><small>${aT('batería')}</small><i>${aT('ver ›')}</i></button>`];
+    ag?'':`<button type="button" data-fxsem="bat"><b>🔋 ${(()=>{const br=fxBatReal();return br&&br.v!=null?br.v+' %':'—'})()}</b><small>${aT('batería')}</small><i>${aT('ver ›')}</i></button>`];
   return`<div class="card fx-res"${aDir()}><div class="sect">${aT('Resumen semanal')}</div><div class="sem3">${t3.join('')}</div>
   <button type="button" class="fx-mas" data-fxsem="cum">📊 ${aT('Ver mi semana completa')} ›</button>${fxChqLinea(fc)}</div>`}
 function fxChqLinea(fc){if(!fc||!fc.proximo)return'';const d=fc.diasParaChequeo,f=aFecha(fc.proximo,{weekday:'long',day:'numeric',month:'long'});
@@ -6927,8 +6929,7 @@ function fxHoja(foco){
   const s=fxSemana()||{},ce=fxCerrada(),ag=fxAG(),fc=c.fechasChequeo||{},rp=c.resumenPeriodo||{};let h='';
   const rango=s.lunes?aFecha(s.lunes,{day:'numeric',month:'short'})+' – '+aFecha(s.domingo,{day:'numeric',month:'short'}):'';
   h+=`<p class="fx-sub">${fc.semanaDelPlan?aT('Semana {n} de tu plan',{n:fc.semanaDelPlan})+' · ':''}${rango}</p>`;
-  if(s.pesas){h+=`<section id="fx-cum"><h3>${aT('Cumplimiento de esta semana')}</h3>${fxCumpl(s)}${s.cumplimiento!=null?`<div class="fx-tot">${aT('Cumplimiento global')}: <b>${fxPct(s.cumplimiento)}</b></div>`:''}</section>`}
-  if(rp.pesas){h+=`<section><h3>${aT('En lo que va del periodo')}</h3>${fxCumpl(rp)}${rp.cumplimiento!=null?`<div class="fx-tot">${aT('Cumplimiento global')}: <b>${fxPct(rp.cumplimiento)}</b></div>`:''}</section>`}
+  /* SIN-CUMPL-1220 (Noé 16:31): al alumno NO se le muestra el cumplimiento (su percepción se pregunta en el formulario del chequeo) */
   if(!ag){const br=fxBatReal();
     h+=`<section id="fx-bat"><h3>🔋 ${aT('Batería de balance energético')}</h3>${br&&br.v!=null?`<div class="fx-bat"><div class="fx-pila"><i style="width:${Math.max(4,Math.min(100,br.v*100/120))}%"></i></div><b>${br.v} %</b></div><p>${aT(br.est==='enZona'?'En tu zona':br.est==='sinDatos'?'Sin registro de comida':'Fuera de tu zona')}${br.zona?' · '+aT('Tu zona: {a}–{b} %',{a:br.zona[0],b:br.zona[1]}):''}</p>${br.kcal&&br.kcal.consumo?`<p class="tiny">${aT('Comiste {c} kcal/día y gastaste {g} kcal/día',{c:aNum(br.kcal.consumo),g:aNum(br.kcal.gasto)})}</p>`:''}`:`<p class="tiny">${fxBatFalta()||aT('Se calcula cuando registras tu dieta.')}</p>`}</section>`;
     const cf=c.confiabilidad||{};
@@ -7084,8 +7085,10 @@ setTimeout(rlAcceso,1500);
 
 /* INTEGRA-1219: dentro de la app madre (fittrack-alumno12, iframe embed=1) su pestaña «Entreno» abre el Entreno de aquí y «Mi plan y registros» regresa al plan */
 if(window.AFT&&AFT.listo&&window.parent!==window){
-  window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='pill')return;const want=d.pill==='ent'?'ent':null;
+  window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='pill')return;const want=d.pill==='ent'?'ent':null;if(d.pill!=='chq'){try{if(typeof CHQ!=='undefined'&&CHQ.abierto)chqCerrar()}catch(e){}}/* CHQ-MADRE-1220 */
     if((st.agPill||null)!==want){st.agPill=want;try{save()}catch(e){}render();const c=document.querySelector('.content');if(c)c.scrollTo(0,0)}});
+  /* CHQ-MADRE-1220 (Noé 17:10): la pestaña «Mis chequeos» de la app madre abre aquí el chequeo de ArtFitTrack (enviar, mis reportes, mi progreso) */
+  window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='ir'||d.v!=='chq')return;st.agPill=null;try{save()}catch(e){}render();try{chqAbrir()}catch(e){console.warn(e)}try{parent.postMessage({ft:'irOk',v:'chq'},'*')}catch(e){}});
   /* BIT-IR-1220 (Noé 15:41): el botón «Bitácora» del encabezado de la app madre abre aquí la Bitácora (no la hoja de canales) */
   window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='ir'||d.v!=='bit')return;st.agPill=null;vista='bit';volverA='bit';try{save()}catch(e){}render();const c=document.querySelector('.content');if(c)c.scrollTo(0,0);try{parent.postMessage({ft:'irOk',v:'bit'},'*')}catch(e){}});
   try{parent.postMessage({ft:'listo',origen:'mi-plan'},'*')}catch(e){}
@@ -7142,6 +7145,21 @@ if(rlReal()){
     if(t.dataset.entdia){st.entDia=+t.dataset.entdia;try{save()}catch(e){}const y=(document.querySelector('.content')||{}).scrollTop;render();const c=document.querySelector('.content');if(c&&y!=null)c.scrollTop=y;return}
     const el=document.getElementById(t.dataset.entir);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},true);
   const sx=document.createElement('style');sx.textContent='.entdt{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px;margin:8px 0 10px}.entdt button{border:1.5px solid #D5E3E6;background:#fff;border-radius:10px;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:13px;color:#12302F;cursor:pointer;min-height:44px}.entdt button[aria-selected="true"]{border-color:#0F8F9C;background:#E6F6F8}.entdt small{font-weight:700;font-size:11px}.entrn{margin:4px 0 8px;font-size:16px}.entej{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #EEF3F4}.entn{display:flex;flex-direction:column;font-size:15px;min-width:0}.entn small{color:#5b7377;font-size:12.5px}.entst{flex:none;border:1.5px solid;border-radius:999px;padding:3px 9px;font-size:12.5px;font-weight:700;white-space:nowrap}.entnav{position:sticky;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:#fff;border-top:1.5px solid #D5E3E6;margin:14px -16px -16px;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}.entnav button{border:0;background:none;font:inherit;font-size:11px;font-weight:700;color:#0F6F78;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;cursor:pointer}.entnav button span{font-size:20px}';document.head.appendChild(sx);
+}
+
+/* ---------- VIVO-MADRE-1220 (Noé 16:31): dentro de la app madre, Mi plan le manda en tiempo real lo que calcula con las fórmulas (AFT.calc):
+   Pinocho, faltas del periodo, mapa de volumen de la semana, tonelaje por semana y su semana en números (pasos, cardio, pesas).
+   La app madre lo pinta con SUS pantallas de siempre (chips del encabezado, Entreno, mapa, tonelaje). Se manda al cargar y en cada guardado. ---------- */
+if(rlReal()&&window.parent!==window){
+  function vmEnviar(){try{const c=AFT.calc;if(!c)return;const per=c.periodo||{},hoy=(AFT.fechas||[])[HOY]||'';
+    const S=(c.semanas||[]).slice(-12).map(s=>({lunes:s.lunes,domingo:s.domingo,cerrada:s.cerrada,pesas:s.pesas&&{hechas:s.pesas.hechas,exigibles:s.pesas.exigibles,programadas:s.pesas.programadas,tonelaje:s.pesas.tonelaje,seriesEf:s.pesas.seriesEf,tendencia:s.pesas.tendencia,faltas:s.pesas.faltas},
+      cardio:s.cardio&&{hechas:s.cardio.hechas,exigibles:s.cardio.exigibles,min:s.cardio.min,kcal:s.cardio.kcal,fcProm:s.cardio.fcProm},pasos:s.pasos&&{promConDato:s.pasos.promConDato,promTodos:s.pasos.promTodos,meta:s.pasos.meta,diasConDato:s.pasos.diasConDato,dias:s.pasos.dias,diasMeta:s.pasos.diasMeta}}));
+    const fal=[];(c.dias||[]).forEach(d=>{if(!d||!d.fecha||(per.desde&&d.fecha<per.desde)||d.fecha>hoy)return;(d.tareas||[]).forEach(t=>{if(t&&t.tipo==='pesas'&&t.estado==='falta')fal.push(d.fecha)})});
+    const MV=c.mapaVolumen||{},ks=Object.keys(MV).sort();
+    parent.postMessage({ft:'calcVivo',origen:'mi-plan',nip:AFT.nip,hoy,periodo:{desde:per.desde||null,hasta:per.hasta||null},pinocho:c.pinocho||null,faltas:fal,mapa:ks.length?{lunes:ks[ks.length-1],grupos:MV[ks[ks.length-1]]}:null,
+      mujer:/^m|mujer|fem/i.test(String((AFT.alumno||{}).sexo||(AFT.alumno||{}).genero||'')),semanas:S},'*')}catch(e){console.warn('vivo madre',e)}}
+  document.addEventListener('aft:calc',()=>setTimeout(vmEnviar,0));setTimeout(vmEnviar,0);
+  window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source===window.parent&&d.ft==='pideVivo')vmEnviar()});
 }
 
 
