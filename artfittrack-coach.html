@@ -10788,6 +10788,357 @@ function solConNorm(fn, ctx, args) {
   var envuelve = function (f) { return function () { if (S.__solN) return f.apply(this, arguments); var self = this, args = arguments; return solConNorm(function () { S.__solN = 1; try { return f.apply(self, args) } finally { S.__solN = 0 } }, self, args) } };
   vInicio = envuelve(vInicio); VIEWS.inicio = vInicio; vCasaViaje = envuelve(vCasaViaje); VIEWS.casaviaje = vCasaViaje; alertas = envuelve(alertas);
 })();
+/* ===== v64 · BUSQUEDA-Y-ATRAS-1220 (Noé 20 dic 00:40) =====
+   1) Atrás / adelante (botones del ratón y del navegador): cada cambio de vista, de alumno abierto o de pestaña de la ficha deja una
+      entrada en el historial (history.pushState, con #vista/nip/pestaña); popstate restaura esa vista.
+   2) Búsquedas sin importar acentos, mayúsculas ni espacios de más («maria» encuentra «María»; también por NIP). Se aplica a TODAS las
+      búsquedas del Coach que comparan con indexOf contra lo que se escribió en un recuadro de búsqueda (Mis clientes, Manager, Lista,
+      paneles, selectores): solo cuando el texto buscado es exactamente el de un recuadro activo, la comparación se hace normalizada.
+   3) Tacha (×) dentro del recuadro de búsqueda, visible solo con texto: borra, restaura la lista y deja el foco en el recuadro. Esc también. */
+function bqN(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() }
+var BQ_ACT = null;
+function bqActivos() {
+  var M = Object.create(null), n = 0, pon = function (v) { if (typeof v !== 'string' || !v.trim()) return; [v, v.toLowerCase(), v.trim(), v.trim().toLowerCase(), bqN(v)].forEach(function (x) { if (x) { M[x] = 1; n++ } }) };
+  try { pon(S.q); pon(S.pickQ); pon(S.frmQ); pon(S.lstQ); Object.keys(S.qq || {}).forEach(function (k) { pon(S.qq[k]) }) } catch (e) {}
+  try { document.querySelectorAll('input.search, input.se, input[data-buscar], input[type=search]').forEach(function (i) { pon(i.value) }) } catch (e) {}
+  BQ_ACT = n ? M : null;
+}
+(function () {
+  var _io = String.prototype.indexOf;
+  String.prototype.indexOf = function (s, desde) {
+    if (BQ_ACT !== null && typeof s === 'string' && desde === undefined && BQ_ACT[s] === 1) return _io.call(bqN(this), bqN(s));
+    return _io.apply(this, arguments);
+  };
+})();
+
+/* ── 3) tacha en los recuadros de búsqueda ── */
+var BQ_SEL = 'input.search:not(#frase), input.se#lstQ, input[data-buscar]';
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '.bqw{position:relative;display:inline-flex;align-items:center;min-width:0;vertical-align:middle}.bqw>input{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding-right:34px!important;flex:1 1 auto}' +
+    '.bqx{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:99px;background:#E4EAEC;color:#41545A;font-size:15px;line-height:24px;padding:0;cursor:pointer;display:none;text-align:center}.bqx:hover{background:#cfd9dc}.bqw.on .bqx{display:block}';
+  document.head.appendChild(st);
+})();
+function bqEnvuelve() {
+  document.querySelectorAll(BQ_SEL).forEach(function (i) {
+    if (i.closest('.bqw') || i.type === 'checkbox') return;
+    var cs = getComputedStyle(i), w = document.createElement('span');
+    w.className = 'bqw' + (i.value ? ' on' : '');
+    w.style.flex = cs.flexGrow !== '0' || cs.flexShrink !== '1' ? cs.flexGrow + ' ' + cs.flexShrink + ' ' + cs.flexBasis : '';
+    w.style.minWidth = cs.minWidth !== 'auto' && cs.minWidth !== '0px' ? cs.minWidth : '';
+    w.style.maxWidth = cs.maxWidth !== 'none' ? cs.maxWidth : '';
+    w.style.margin = cs.margin;
+    if (i.style.width) w.style.width = i.style.width; else if (cs.display === 'block' || (i.parentNode && getComputedStyle(i.parentNode).display.indexOf('flex') < 0 && cs.width === getComputedStyle(i.parentNode).width)) w.style.width = '100%';
+    else if (cs.flexGrow === '0') w.style.width = i.getBoundingClientRect().width + 'px';
+    i.parentNode.insertBefore(w, i); w.appendChild(i);
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'bqx'; b.setAttribute('aria-label', 'Borrar búsqueda'); b.title = 'Borrar búsqueda'; b.textContent = '×';
+    b.addEventListener('mousedown', function (e) { e.preventDefault() });
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); bqBorra(i) });
+    w.appendChild(b);
+  });
+}
+function bqBorra(i) {
+  var id = i.id, k = i.dataset && i.dataset.buscar;
+  i.value = ''; try { i.dispatchEvent(new Event('input', { bubbles: true })) } catch (e) {}
+  if (k && S.qq) { S.qq[k] = ''; clearTimeout(S.bT); pintar() }
+  setTimeout(function () { var n = (id && document.getElementById(id)) || (k && document.querySelector('[data-buscar="' + k + '"]')) || i; if (n && n.focus) { n.focus(); var w = n.closest('.bqw'); if (w) w.classList.toggle('on', !!n.value) } }, 160);
+}
+document.addEventListener('input', function (e) { var t = e.target; if (t && t.closest) { var w = t.closest('.bqw'); if (w) w.classList.toggle('on', !!t.value) } bqActivos() }, true);
+document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Escape' && t && t.matches && t.matches(BQ_SEL) && t.value) { e.preventDefault(); e.stopPropagation(); bqBorra(t) } }, true);
+
+/* ── 1) historial: atrás / adelante (sobre la ruta de v36, #r=…) ──
+   v36 guardaba la ruta con replaceState (sin historial). Ahora, si cambia la vista, el alumno abierto, la pestaña de la ficha o una
+   sub-pestaña, se agrega una entrada (pushState); los demás cambios (filtros, día) siguen reemplazando la entrada actual. */
+var BQ_NAV = { restaurando: false, clave: null };
+function navClave(o) { return [o.v || '', o.sel || '', o.sel ? (o.ft || '') : '', JSON.stringify(o.tab || {})].join('|') }
+rutaGuarda = function () {
+  var o = rutaActual(), j = JSON.stringify(o), k = navClave(o), url = location.pathname + location.search + '#r=' + encodeURIComponent(j);
+  var cur = history.state; if (j === RUTA_ULT && cur && cur.aft) return; RUTA_ULT = j;
+  try {
+    var ahora = Date.now();   // abrirFicha pinta dos veces seguidas (pestaña «plan» y luego la pedida): eso cuenta como un solo paso
+    if (!BQ_NAV.restaurando && BQ_NAV.clave !== null && k !== BQ_NAV.clave && ahora - (BQ_NAV.t || 0) > 80) { history.pushState({ aft: 1, r: o }, '', url); BQ_NAV.t = ahora }
+    else history.replaceState({ aft: 1, r: o }, '', url);
+  } catch (e) { try { location.hash = 'r=' + encodeURIComponent(j) } catch (x) {} }
+  BQ_NAV.clave = k;
+  try { localStorage.setItem(RUTA_K, j) } catch (e) {}
+};
+window.addEventListener('popstate', function (e) {
+  var s = e.state, o = s && s.aft ? s.r : rutaLee(); if (!o) return;
+  BQ_NAV.restaurando = true;
+  try { cerrarModal(); cerrarSheet(); cerrarPop() } catch (x) {}
+  try { rutaAplica(o); if (o.sel && S.A && S.A[o.sel] && typeof cargaEv === 'function') try { cargaEv(o.sel) } catch (x) {} pintar(); window.scrollTo(0, 0) } catch (er) { console.warn(er) }
+  BQ_NAV.clave = navClave(o); BQ_NAV.restaurando = false;
+});
+(function () {
+  var _p = pintar;
+  pintar = function () {
+    bqActivos();
+    var ae = document.activeElement, pos = null; try { pos = [ae.selectionStart, ae.selectionEnd] } catch (e) {}
+    var r = _p.apply(this, arguments);
+    try { var ae2 = document.activeElement; bqEnvuelve(); if (ae2 && ae2 !== document.activeElement && ae2.isConnected && ae2.focus) { ae2.focus(); try { if (pos && pos[0] != null && ae2 === ae) ae2.setSelectionRange(pos[0], pos[1]); else if (ae2.value != null) ae2.setSelectionRange(ae2.value.length, ae2.value.length) } catch (e) {} } } catch (e) {}
+    bqActivos();
+    return r;
+  };
+})();
+/* ===== v65 · VIDEOS-CHEQUEO-1220 (Noé: «¿me permite verlo en Manager y descargarlo?») =====
+   La app (parte_chq.js) guarda cada video del chequeo en aft/chequeos/<nip>/<fecha>/videos/<slot> = {ok, ruta, url?, sto?, partes?, nombre,
+   tipo, kb, en} (slot 'reto' = 360°, 'experiencia' u otros del formulario). El archivo está en Firebase Storage (url) o, si Storage falló,
+   en trozos base64 en <ruta>_p/<i>. También puede venir como enlace pegado (videos/<slot>/enlace o la respuesta file_upload del formulario).
+   1) Ficha › Chequeos: bloque «🎥 Video» en cada chequeo enviado, con reproductor y «⬇️ Descargar» (<nip>_<fecha>_<slot>.<ext>); los de
+      trozos se arman al tocar «Cargar video» (no se bajan 40 MB solos); enlace pegado → «Abrir enlace». Todas las modalidades y slots.
+   2) Chequeos y entregas: «🏁 Reto · chequeos de inicio» con formulario, fotos, peso y medidas y video; los completos arriba con «Armar su plan».
+   Solo lectura: nada se escribe. */
+S.VID = S.VID || {};
+var VID_EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp', 'video/x-m4v': 'm4v', 'video/mpeg': 'mpg' };
+function vidExt(v) { var m = /\.([a-z0-9]{2,5})$/i.exec((v && v.nombre) || ''); return (m && m[1].toLowerCase()) || VID_EXT[(v && v.tipo) || ''] || 'mp4' }
+function vidNombre(nip, f, slot, v) { return nip + '_' + f + '_' + slot + '.' + vidExt(v) }
+var VID_SLOT = { reto: 'Video 360° del reto', experiencia: 'Video de su experiencia' };
+function vidEsEnlace(s) { return /^https?:\/\//i.test(String(s || '').trim()) }
+function vidEnlacesForm(c) {   // respuestas tipo archivo con un enlace pegado (Drive, YouTube, etc.)
+  var R = ((c.formulario || {}).respuestas) || {}, out = [];
+  Object.keys(R).forEach(function (q) { var x = R[q] || {}, r = typeof x === 'object' ? x.r : x; if (typeof r !== 'string' || !vidEsEnlace(r)) return; if (x.t && x.t !== 'file_upload' && !/drive|youtu|vimeo|dropbox|icloud|photos\.app|onedrive/i.test(r)) return; out.push({ q: q, p: x.p || '', url: r.trim() }) });
+  return out;
+}
+function vidBloque(nip, f, c) {
+  var V = c.videos || {}, slots = Object.keys(V).filter(function (k) { return V[k] && typeof V[k] === 'object' }), links = vidEnlacesForm(c), h = '';
+  slots.forEach(function (slot) {
+    var v = V[slot], key = nip + '|' + f + '|' + slot, L = S.VID[key] || {}, url = v.url || L.url || null, mb = v.kb ? (v.kb >= 1024 ? (v.kb / 1024).toFixed(1) + ' MB' : Math.round(v.kb) + ' KB') : '';
+    var tit = '<div class="row sp" style="gap:6px;flex-wrap:wrap"><b class="small">' + esc(VID_SLOT[slot] || ('Video · ' + slot)) + '</b><span class="tiny">' + esc([v.nombre || '', mb, v.en ? fc(String(v.en).slice(0, 10)) + ' ' + hm(v.en) : ''].filter(Boolean).join(' · ')) + '</span></div>';
+    var cuerpo = '';
+    if (url) cuerpo = '<video class="vidp" controls preload="metadata" playsinline src="' + esc(url) + '"></video><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm pri" data-act="vidDesc" data-k="' + esc(key) + '">⬇️ Descargar</button>' + (v.url ? '<a class="btn sm gh" href="' + esc(v.url) + '" target="_blank" rel="noopener">Abrir en otra pestaña</a>' : '') + '</div>';
+    else if (v.partes || v.ruta || v.ok) cuerpo = L.err ? '<div class="warn small">No se pudo cargar: ' + esc(L.err) + '</div><button class="btn sm gh" data-act="vidCargar" data-k="' + esc(key) + '">Reintentar</button>' : L.cargando ? '<div class="muted small">Cargando el video… ' + esc(L.pct || '') + '</div>' : '<button class="btn sm" data-act="vidCargar" data-k="' + esc(key) + '">▶️ Cargar video' + (mb ? ' (' + esc(mb) + ')' : '') + '</button>';
+    if (v.enlace && vidEsEnlace(v.enlace)) cuerpo += '<div style="margin-top:6px"><a class="btn sm gh" href="' + esc(String(v.enlace).trim()) + '" target="_blank" rel="noopener">🔗 Abrir enlace</a> <span class="tiny">' + esc(String(v.enlace).trim().slice(0, 60)) + '</span></div>';
+    if (!cuerpo) cuerpo = '<div class="tiny">Sin archivo ni enlace todavía.</div>';
+    h += '<div class="vidc">' + tit + cuerpo + '</div>';
+  });
+  links.forEach(function (x) { if (slots.some(function (s) { return String((V[s] || {}).enlace || '').trim() === x.url })) return; h += '<div class="vidc"><b class="small">' + esc(x.p ? x.p.slice(0, 80) : 'Enlace del formulario') + '</b><div style="margin-top:6px"><a class="btn sm gh" href="' + esc(x.url) + '" target="_blank" rel="noopener">🔗 Abrir enlace</a> <span class="tiny">' + esc(x.url.slice(0, 60)) + '</span></div></div>' });
+  return h ? '<div class="cap" style="margin-top:12px">🎥 Video</div><div class="vidg">' + h + '</div>' : '';
+}
+function vidDatos(key) { var p = key.split('|'), X = (S.CHQ || {})[p[0]] || {}, c = X[p[1]] || {}; return { nip: p[0], f: p[1], slot: p[2], v: ((c.videos || {})[p[2]]) || {} } }
+ACT.vidCargar = function (el) {
+  var key = el.dataset.k, d = vidDatos(key), v = d.v, ruta = v.ruta || ('aft/fotos/' + d.nip + '/' + d.f + '/video_' + d.slot), L = S.VID[key] = { cargando: true };
+  pintar();
+  get(ruta).then(function (meta) {
+    meta = meta || {};
+    if (meta.url) { L.url = meta.url; L.meta = meta; L.cargando = false; pintar(); return }
+    var n = +(meta.partes || v.partes || 0); if (!n) throw new Error('no encontré el archivo del video (' + ruta + ')');
+    var trozos = [], i = 0;
+    var sig = function () { if (i >= n) return Promise.resolve(); return get(ruta + '_p/' + i).then(function (s) { if (typeof s !== 'string' || !s) throw new Error('falta el trozo ' + (i + 1) + ' de ' + n); trozos.push(s); i++; L.pct = Math.round(i / n * 100) + ' %'; var e = document.querySelector('[data-k="' + key.replace(/"/g, '') + '"]'); if (e && e.parentNode) { var m = e.parentNode.querySelector('.muted'); if (m) m.textContent = 'Cargando el video… ' + L.pct } return sig() }) };
+    return sig().then(function () {
+      var partes = trozos.map(function (b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j); return u });
+      var blob = new Blob(partes, { type: meta.tipo || v.tipo || 'video/mp4' });
+      L.blob = blob; L.url = URL.createObjectURL(blob); L.meta = meta; L.cargando = false; pintar();
+    });
+  }).catch(function (e) { L.cargando = false; L.err = (e && e.message) || 'error'; pintar() });
+};
+function vidBaja(href, nombreArch) { var a = document.createElement('a'); a.href = href; a.download = nombreArch; a.rel = 'noopener'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove() }, 0) }
+ACT.vidDesc = function (el) {
+  var key = el.dataset.k, d = vidDatos(key), L = S.VID[key] || {}, nom = vidNombre(d.nip, d.f, d.slot, d.v.nombre ? d.v : (L.meta || d.v)), url = d.v.url || L.url;
+  if (!url) return aviso('Primero carga el video', 1);
+  if (L.blob || /^blob:/.test(url)) { vidBaja(url, nom); return }
+  el.disabled = true; var t0 = el.textContent; el.textContent = '⏳ Descargando…';
+  fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob() }).then(function (b) {
+    L.blob = b; S.VID[key] = L; var u = URL.createObjectURL(b); vidBaja(u, nom); setTimeout(function () { URL.revokeObjectURL(u) }, 60000); el.disabled = false; el.textContent = t0;
+  }).catch(function () { el.disabled = false; el.textContent = t0; vidBaja(url, nom); aviso('Se abrió el video: si no se descargó solo, usa ⋮ › Descargar del reproductor') });
+};
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '.vidg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.vidc{background:#fff;border:1px solid #EEF0F2;border-radius:12px;padding:8px 10px;min-width:0}.vidp{width:100%;max-height:360px;border-radius:10px;background:#000;margin-top:6px;display:block}' +
+    '.rtc td{vertical-align:middle}.rtk{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;margin:1px 2px;white-space:nowrap}.rtk.si{background:#E3F6EC;color:#11663F}.rtk.no{background:#F2F4F5;color:#7A868B}';
+  document.head.appendChild(st);
+  var _t = chqTarjeta;
+  chqTarjeta = function (nip, f, c) { var h = _t.apply(this, arguments), b = '';
+    try {   // «Completo»: la app no escribe c.completo; se calcula igual que la lista del reto (+ pago)
+      var e = rtEstado(nip, c || {}), pg = (c || {}).pago || {}, pOk = /^(autorizado|pagado|sin_cobro|continuo)$/.test(pg.estado || '') || !!((c || {}).completo || {}).pago;
+      var vReq = (S.A[nip] || {}).mod === 'reto' || Object.keys((c || {}).videos || {}).length > 0;
+      var it = [[pOk, 'pago'], [e.form, 'formulario'], [e.med, 'peso y medidas'], [e.fotos, 'fotos']].concat(vReq ? [[e.video, 'video']] : []);
+      h = h.replace(/(<div class="cap">Completo<\/div><div class="small">)[\s\S]*?(<\/div>)/, function (m, a, z) { return a + it.map(function (x) { return (x[0] ? '✓ ' : '· ') + x[1] }).join(' &nbsp; ') + z });
+    } catch (er) {} try { b = vidBloque(nip, f, c || {}) } catch (e) { b = '<div class="warn small">Video: ' + esc(e.message) + '</div>' } return b ? h.replace(/<\/div>\s*$/, b + '</div>') : h };
+})();
+
+/* ── 2) Reto · chequeos de inicio recibidos ── */
+var RT_POSES = ['frente', 'perfil_d', 'perfil_i', 'espalda'];
+function rtEstado(nip, c) {
+  c = c || {}; var a = S.A[nip] || {}, fm = c.formulario || {}, md = c.medidas || {}, fo = c.fotos || {}, V = c.videos || {}, cp = c.completo || {};
+  var form = !!(cp.formulario || cp.form || fm.completo || (fm.faltan === 0 && Object.keys(fm.respuestas || {}).length) || (a.chequeo || {}).formularioHecho);
+  var fotos = RT_POSES.every(function (p) { return fo[p] && fo[p].ok }) || (!!cp.fotos && RT_POSES.some(function (p) { return fo[p] }));
+  var med = !!(cp.medidas || md.completo || ((md.kg_cm || {}).peso != null && (md.kg_cm || {}).cintura != null));
+  var vr = V.reto || {}, video = !!(vr.ok || (vr.enlace && vidEsEnlace(vr.enlace))) || vidEnlacesForm(c).length > 0;
+  return { form: form, fotos: fotos, med: med, video: video, n: [form, fotos, med, video].filter(Boolean).length };
+}
+function rtCarga() {
+  if (S.CHQT !== undefined) return S.CHQT; S.CHQT = null;
+  get('aft/chequeos').then(function (x) { S.CHQT = x || {}; Object.keys(S.CHQT).forEach(function (n) { if (S.CHQ[n] === undefined || S.CHQ[n] === null) S.CHQ[n] = S.CHQT[n] || {} }); pintar() }).catch(function (e) { S.CHQT = { __err: (e && e.message) || 'error' }; pintar() });
+  return null;
+}
+function rtCard() {
+  var R = activos().filter(function (k) { return (S.A[k] || {}).mod === 'reto' }); if (!R.length) return '';
+  var T = rtCarga(), cab = '<div class="card"><div class="row sp" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">🏁 Reto · chequeos de inicio</h3><span class="tiny">' + R.length + ' alumnos del reto</span></div>';
+  if (T === null) return cab + '<div class="muted small" style="margin-top:8px">Leyendo los chequeos enviados…</div></div>';
+  if (T.__err) return cab + '<div class="warn small">No pude leer aft/chequeos: ' + esc(T.__err) + '</div></div>';
+  var filas = R.map(function (k) { var X = T[k] || {}, fs = Object.keys(X).sort(), f = fs[fs.length - 1] || null, c = f ? X[f] : null; return { k: k, f: f, c: c, e: rtEstado(k, c) } })
+    .sort(function (a, b) { return (b.c ? 1 : 0) - (a.c ? 1 : 0) || b.e.n - a.e.n || String(nombre(a.k)).localeCompare(String(nombre(b.k)), 'es') });
+  var comp = filas.filter(function (x) { return x.c && x.e.n === 4 }).length, rec = filas.filter(function (x) { return x.c }).length;
+  var pill = function (ok, t) { return '<span class="rtk ' + (ok ? 'si' : 'no') + '">' + (ok ? '✓ ' : '· ') + t + '</span>' };
+  return cab + '<div class="tiny" style="margin:4px 0 8px">' + rec + ' enviaron su chequeo · <b>' + comp + ' completos</b> (formulario, fotos, peso y medidas, video): a esos ya les toca armar su plan.</div>' +
+    '<div class="tw"><table class="t rtc" style="min-width:680px"><thead><tr><th>Alumno</th><th>Chequeo</th><th>Lo que mandó</th><th>Siguiente</th></tr></thead><tbody>' +
+    filas.map(function (x) { var e = x.e; return '<tr class="cl" data-abrir="' + esc(x.k) + '" data-fta="chq" style="cursor:pointer"><td><b>' + esc(nombre(x.k)) + '</b><div class="tiny">NIP ' + esc(x.k) + '</div></td><td class="small">' + (x.f ? esc(fc(x.f)) : '<span class="tiny">sin enviar</span>') + '</td><td>' + (x.c ? pill(e.form, 'Formulario') + pill(e.fotos, 'Fotos') + pill(e.med, 'Peso y medidas') + pill(e.video, 'Video') : '<span class="tiny">—</span>') + '</td><td class="small">' + (x.c && e.n === 4 ? '<b style="color:#11663F">✅ Completo · armar su plan</b>' : x.c ? 'Le falta: ' + [['form', 'formulario'], ['fotos', 'fotos'], ['med', 'peso y medidas'], ['video', 'video']].filter(function (z) { return !e[z[0]] }).map(function (z) { return z[1] }).join(', ') : 'Esperando su chequeo') + '</td></tr>' }).join('') +
+    '</tbody></table></div></div>';
+}
+(function () {
+  var _v = VIEWS.chequeos || vChequeos2;
+  VIEWS.chequeos = function () { var h = _v.apply(this, arguments), c = ''; try { c = rtCard() } catch (e) { c = '<div class="warn">Reto: ' + esc(e.message) + '</div>' } if (!c) return h; var i = h.indexOf('<div class="tw">'); return i < 0 ? h + c : h.slice(0, i) + c + h.slice(i) };
+})();
+/* ===== v66 · PANEL-EN-MANAGER-1219 · fase 1 (solo lectura) =====
+   Manager › «Panel», en paralelo al panel actual, con sus tres secciones:
+   · Chequeo: los de la semana (chequeo.proximo en la semana, o su periodo nuevo empezó en la semana = ya pasaron su chequeo) con los
+     7 pasos del panel (Lista del día, Periodo, Extracción, Revisión, Decisiones, Feedback y planeación, Planeación y envío).
+   · Evaluación inicial: nuevos ingresos (estado «ingreso» o alta / primer plan en los últimos 21 días) con los pasos del arranque
+     (Reporte 0, Planeación, Carga en ArtFitTrack, Alta en ArtFitTrack, Bienvenida, Listo).
+   · Reto: con el chequeo de inicio completo (formulario, fotos, peso y medidas, video; misma detección que v65) sale «listo para armar
+     su plan» y sigue los pasos de un nuevo ingreso; los demás, qué les falta.
+   Cada paso sale de aft (y de fittrack_chequeos para el reporte, solo lectura). Lo que el panel actual guarda fuera de aft (Firestore:
+   sesiones, perfiles, ingreso, planeacion) sale como «sin dato en ArtFitTrack» hasta que exista el espejo aft/coach/panel/<nip>:
+   aft/coach/panel/<nip>/<fecha>/pasos/<clave> = {ok: bool, en: ISO, det: texto} (fecha = la del chequeo; claves en PNL_ESPEJO).
+   Nada se escribe. */
+var PNL_ESPEJO = {   // de dónde sale cada dato en el panel actual (Firestore sesiones/<fecha>/alumnos/<hz>, ingreso/<hz>, planeacion/<hz>, perfiles/<hz>)
+  chequeo: { revision: 'sesiones.estado (pendiente / revisado / aprobado / enviado) y revisadoEn', decisiones: 'sesiones.decisiones (nivel, videos, planAccion, categoría) y decisionesListasEn', feedback: 'sesiones.estado aprobado + aprobadoEn, sesiones.feedback y sesiones.planeacion', carga7: 'sesiones.carga7 {harbiz (plan y agenda en ArtFitTrack), fittrack (reporte en Mis chequeos), verificacion, paso, plataforma} con ok/en/det', envio: 'sesiones.envio (estado ok, en): mensaje de WhatsApp enviado' },
+  ingreso: { reporte0: 'ingreso.estado aprobado + aprobadoEn (Reporte 0)', planeacion: 'planeacion.estado (aprobada | cargada | aft) + decididoEn / cargadaEn', cola: 'ingreso.auto.cola {ok, en} / auto.tomadoEn', bienvenida: 'ingreso.auto.whatsapp {ok, en} (+ PDF del filtro: filtroFarma.estado)', listo: 'ingreso.auto.estado completo + completoEn' },
+  farma: { ciclos: 'ciclos y analíticas por revisar (base farmacologia-1ecc0: control, estudios; hoy solo en la vista Farmacología)', finCiclo: 'fin de ciclo y carga del ciclo nuevo (pedidos 159/306: estado, en)', filtro192: 'filtro de uso de farmacología del chequeo (regla 192: filtroFarma.estado, aprobadoEn; datos/<id>/filtro_farma.json)', proceso: 'proceso de farmacología (etapa: registro, pago, entrega)' },
+  reto: { planeacion: 'planeación del reto aprobada (planeacion/<hz>.estado + decididoEn)', bienvenida: 'aviso / bienvenida del reto enviado (en)' }
+};
+S.PNL = S.PNL || { sec: 'chequeo', lunes: null, rep: {}, prox: {} };
+function pnlHoy() { return hoy() }
+function pnlSemana() { var L = S.PNL.lunes || lunesDe(pnlHoy()); return [L, sumaDias(L, 6)] }
+function pnlEsp(nip, f, k) { var P = ((S.C || {}).panel || {})[nip]; if (!P) return null; var x = (f && P[f] && P[f].pasos && P[f].pasos[k]) || (P.pasos && P.pasos[k]); return x && typeof x === 'object' ? x : null }
+function pnlRep(nip) {   // último reporte de fittrack_chequeos/<nipFT>/items (solo lectura, uno por alumno)
+  var R = S.PNL.rep; if (R[nip] !== undefined) return R[nip]; R[nip] = null;
+  var ft = typeof batFtNip === 'function' ? batFtNip(nip) : nip;
+  Promise.all([get('fittrack_chequeos/' + ft + '/items', '?orderBy=%22$key%22&limitToLast=2').catch(function () { return null }), get('fittrack_chequeos/proximo/' + ft).catch(function () { return null })]).then(function (r) {
+    var it = r[0] || {}, ks = Object.keys(it).sort(), u = ks.length ? it[ks[ks.length - 1]] : null;
+    R[nip] = { clave: ks[ks.length - 1] || null, item: u ? (u.item || u) : null, prox: r[1] || null }; S.PNL.n = (S.PNL.n || 0) + 1; clearTimeout(S.PNL.t); S.PNL.t = setTimeout(function () { if (S.v === 'mpanel') pintar() }, 120);
+  });
+  return null;
+}
+function pnlPlanDesde(nip, f) { var P = (S.planes || {})[nip] || {}, best = null; Object.keys(P).forEach(function (k) { var x = P[k] || {}; if (x.desde && x.desde >= sumaDias(f, -2) && (!best || x.desde < best.desde)) best = { id: k, desde: x.desde, hasta: x.hasta, n: x.n || x.nombre } }); return best }
+function pnlPlanes(nip) { var P = (S.planes || {})[nip] || {}; return Object.keys(P).map(function (k) { return Object.assign({ id: k }, P[k]) }).filter(function (x) { return x.desde }).sort(function (a, b) { return String(a.desde).localeCompare(String(b.desde)) }) }
+function pnlFechaChq(nip, L, D) {   // fecha del chequeo de esa semana, o null
+  var c = (S.A[nip] || {}).chequeo || {}, p = c.proximo, d = (c.periodo || {}).desde;
+  if (p && p >= L && p <= D) return p;
+  if (d && d >= L && d <= sumaDias(D, 1)) return d > D ? D : d;
+  var X = (S.CHQT || {})[nip]; if (X) { var f = Object.keys(X).filter(function (k) { return k >= L && k <= D }).sort().pop(); if (f) return f }
+  return null;
+}
+var PNL_OK = 'ok', PNL_NO = 'no', PNL_SD = 'sd', PNL_CUR = 'cur';
+function pnlPaso(k, t, st, det) { return { k: k, t: t, st: st, det: det || '' } }
+function pnlChequeo(nip, f) {
+  var a = S.A[nip] || {}, c = a.chequeo || {}, X = ((S.CHQT || {})[nip] || {})[f] || null, rp = pnlRep(nip), it = rp && rp.item, repEn = it && String(it.fecha || '').slice(0, 10);
+  var repOk = !!(it && repEn && repEn >= sumaDias(f, -3)), pl = pnlPlanDesde(nip, f), e = X ? rtEstado(nip, X) : null, P = [];
+  var esp = function (k) { var x = pnlEsp(nip, f, k); return x ? pnlPaso(k, '', x.ok ? PNL_OK : PNL_NO, (x.det || '') + (x.en ? ' · ' + fc(String(x.en).slice(0, 10)) : '')) : null };
+  P.push(pnlPaso('lista', 'Lista del día', PNL_OK, 'Chequeo ' + fc(f)));
+  P.push(pnlPaso('periodo', 'Periodo', (c.periodo && c.periodo.desde) ? PNL_OK : PNL_NO, c.periodo ? fc(c.periodo.desde) + ' – ' + fc(c.periodo.hasta) : 'sin periodo en aft/alumnos'));
+  if (X) P.push(pnlPaso('extraccion', 'Extracción', e.form && e.fotos && e.med ? PNL_OK : PNL_CUR, 'Desde la app: ' + [['form', 'formulario'], ['fotos', 'fotos'], ['med', 'peso y medidas']].map(function (z) { return (e[z[0]] ? '✓ ' : '○ ') + z[1] }).join(' · ')));
+  else P.push(pnlPaso('extraccion', 'Extracción', repOk ? PNL_OK : PNL_SD, repOk ? 'Hecha (hay reporte del periodo)' : 'El chequeo no llegó por la app: la extracción la hace el panel actual (Harbiz)'));
+  var rv = esp('revision'); P.push(rv ? (rv.t = 'Revisión', rv) : X && /revisado|entregado/.test(X.estado || '') ? pnlPaso('revision', 'Revisión', PNL_OK, 'Marcado ' + X.estado + ' en el Coach') : repOk ? pnlPaso('revision', 'Revisión', PNL_OK, 'Implícita: ya tiene reporte') : pnlPaso('revision', 'Revisión', PNL_SD, 'El estado revisado vive en el panel actual'));
+  var dc = esp('decisiones'); P.push(dc ? (dc.t = 'Decisiones', dc) : pnlPaso('decisiones', 'Decisiones', repOk ? PNL_OK : PNL_SD, repOk ? 'Implícitas en el reporte (nivel ' + (it.nivel || '—') + ', ' + (it.gestion || modTxt(a.mod)) + ')' : 'Nivel, videos y plan de acción viven en el panel actual'));
+  var fb = esp('feedback'); P.push(fb ? (fb.t = 'Feedback y planeación', fb) : pnlPaso('feedback', 'Feedback y planeación', repOk && pl ? PNL_OK : repOk || pl ? PNL_CUR : PNL_SD, [repOk ? '✓ feedback (reporte ' + (rp.clave || '') + ' del ' + fc(repEn) + ')' : '○ feedback sin dato', pl ? '✓ plan nuevo desde ' + fc(pl.desde) : '○ plan nuevo sin cargar'].join(' · ')));
+  var en = esp('envio'), c7 = esp('carga7'), proxN = c.proximo && c.proximo > f, vis = rp && rp.prox && rp.prox.estado;
+  var s7 = [pl ? '✓ plan en ArtFitTrack' : '○ plan', repOk ? '✓ reporte publicado' : '○ reporte', proxN ? '✓ próximo chequeo ' + fc(c.proximo) : '○ próximo chequeo', en ? (en.st === PNL_OK ? '✓ WhatsApp' : '○ WhatsApp') : '⦸ WhatsApp sin dato'];
+  P.push(c7 || en ? pnlPaso('envio', 'Planeación y envío', (c7 ? c7.st === PNL_OK : pl && repOk && proxN) && (!en || en.st === PNL_OK) ? PNL_OK : PNL_CUR, s7.join(' · ')) : pnlPaso('envio', 'Planeación y envío', pl && repOk && proxN ? PNL_OK : (pl || repOk) ? PNL_CUR : PNL_SD, s7.join(' · ') + (vis ? ' · app: ' + vis : '')));
+  return P;
+}
+function pnlIngreso(nip, ref) {
+  var a = S.A[nip] || {}, rp = pnlRep(nip), it = rp && rp.item, PL = pnlPlanes(nip), pl = PL[PL.length - 1], P = [], esp = function (k) { return pnlEsp(nip, ref, k) };
+  var r0 = esp('reporte0'), ok0 = r0 ? !!r0.ok : !!(it && it.evaluacionInicial);
+  P.push(pnlPaso('reporte0', 'Reporte 0', r0 ? (r0.ok ? PNL_OK : PNL_NO) : ok0 ? PNL_OK : PNL_SD, ok0 ? 'Evaluación inicial publicada' + (it && it.fecha ? ' · ' + fc(String(it.fecha).slice(0, 10)) : '') : 'La aprobación del reporte 0 vive en el panel actual'));
+  var pa = esp('planeacion'); P.push(pnlPaso('planeacion', 'Planeación', pa ? (pa.ok ? PNL_OK : PNL_NO) : pl ? PNL_OK : PNL_SD, pl ? 'Plan «' + (pl.n || pl.nombre || pl.id) + '» desde ' + fc(pl.desde) : 'Sin plan en aft/planes'));
+  P.push(pnlPaso('carga', 'Carga en ArtFitTrack', pl ? PNL_OK : PNL_NO, pl ? 'Plan y agenda en ArtFitTrack' : 'Falta cargar su plan'));
+  var alta = a.estado && a.estado !== 'ingreso', acc = (S.ACC || {})[nip];
+  P.push(pnlPaso('alta', 'Alta en ArtFitTrack', alta ? PNL_OK : PNL_CUR, alta ? 'Activo' + (acc ? ' · ya entró a la app' : ' · aún no entra a la app') : 'Sigue como ingreso'));
+  var bv = esp('bienvenida'); P.push(pnlPaso('bienvenida', 'Bienvenida', bv ? (bv.ok ? PNL_OK : PNL_NO) : PNL_SD, bv ? (bv.det || 'Enviada') : 'El envío por WhatsApp vive en el panel actual'));
+  var ls = esp('listo'); var todo = P.every(function (x) { return x.st === PNL_OK });
+  P.push(pnlPaso('listo', 'Listo', ls ? (ls.ok ? PNL_OK : PNL_NO) : todo ? PNL_OK : P.some(function (x) { return x.st === PNL_SD }) ? PNL_SD : PNL_CUR, todo ? 'Arranque completo' : 'Falta lo marcado'));
+  return P;
+}
+function pnlReto(nip) {
+  var X = (S.CHQT || {})[nip] || {}, fs = Object.keys(X).sort(), f = fs[fs.length - 1], c = f ? X[f] : null, e = rtEstado(nip, c || {}), P = [];
+  P.push(pnlPaso('inicio', 'Chequeo de inicio', c ? (e.n === 4 ? PNL_OK : PNL_CUR) : PNL_NO, c ? [['form', 'formulario'], ['fotos', 'fotos'], ['med', 'peso y medidas'], ['video', 'video']].map(function (z) { return (e[z[0]] ? '✓ ' : '○ ') + z[1] }).join(' · ') : 'Aún no envía su chequeo'));
+  if (c && e.n === 4) P = P.concat(pnlIngreso(nip, f).filter(function (x) { return x.k !== 'reporte0' }));
+  return { pasos: P, f: f, completo: !!(c && e.n === 4), e: e, c: c };
+}
+function pnlActual(P) { for (var i = 0; i < P.length; i++) if (P[i].st !== PNL_OK) return P[i]; return null }
+function pnlFila(nip, P, extra, f) {
+  var a = S.A[nip] || {}, cur = pnlActual(P), ICO = { ok: '✓', no: '·', sd: '⦸', cur: '●' };
+  var sig = cur ? (cur.st === PNL_SD ? 'Paso ' + cur.t + ': sin dato en ArtFitTrack' : 'Sigue: ' + cur.t) : '✅ Todo listo';
+  return '<div class="pnlr" data-abrir="' + esc(nip) + '" data-fta="chq"><div class="pnlh"><div><b>' + esc(a.nombre || nip) + '</b><div class="tiny">NIP ' + esc(nip) + ' · ' + esc(modTxt(a.mod)) + (f ? ' · ' + esc(fc(f)) : '') + (extra ? ' · ' + extra : '') + '</div></div><span class="pnls ' + (cur ? cur.st : 'ok') + '">' + esc(sig) + '</span></div>' +
+    '<div class="pnlp">' + P.map(function (x, i) { return '<div class="pnlk ' + x.st + '" title="' + esc(x.t + (x.st === PNL_SD ? ' · sin dato en ArtFitTrack' : '') + (x.det ? ': ' + x.det : '')) + '"><i>' + ICO[x.st] + '</i><span>' + (i + 1) + '. ' + esc(x.t) + '</span><small>' + esc(x.st === PNL_SD ? 'sin dato en ArtFitTrack' : x.det) + '</small></div>' }).join('') + '</div></div>';
+}
+function pnlFarmaCarga() {
+  if (S.PNL.farma !== undefined) return S.PNL.farma; S.PNL.farma = null;
+  get('fittrack_farma').then(function (x) { S.PNL.farma = x || {}; if (S.v === 'mpanel') pintar() }).catch(function (e) { S.PNL.farma = { __err: (e && e.message) || 'error' }; if (S.v === 'mpanel') pintar() });
+  return null;
+}
+function pnlFarmaNips() {   // alumnos de ArtFitTrack con farmacología: aft/alumnos.farma o fittrack_farma/<nip>.activo
+  var F = S.PNL.farma || {}, inv = {}; Object.keys(S.A || {}).forEach(function (k) { inv[typeof batFtNip === 'function' ? batFtNip(k) : k] = k });
+  var M = {}; Object.keys(S.A || {}).forEach(function (k) { var a = S.A[k]; if (a && a.nombre && a.estado !== 'baja' && a.farma) M[k] = 1 });
+  Object.keys(F).forEach(function (ft) { var x = F[ft]; if (x && x.activo) { var k = S.A[ft] ? ft : inv[ft]; if (k && S.A[k] && S.A[k].estado !== 'baja') M[k] = 1 } });
+  return Object.keys(M).sort(function (x, y) { return String(nombre(x)).localeCompare(String(nombre(y)), 'es') });
+}
+function pnlFarma(nip) {
+  var F = S.PNL.farma || {}, ft = typeof batFtNip === 'function' ? batFtNip(nip) : nip, x = F[nip] || F[ft] || null, a = S.A[nip] || {}, P = [], esp = function (k) { return pnlEsp(nip, null, k) };
+  P.push(pnlPaso('registro', 'Registrado', x && x.activo ? PNL_OK : a.farma ? PNL_CUR : PNL_NO, x && x.activo ? 'Pestaña de farmacología activa en su app' + (x.desde ? ' desde ' + fc(String(x.desde).slice(0, 10)) : '') : a.farma ? 'Marcado con farmacología en ArtFitTrack; sin pestaña activa en su app' : 'Sin registro'));
+  var pg = x && x.pagos ? Object.keys(x.pagos).length : 0;
+  P.push(pnlPaso('pagos', 'Pagos', pg ? PNL_OK : PNL_SD, pg ? pg + ' semana(s) con pago registrado' : 'Sin pagos registrados en fittrack_farma'));
+  ['ciclos', 'finCiclo', 'filtro192'].forEach(function (k) { var e = esp(k), t = { ciclos: 'Ciclos y estudios', finCiclo: 'Fin y carga de ciclo', filtro192: 'Filtro del chequeo (192)' }[k];
+    P.push(e ? pnlPaso(k, t, e.ok ? PNL_OK : PNL_NO, e.det || '') : pnlPaso(k, t, PNL_SD, k === 'ciclos' ? 'Se revisan en Farmacología (base propia)' : 'Vive en el panel actual')) });
+  return P;
+}
+function vMPanel() {
+  rtCarga();
+  var sec = S.PNL.sec || 'chequeo', W = pnlSemana(), L = W[0], D = W[1], act = Object.keys(S.A || {}).filter(function (k) { var a = S.A[k]; return a && a.nombre && a.estado !== 'baja' });
+  var chq = act.filter(function (k) { return S.A[k].estado !== 'ingreso' && S.A[k].mod !== 'reto' }).map(function (k) { return [k, pnlFechaChq(k, L, D)] }).filter(function (x) { return x[1] }).sort(function (x, y) { return x[1].localeCompare(y[1]) || String(nombre(x[0])).localeCompare(String(nombre(y[0])), 'es') });
+  var lim = sumaDias(pnlHoy(), -21), ing = act.filter(function (k) { var a = S.A[k]; if (a.mod === 'reto') return false; if (a.estado === 'ingreso') return true; var PL = pnlPlanes(k); return (a.alta && a.alta >= lim) || (PL.length === 1 && PL[0].desde >= lim && !/^hz/.test(PL[0].id)) });
+  var ret = act.filter(function (k) { var a = S.A[k]; return a.mod === 'reto' || (a.reto && typeof a.reto === 'object' && a.retoTipo) });
+  var R = ret.map(function (k) { return [k, pnlReto(k)] }).sort(function (x, y) { return (y[1].completo ? 1 : 0) - (x[1].completo ? 1 : 0) || y[1].e.n - x[1].e.n || String(nombre(x[0])).localeCompare(String(nombre(y[0])), 'es') });
+  pnlFarmaCarga();
+  var tab = function (k, t, n) { return '<button class="btn sm ' + (sec === k ? 'pri' : 'gh') + '" data-act="pnlSec" data-v="' + k + '">' + t + ' <span class="n">' + n + '</span></button>' };
+  var h = ph('Panel', '<button class="btn gh" data-ir="manager">‹ Manager</button>') +
+    '<div class="tiny" style="margin:-6px 0 10px">En paralelo al panel actual (fase 1, solo lectura). Cada paso sale de ArtFitTrack; ⦸ = el dato todavía vive solo en el panel actual.</div>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' + tab('chequeo', '📋 Chequeo', chq.length) + tab('ingreso', '🆕 Evaluación inicial', ing.length) + tab('reto', '🏁 Reto', R.filter(function (x) { return x[1].completo }).length + '/' + R.length) + tab('farma', '💊 Farmacología', S.PNL.farma ? pnlFarmaNips().length : '…') + '</div>';
+  if (sec === 'chequeo') {
+    h += '<div class="card"><div class="row sp" style="gap:8px;flex-wrap:wrap"><div class="row" style="gap:6px"><button class="btn sm gh" data-act="pnlSem" data-v="-7" aria-label="Semana anterior">‹</button><b>Semana del ' + esc(fc(L)) + ' al ' + esc(fc(D)) + '</b><button class="btn sm gh" data-act="pnlSem" data-v="7" aria-label="Semana siguiente">›</button>' + (L !== lunesDe(pnlHoy()) ? '<button class="btn sm gh" data-act="pnlSem" data-v="0">Esta semana</button>' : '') + '</div><span class="tiny">' + chq.length + ' alumnos</span></div>' +
+      (chq.length ? chq.map(function (x) { return pnlFila(x[0], pnlChequeo(x[0], x[1]), '', x[1]) }).join('') : '<div class="muted small" style="margin-top:8px">Nadie con chequeo en esta semana.</div>') + '</div>';
+  } else if (sec === 'ingreso') {
+    h += '<div class="card"><h3>🆕 Evaluación inicial</h3><div class="tiny" style="margin-bottom:6px">Nuevos ingresos: estado «ingreso», o alta o primer plan en los últimos 21 días.</div>' + (ing.length ? ing.map(function (k) { return pnlFila(k, pnlIngreso(k, null), S.A[k].estado === 'ingreso' ? 'ingreso' : '') }).join('') : '<div class="muted small">Sin nuevos ingresos.</div>') + '</div>';
+  } else if (sec === 'farma') {
+    var FF = S.PNL.farma, FN = FF && !FF.__err ? pnlFarmaNips() : [];
+    h += '<div class="card"><div class="row sp" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">💊 Farmacología</h3><button class="btn sm" data-ir="farma">Abrir Farmacología (ciclos, estudios y buscador) ›</button></div><div class="tiny" style="margin:4px 0 6px">Lo que hay en ArtFitTrack (aft/alumnos.farma y fittrack_farma, solo lectura). Ciclos, analíticas, fin y carga de ciclo se trabajan en Farmacología, que tiene su propio buscador.</div>' +
+      (FF === null ? '<div class="muted small">Leyendo fittrack_farma…</div>' : FF.__err ? '<div class="warn small">No pude leer fittrack_farma: ' + esc(FF.__err) + '</div>' : FN.length ? FN.map(function (k) { return pnlFila(k, pnlFarma(k), '') }).join('') : '<div class="muted small">Nadie con farmacología en ArtFitTrack.</div>') + '</div>';
+  } else {
+    var T = S.CHQT;
+    h += '<div class="card"><h3>🏁 Reto</h3><div class="tiny" style="margin-bottom:6px">Con su chequeo de inicio completo (formulario, fotos, peso y medidas, video) sale listo para armarle su plan, como a un nuevo ingreso.</div>' +
+      (T === null || T === undefined ? '<div class="muted small">Leyendo los chequeos enviados…</div>' : T.__err ? '<div class="warn small">No pude leer aft/chequeos: ' + esc(T.__err) + '</div>' :
+        (R.length ? R.map(function (x) { return pnlFila(x[0], x[1].pasos, x[1].completo ? '<b style="color:#11663F">listo para armar su plan</b>' : '', x[1].f) }).join('') : '<div class="muted small">Nadie en el reto.</div>')) + '</div>';
+  }
+  h += '<details class="card"><summary><b>Lo que falta espejar a aft/coach/panel/&lt;nip&gt;</b> (para la fase 2)</summary><div class="small" style="margin-top:6px">Formato: <code>aft/coach/panel/&lt;nip&gt;/&lt;fecha&gt;/pasos/&lt;clave&gt; = {ok, en, det}</code></div>' +
+    Object.keys(PNL_ESPEJO).map(function (s) { return '<div class="cap" style="margin-top:8px">' + esc(s) + '</div><ul class="small" style="margin:4px 0 0 18px;padding:0">' + Object.keys(PNL_ESPEJO[s]).map(function (k) { return '<li><code>' + esc(k) + '</code>: ' + esc(PNL_ESPEJO[s][k]) + '</li>' }).join('') + '</ul>' }).join('') + '</details>';
+  return h;
+}
+VIEWS.mpanel = vMPanel;
+ACT.pnlSec = function (el) { S.PNL.sec = el.dataset.v; pintar() };
+ACT.pnlSem = function (el) { var v = +el.dataset.v; S.PNL.lunes = v ? sumaDias(pnlSemana()[0], v) : null; pintar() };
+(function () {
+  var _vm = vManager; vManager = function () { var h = _vm.apply(this, arguments); return h.replace('<button class="btn" data-ir="mlista">', '<button class="btn" data-ir="mpanel">🧭 Panel</button> <button class="btn" data-ir="mlista">') };
+  VIEWS.manager = vManager;
+  try { if (typeof SUB_DE === 'object') { SUB_DE.mpanel = SUB_DE.mlista || 'manager' } } catch (e) {}
+  var st = document.createElement('style');
+  st.textContent = '.pnlr{border-top:1px solid #EEF0F2;padding:10px 0;cursor:pointer}.pnlr:first-of-type{border-top:0}.pnlh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}' +
+    '.pnls{font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap}.pnls.ok{background:#E3F6EC;color:#11663F}.pnls.cur{background:#FFF4DB;color:#8A5A00}.pnls.no{background:#FDECEC;color:#A12A2A}.pnls.sd{background:#F2F4F5;color:#5E6B70;border:1px dashed #B9C3C7}' +
+    '.pnlp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}.pnlk{border-radius:10px;padding:6px 8px;font-size:12px;background:#F7F9FA;border:1px solid #EEF0F2;min-width:0}.pnlk i{font-style:normal;font-weight:800;margin-right:4px}.pnlk span{font-weight:700}.pnlk small{display:block;color:#5E6B70;font-size:11px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere}' +
+    '.pnlk.ok{background:#EEF9F3;border-color:#CDEBD9}.pnlk.ok i{color:#11663F}.pnlk.cur{background:#FFF8E8;border-color:#F3DFAE}.pnlk.cur i{color:#B07400}.pnlk.no{background:#FDF3F3;border-color:#F2D0D0}.pnlk.no i{color:#A12A2A}.pnlk.sd{background:#fff;border:1px dashed #C5CED2;color:#5E6B70}' +
+    '@media(max-width:600px){.pnlp{grid-template-columns:repeat(2,minmax(0,1fr))}}';
+  document.head.appendChild(st);
+})();
 
 aftConSesion(arrancar);
 </script>
