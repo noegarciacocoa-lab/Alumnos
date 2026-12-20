@@ -1120,7 +1120,7 @@ function reporteHTML(nip){var a=S.A[nip],e=(S.C.evaluacion||{})[nip]||{},sp=semP
 ACT.imprime=function(){if(window.__MAQ)return aviso('En el Coach real se descarga el PDF');try{window.print()}catch(e){aviso('No se pudo abrir la impresión',1)}};
 
 /* ===== Ficha del alumno (como Harbiz: riel a la izquierda) ===== */
-var FT=[['plan','Planificación','Calendario del plan: crea, mueve, edita y borra tareas','plan'],['rend','Rendimiento','Propuesta, evaluación por día (9 barras) y aprobación','rend'],['reg','Registros','Todo lo registrado en el periodo del plan, día por día','reg'],
+var FT=[['plan','Planificación','Calendario del plan: crea, mueve, edita y borra tareas','plan'],['rend','Rendimiento','Propuesta, evaluación de la semana (9 barras) y aprobación','rend'],['reg','Registros','Todo lo registrado en el periodo del plan, día por día','reg'],
  ['info','Información','Datos, PAR-Q, formularios, plan, pagos e historial','info'],['nut','Nutrición','Plan de alimentación, comidas y opciones','nut'],['evo','Evolución','Actividad, progreso, medidas, fotos y logros','evo'],
  ['chq','Chequeos','Historial de chequeos y el próximo','chq'],['arch','Archivos','Guías y documentos que puede ver','arch'],['notas','Bitácora y notas','Sus mensajes y tus notas','notas'],['rep','Reporte','PDF del periodo, solo para ti','rep']];
 function ficha(){var nip=S.sel,a=S.A[nip]||{},e=(S.C.evaluacion||{})[nip]||{},p=plan(nip),sp=semPlan(nip),ft=S.ft||'plan';
@@ -2815,10 +2815,12 @@ function apCard(nip, a) {
   h += '<div class="tiny" style="margin:10px 0 2px">Toca cada ejercicio para cambiar su estado: 0 % → 50 % → 100 %</div>';
   c.dias.forEach(function (d) {
     var rev = d.it.filter(function (x) { return x.k != null }), fuera = d.it.filter(function (x) { return x.k == null });
-    h += '<div class="apd"><div class="apdh"><b>' + esc(d.dia[1]) + (d.nom ? ' <span class="tiny">· ' + esc(d.nom) + '</span>' : '') + '</b>' + (d.n ? '<span class="p ' + pc(d.pct) + '">' + d.pct + '% · ' + d.n + ' ej.</span>' : '<span class="p p-g">no cuenta</span>') + '</div>';
+    /* AP-FOLD-1220 (Noé 15:52): cada día se pliega y despliega; se recuerda cómo lo dejaste */
+    var _ak = (S.sel || '') + '|' + d.dia[1], _ab = (S.apAbiertos = S.apAbiertos || {})[_ak];
+    h += '<details class="apd apdd" data-apdia="' + esc(_ak) + '"' + (_ab ? ' open' : '') + '><summary class="apdh"><b>' + esc(d.dia[1]) + (d.nom ? ' <span class="tiny">· ' + esc(d.nom) + '</span>' : '') + '</b>' + (d.n ? '<span class="p ' + pc(d.pct) + '">' + d.pct + '% · ' + d.n + ' ej.</span>' : '<span class="p p-g">no cuenta</span>') + '</summary>';
     if (rev.length) h += '<div class="ap">' + rev.map(apIt).join('') + '</div>';
     if (fuera.length && c.fuente !== 'ft') h += '<details class="apx"><summary>' + fuera.length + ' sin revisión (no cuentan en el %)</summary>' + fuera.map(function (x) { return '<div class="apxi"><span>' + esc(x.n) + '</span><button class="btn sm gh" data-aprev="' + esc(apClave(x.n)) + '">＋ Revisar</button></div>' }).join('') + '</details>';
-    h += '</div>';
+    h += '</details>';
   });
   if (c.huerf.length) h += '<div class="apd"><div class="apdh"><b>' + (c.fuente === 'simple' ? 'Ejercicios en revisión' : 'Fuera de su rutina vigente') + '</b><span class="p p-g">' + (c.fuente === 'simple' ? 'promedio simple' : 'no cuentan en el %') + '</span></div><div class="ap">' + c.huerf.map(apIt).join('') + '</div></div>';
   if (!c.dias.length && !c.huerf.length) h += '<div class="muted small" style="margin-top:6px">Sin rutina vigente ni ejercicios en revisión.</div>';
@@ -11601,6 +11603,40 @@ aftConSesion(arrancar);
 (function(){ function med(){ try{ var h=0; ['.hz','.hm','.top','.mhead'].forEach(function(q){ var e=document.querySelector(q); if(e&&e.offsetParent!==null&&/sticky|fixed/.test(getComputedStyle(e).position)) h=Math.max(h,e.getBoundingClientRect().height); });
   var r=document.documentElement.style; r.setProperty('--evTop',Math.round(h)+'px'); var ev=document.querySelector('.g21 > div > .evw'); if(ev) r.setProperty('--evH',Math.round(ev.getBoundingClientRect().height)+'px'); }catch(e){} }
   window.addEventListener('resize',med); setInterval(med,1500); if(document.readyState!=='loading') med(); else document.addEventListener('DOMContentLoaded',med); })();
+</script>
+<style id="ap-fold-1220">
+.apdd > summary.apdh{cursor:pointer;list-style:none;padding:6px 0;position:relative;padding-right:26px}
+.apdd > summary.apdh::-webkit-details-marker{display:none}
+.apdd > summary.apdh::after{content:'▸';position:absolute;right:4px;top:6px;font-size:16px;color:var(--teal,#0891B2);transition:transform .15s}
+.apdd[open] > summary.apdh::after{transform:rotate(90deg)}
+</style>
+<script id="ap-fold-1220-js">
+document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classList||!d.classList.contains('apdd')) return; try{ (S.apAbiertos=S.apAbiertos||{})[d.getAttribute('data-apdia')]=d.open; }catch(x){} },true);
+</script>
+<script id="ev-semana-1220">
+/* EV-SEMANA-1220 (Noé 15:52): la evaluación del rendimiento es GENERAL de la semana (como en FitTrack Coach), no por día.
+   Se muestra y se guarda una sola evaluación por semana. Se guarda en el mismo lugar de antes (aft/coach/evaluacion/<nip>/semanas/<lunes>/<clave>),
+   con la clave del día que ya tenía esa semana (o «Lunes» si es nueva), así el promedio de la semana y la app del alumno siguen igual. */
+(function(){
+  if (typeof fRend !== 'function') return;
+  var _f = fRend;
+  fRend = function(nip, a){
+    try{
+      var L = (S.evSem && S.evSemNip === nip) ? S.evSem : lunesDe(hoy()), W = evDiasSemana(nip, L), d = null;
+      for (var j = EV_DIAS.length - 1; j >= 0; j--) if (W[EV_DIAS[j]]) { d = EV_DIAS[j]; break; }
+      if (S.evSemNip !== nip) { S.evBuf = null; }
+      S.evSem = L; S.evSemNip = nip; S.evDia = d || 'Lunes'; S.evDiaElegido = nip;
+      if (S.evBuf && S.evBuf.nip === nip && S.evBuf.sem === L && S.evBuf.dia !== S.evDia) S.evBuf = null;
+    }catch(e){}
+    var h = _f.apply(this, arguments);
+    try{
+      h = h.replace(/<div class="dias7">(?:<button[\s\S]*?<\/button>)*<\/div>/, '');
+      h = h.replace(/(<div class="cap">Evaluación del rendimiento · )[^<]*(<\/div>)/, function(m, x, y){ return x + 'semana del ' + esc(fc(S.evSem)) + y; });
+      h = h.replace('— por entrenamiento</b>', '— general de la semana</b>').replace(/Sin evaluación de este día\./g, 'Sin evaluación todavía.').replace(/Evaluar este día/g, 'Evaluar esta semana');
+    }catch(e){}
+    return h;
+  };
+})();
 </script>
 </body>
 </html>
