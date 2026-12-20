@@ -5166,7 +5166,7 @@ const TN={hoy:'Entrenamiento',dieta:'Dieta',car:'Cardio',pas:'Pasos'},TN_TX={hoy
 function kReal(k){return k>=1000&&typeof aftRealK==='function'?aftRealK(k):k}
 function esAtrasado(k){k=kReal(k);if(k>=HOY)return false;if(k<HOY-1)return true;return new Date().getHours()>=6}
 function lunesDe(k){k=kReal(k);const w=DIAS[k].dt.getDay();return k-((w+6)%7)}
-function mismaSemana(k){return !!DIAS[kReal(k)]&&lunesDe(k)===lunesDe(HOY)}
+function mismaSemana(k){if(!DIAS[kReal(k)])return false;if(lunesDe(k)===lunesDe(HOY))return true;/* LUNES-FINDE-1220 (Noé 15:07): el sábado y el domingo también se puede adelantar el lunes siguiente */const w=DIAS[kReal(HOY)].dt.getDay(),kr=kReal(k);return (w===6||w===0)&&lunesDe(k)===kr&&kr===lunesDe(HOY)+7}
 function fISO(k){const dt=DIAS[kReal(k)].dt,z=new Date(dt.getTime()-dt.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)}
 function sexoM(){if(window.AFT&&AFT.listo&&typeof chqMujer==='function')return chqMujer();return (typeof sexo!=='undefined'?sexo:'m')!=='h'}
 function regHayBit(k){/* ¿ya avisó ese día? comentario en sus registros, día justificado o bitácora fechada ese día */const f=fISO(k),sd=st['dia'+k]||{},r=(window.AFT&&AFT.listo&&AFT.registros[f])||{};
