@@ -10558,7 +10558,7 @@ var BATAPP = (function(){
     '@keyframes f112k{0%,100%{opacity:.2}50%{opacity:1}}.f112-spark{animation:f112k .9s ease-in-out infinite}' +
     '@media (prefers-reduced-motion:reduce){.f112-wv,.f112-bub,.f112-shake,.f112-spark{animation:none}}';
   
-  return {batCard: batCard, apCard: apCard, periodo: periodo, semActual: semActual, css: css};
+  return {batCard: batCard, apCard: apCard, periodo: periodo, semActual: semActual, css: css, estTxt: function(e){ return T("f112_e_" + e); }};
 })();
 /* ===== v60 · BATERIA-REAL-1219 (Noé 22:18: «la batería no me cuadra, María la lleva impecable y tú muestras algo diferente») =====
    1) Ficha › Seguimiento: «🔋 Tu batería» y «📈 Aprovechamiento de tu fase» IGUALES a su app (fittrack-alumno12.html, F1.12/F1.13):
@@ -10640,6 +10640,73 @@ segCarga = function (nip) {
     if (h.indexOf('<table') < 0) h = h.replace(/<\/div>$/, '<div class="small muted">Su plan no tiene ejercicios de pesas con series y repeticiones (solo calentamiento, cardio o rutinas temporales), así que no hay propuestas.</div></div>');
     return aviso0 ? h.replace('<h3>📌 Propuestas de progresión</h3>', '<h3>📌 Propuestas de progresión</h3>' + aviso0) : h;
   };
+})();
+/* ===== v61 · BATERIA-UNICA-1219 (Noé 22:50, video de María: «¿por qué la batería no concuerda con lo de la barra?») =====
+   En todo el Coach «batería» = la del alumno (fittrack_bateria/<nip>.real, SOLO LECTURA). El número de cumplimiento (AFTF) ya no
+   se llama ni se dibuja como batería en ningún lugar.
+   1) Seguimiento: se quita la tarjeta «Cumplimiento de la semana» (barra con 66 · Media). Queda solo la batería real + aprovechamiento.
+   2) Tabla «Cumplimiento por semana»: columna «Batería» con el valor REAL de cada semana (serie semanal de la app) y su estado; sin dato «—».
+   3) Rejilla: cada tarjeta toma su altura (sin bloque oscuro vacío); en celular una debajo de otra.
+   4) Inicio (tabla, filtros «Sin energía» / «Reventada»), alertas y «Atención»: S.C.bateria[nip].bateria = batería real de la semana
+      (la última con dato, como la app). Para comparar (<10, <30, orden) cuenta como 0 cuando está en estrés o desbalance, así entra en
+      «Sin energía» y en la alerta; al mostrarse siempre sale el % real. «Reventada» = estado reventada de la app. */
+(function () {
+  try { var st = document.createElement('style'); st.textContent = '.batapp{align-items:start}.segt .bst{white-space:nowrap}'; document.head.appendChild(st) } catch (e) {}
+})();
+function batSemanaReal(R) { var S = (R && R.semanas) || []; for (var i = S.length - 1; i >= 0; i--) if (S[i].bateria != null) return S[i]; return null }
+function batValor(real, estado) {   // muestra el % real; en comparaciones numéricas, estrés/desbalance = 0
+  var bajo = estado === 'estres' || estado === 'desbalance' && real < 80, o = {};
+  o[Symbol.toPrimitive] = function (hint) { return hint === 'number' ? (bajo ? 0 : real) : real };
+  o.toString = function () { return String(real) };
+  return o;
+}
+/* 1) sin tarjeta de cumplimiento con barra */
+batCard = function (nip, R) { return batAppHtml(nip) };
+/* 2) columna Batería real por semana */
+(function () {
+  var _fs = fSeg;
+  fSeg = function (nip) {
+    var h = String(_fs.apply(this, arguments)).replace('<th>Carga (cumplim.)</th>', '<th>Batería</th>');
+    var D = (S.segD || {})[nip]; if (!D || D.cargando || D.err || h.indexOf('segt') < 0 || h.indexOf('<th>Batería</th>') < 0) return h;
+    var R = null; try { R = aftfRes(nip, D.ag, D.rg, D.desde, D.hasta, true, D.chq) } catch (e) {}
+    var W = (R && R.semanas) || [], Bq = batReal(nip), RR = Bq.B && Bq.B.real, M = {};
+    ((RR && RR.semanas) || []).forEach(function (w) { if (w.bateria != null) M[w.lunes] = w });
+    var i = 0, a = h.indexOf('<tbody>', h.indexOf('segt')), b = h.indexOf('</tbody>', a); if (a < 0 || b < 0) return h;
+    var cuerpo = h.slice(a, b).replace(/(<td><b>[^<]*<\/b><\/td>)<td class="small">[^<]*<\/td>/g, function (m, g) {
+      var s = W[i++], w = s && M[s.lunes], c;
+      if (Bq.cargando) c = '<span class="tiny">…</span>';
+      else if (!w) c = '—';
+      else c = '🔋 ' + Math.round(w.bateria) + ' % · ' + esc(String(BATAPP.estTxt(w.estado)).replace(/^\S+\s/, ''));
+      return g + '<td class="small bst">' + c + '</td>';
+    });
+    return h.slice(0, a) + cuerpo + h.slice(b);
+  };
+})();
+/* 4) batería real para Inicio, alertas y atención */
+function batTodasReal() {
+  if (S._batTodas) return; S._batTodas = 1;
+  var nips = Object.keys(S.C.bateria || {}).filter(function (k) { return S.A[k] && S.A[k].estado !== 'ingreso' }), i = 0, vivos = 0;
+  var aplica = function (nip) {
+    var B = (S.C.bateria || {})[nip]; if (!B) return; var D = (S.batR || {})[nip], R = D && D.B && D.B.real, w = batSemanaReal(R);
+    B.bateria = w ? batValor(Math.round(w.bateria), w.estado) : undefined;   /* undefined: sin dato no entra en alertas (null < 10 sería true) */
+    B.estado = w ? w.estado : null; B.reventada = !!(w && w.estado === 'reventada'); B.fuente = 'fittrack_bateria';
+  };
+  var sig = function () {
+    while (vivos < 6 && i < nips.length) {
+      (function (nip) {
+        vivos++; var D = batReal(nip), t0 = Date.now();
+        (function espera() { if (!D.cargando || Date.now() - t0 > 30000) { vivos--; aplica(nip); if (i >= nips.length && !vivos) { if (!document.querySelector('.modal.on')) pintar() } else sig() } else setTimeout(espera, 150) })();
+      })(nips[i++]);
+    }
+  };
+  nips.forEach(function (n) { var B = S.C.bateria[n]; if (B && B.cumplimientoCarga === undefined) B.cumplimientoCarga = typeof B.bateria === 'number' ? B.bateria : null; aplica(n) });   // al instante: la ya leída o «—», nunca el cumplimiento
+  nips = nips.filter(function (n) { var D = (S.batR || {})[n]; return !D || D.cargando || Date.now() - D.t >= 300000 });
+  if (!nips.length) return;
+  sig();
+}
+(function () {
+  var _ab = aftfBateria;
+  aftfBateria = function () { var r = _ab.apply(this, arguments); S._batTodas = 0; batTodasReal(); return r };
 })();
 
 aftConSesion(arrancar);
