@@ -10708,6 +10708,21 @@ function batTodasReal() {
   var _ab = aftfBateria;
   aftfBateria = function () { var r = _ab.apply(this, arguments); S._batTodas = 0; batTodasReal(); return r };
 })();
+/* ===== v62 · Seguimiento: semanas futuras = «próxima» (Noé 22:59); solo la semana actual dice «en curso» ===== */
+(function () {
+  var _fs = fSeg;
+  fSeg = function (nip) {
+    var h = String(_fs.apply(this, arguments)), D = (S.segD || {})[nip];
+    if (!D || D.cargando || D.err || h.indexOf('(en curso)') < 0) return h;
+    var R = null; try { R = aftfRes(nip, D.ag, D.rg, D.desde, D.hasta, true, D.chq) } catch (e) {}
+    var W = (R && R.semanas) || [], L = lunesDe(hoy()), i = 0, a = h.indexOf('<tbody>', h.indexOf('segt')), b = h.indexOf('</tbody>', a); if (a < 0 || b < 0) return h;
+    var c = h.slice(a, b).replace(/<tr><td class="small" style="white-space:nowrap">([^<]*)( <span class="tiny">\(en curso\)<\/span>)?<\/td>/g, function (m, f, ec) {
+      var s = W[i++]; if (!ec || !s || s.lunes <= L) return m;
+      return '<tr class="segfut"><td class="small" style="white-space:nowrap">' + f + ' <span class="tiny">próxima</span></td>';
+    });
+    return h.slice(0, a) + c + h.slice(b);
+  };
+})();
 
 aftConSesion(arrancar);
 </script>
