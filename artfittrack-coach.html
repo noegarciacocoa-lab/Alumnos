@@ -11139,6 +11139,65 @@ ACT.pnlSem = function (el) { var v = +el.dataset.v; S.PNL.lunes = v ? sumaDias(p
     '@media(max-width:600px){.pnlp{grid-template-columns:repeat(2,minmax(0,1fr))}}';
   document.head.appendChild(st);
 })();
+/* ===== v67 · NUEVO-INGRESO-AFT-1220 (Noé 20 dic: los nuevos ingresos se dan de alta directo en ArtFitTrack, sin Harbiz) =====
+   Mis clientes › «Ingresos e invitaciones»: botón «＋ Nuevo ingreso» (nombre, teléfono, email, género, idioma, fecha de inicio).
+   Al guardar: NIP de 4 dígitos libre (verificado contra aft/alumnos, fittrack_ingreso y fittrack_data/alumnos, solo lectura shallow,
+   justo antes de escribir) → aft/alumnos/<nip> = {nombre, perfil:{telefono,email,genero}, estado:'ingreso', mod:'gestion', idioma,
+   creadoEn, chequeo:{proximo, formulario:'ingreso_registro', tipo:'ingreso'}, pago:{precio8:2800}}; se relee para verificar.
+   Después muestra para copiar el NIP, su enlace a «Mi plan» y su enlace de pago. Cada tarjeta de ingreso tiene «🔗 Enlaces y NIP».
+   La invitación copiada ya usa mi-plan.html y el enlace de pago (antes fittrack-alumno12). */
+var ING_APP = 'https://noegarciacocoa-lab.github.io/Alumnos/mi-plan.html?nip=', ING_PAGO = 'https://buy.stripe.com/28EeV6bUT8Yj7N6ggqcbC00?client_reference_id=';
+function ingCopiar(t, msg) { try { if (typeof copia === 'function') return copia(t, msg) } catch (e) {} try { navigator.clipboard.writeText(t); aviso(msg || '✓ Copiado') } catch (e) { aviso('No pude copiar: selecciónalo a mano', 1) } }
+ACT.ingNuevo = function () {
+  var f0 = sumaDias(hoy(), 3);
+  modal('<h3>＋ Nuevo ingreso</h3><div class="tiny" style="margin:-4px 0 10px">Se da de alta directo en ArtFitTrack (sin Harbiz). Queda en «Ingresos» hasta que llene su formulario de registro y pague.</div>' +
+    '<div class="fg"><label class="f">Nombre completo<input id="inNom" autocomplete="off"></label>' +
+    '<label class="f">Teléfono (WhatsApp, con lada)<input id="inTel" inputmode="tel" placeholder="+52 614 000 0000"></label>' +
+    '<label class="f">Email<input id="inMail" type="email" inputmode="email"></label>' +
+    '<label class="f">Género<select id="inGen"><option value="">—</option><option value="mujer">Mujer</option><option value="hombre">Hombre</option></select></label>' +
+    '<label class="f">Idioma<select id="inIdi"><option value="es">Español</option><option value="en">Inglés</option></select></label>' +
+    '<label class="f">Fecha de inicio<input id="inIni" type="date" value="' + esc(f0) + '"></label></div>' +
+    '<div class="tiny" id="inMsg" style="margin-top:8px">El NIP se elige al guardar: libre en ArtFitTrack, ingresos y FitTrack.</div>' +
+    '<button class="btn pri big" style="margin-top:12px" data-act="ingGuardar">Guardar y crear NIP</button>', '520px');
+  setTimeout(function () { var i = document.getElementById('inNom'); if (i) i.focus() }, 50);
+};
+ACT.ingGuardar = function (el) {
+  var v = function (id) { return String((document.getElementById(id) || {}).value || '').trim() }, nom = v('inNom'), tel = v('inTel'), mail = v('inMail'), gen = v('inGen'), idi = v('inIdi') || 'es', ini = v('inIni') || sumaDias(hoy(), 3), m = document.getElementById('inMsg');
+  if (!nom) return aviso('Escribe el nombre', 1);
+  if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return aviso('Revisa el email', 1);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) return aviso('Revisa la fecha de inicio', 1);
+  el.disabled = true; if (m) m.textContent = 'Buscando un NIP libre…';
+  nipsOcupados().then(function (u) {
+    var n = genNip(u); if (!n) throw new Error('No encontré un NIP libre');
+    return get('aft/alumnos/' + n).then(function (x) {   // segunda verificación justo antes de escribir: nunca se pisa a nadie
+      if (x) throw new Error('El NIP ' + n + ' se acaba de ocupar; vuelve a guardar');
+      var perfil = { telefono: tel, email: mail, genero: gen }; Object.keys(perfil).forEach(function (k) { if (!perfil[k]) delete perfil[k] });
+      var o = { nombre: nom, perfil: perfil, estado: 'ingreso', mod: 'gestion', idioma: idi, creadoEn: ahora(), chequeo: { proximo: ini, formulario: 'ingreso_registro', tipo: 'ingreso' }, pago: { precio8: 2800 } };
+      return patch('aft/alumnos/' + n, o).then(function () { return get('aft/alumnos/' + n) }).then(function (r) {
+        if (!r || r.nombre !== nom || r.estado !== 'ingreso') throw new Error('Se guardó pero al releer no quedó igual; revisa la ficha del NIP ' + n);
+        S.A[n] = r; try { bit(n, 'alta', null, 'nuevo ingreso en ArtFitTrack') } catch (e) {}
+        return n;
+      });
+    });
+  }).then(function (n) { S.st = 'ingreso'; pintar(); ingEnlaces(n, true) }).catch(function (e) { el.disabled = false; if (m) m.textContent = e.message; aviso(e.message, 1) });
+};
+function ingTexto(n) { var a = S.A[n] || {}; return '¡Hola ' + String(a.nombre || '').split(' ')[0] + '! Ya está lista tu cuenta en ArtFitTrack.\nEntra aquí: ' + ING_APP + n + '\nTu NIP: ' + n + '\nAhí llenas tu formulario de registro. Tu pago: ' + ING_PAGO + n }
+function ingEnlaces(n, nuevo) {
+  var a = S.A[n] || {}, fila = function (t, val, k) { return '<label class="f">' + t + '<div class="row" style="gap:6px;flex-wrap:nowrap"><input readonly value="' + esc(val) + '" style="flex:1;min-width:0' + (k === 'nip' ? ';font-weight:800;letter-spacing:.2em;font-size:18px' : '') + '"><button class="btn sm" data-act="ingCopia" data-v="' + esc(val) + '">📋 Copiar</button></div></label>' };
+  modal('<h3>' + (nuevo ? '✓ Nuevo ingreso creado' : '🔗 Enlaces y NIP') + ' · ' + esc(a.nombre || n) + '</h3>' + (nuevo ? '<div class="tiny" style="margin:-4px 0 10px">Ya está en «Ingresos». Mándale esto por WhatsApp.</div>' : '') +
+    '<div style="display:grid;gap:8px">' + fila('NIP', n, 'nip') + fila('Su enlace a ArtFitTrack', ING_APP + n) + fila('Enlace de pago', ING_PAGO + n) + '</div>' +
+    '<button class="btn pri" style="margin-top:12px" data-act="ingCopia" data-v="' + esc(ingTexto(n)) + '">📋 Copiar mensaje completo para WhatsApp</button>', '560px');
+}
+ACT.ingCopia = function (el) { ingCopiar(el.dataset.v, '✓ Copiado') };
+ACT.ingEnl = function (el) { ingEnlaces(el.dataset.nip, false) };
+ACT.copiaInv = function (el) { ingCopiar(ingTexto(el.dataset.nip), '✓ Invitación copiada para mandarla por WhatsApp') };
+(function () {
+  var _vi = vIngresos;
+  vIngresos = function (ks) {
+    var h = _vi.apply(this, arguments).replace(/<button class="btn sm" data-act="copiaInv" data-nip="(\d+)">📋 Copiar invitación<\/button>/g, '<button class="btn sm" data-act="copiaInv" data-nip="$1">📋 Copiar invitación</button><button class="btn sm gh" data-act="ingEnl" data-nip="$1">🔗 Enlaces y NIP</button>');
+    return '<div class="row" style="justify-content:flex-end;margin:0 0 10px"><button class="btn pri" data-act="ingNuevo">＋ Nuevo ingreso</button></div>' + h;
+  };
+})();
 
 aftConSesion(arrancar);
 </script>
