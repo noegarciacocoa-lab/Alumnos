@@ -11199,6 +11199,396 @@ ACT.copiaInv = function (el) { ingCopiar(ingTexto(el.dataset.nip), '✓ Invitaci
   };
 })();
 
+/* AFTB · BATERÍA = BALANCE ENERGÉTICO REAL, calculada EN VIVO desde aft/ (BAT-VIVO-1220, Noé 20 dic 03:45: «todo en tiempo real, ya sin Harbiz»).
+   Port 1:1 de motor/balance_real.py (calcular, causas_semana, estado/color de día y semana, aprovechamiento, estrés) y de
+   tools/f1_nodos.py (compacto_real + desglose_gasto), con los DÍAS armados de aft/ (registros, agenda, plan) vía AFTF.extraer.
+   PERFIL (fase, % planeado, mantenimiento, TMB/fórmula, peso), en este orden: aft/alumnos/<nip>/bateriaPerfil (lo escribe el Coach al
+   planear) → el último fittrack_bateria/<nip>.real publicado (solo SUS parámetros fijos del periodo; NUNCA se escribe) → aft/evolucion + plan.
+   Uso: AFTB.calcular({V, X, respaldo, hoy}) → {real (mismo formato que fittrack_bateria/<nip>.real), R} o {error}.
+   Mismas constantes que balance_real.py (si cambian allá, cambiarlas aquí). */
+(function (root) {
+  'use strict';
+  var VIDA_DIARIA = 1.15, PASO_KCAL_KG = 0.0005, MET_CARDIO = 6.0, PESAS_KCAL_MIN = 5.0, PESAS_MIN_DEF = 60, D_DEF = 15, S_DEF = 10;
+  var PISO = 80, TOPE = 120, DE_MIN = 25, DE_BAT = 85, DIA_VERDE = 10, DIA_NARANJA = 15, SEM_VERDE = 10, SEM_NARANJA = 15;
+  var GRASA_CARDIO = {f: 20, m: 12};
+  function pyRound(x, n) {   /* = round() de Python: usa el valor decimal EXACTO del double; mitades exactas al par */
+    n = n || 0; if (!isFinite(x)) return x; var neg = x < 0, a = Math.abs(x), s = a.toFixed(Math.min(100, n + 30));
+    var p = s.split('.'), ent = p[0], dec = (p[1] || ''), keep = dec.slice(0, n), tail = dec.slice(n);
+    var base = parseFloat(ent + (n ? '.' + keep : '')), m = Math.pow(10, n), up;
+    if (!tail.length || /^0*$/.test(tail)) up = false; else if (tail[0] > '5') up = true; else if (tail[0] < '5') up = false;
+    else if (/[1-9]/.test(tail.slice(1))) up = true; else { var last = Math.round(base * m) % 2; up = last === 1; }
+    var r = up ? Math.round(base * m + 1) / m : base; return neg ? -r : r; }
+  function r0(x) { return pyRound(x, 0); }
+  function r1(x) { return pyRound(x, 1); }
+  function sum(a) {   /* = sum() de Python 3.12+ (suma compensada de Neumaier) */
+    var s = 0, c = 0; for (var i = 0; i < a.length; i++) { var x = +a[i], t = s + x; if (Math.abs(s) >= Math.abs(x)) c += (s - t) + x; else c += (x - t) + s; s = t; } return s + c; }
+  function iso(d) { return d.toISOString().slice(0, 10); }
+  function dIso(s) { return new Date(s + 'T12:00:00Z'); }
+  function addDays(s, n) { var d = dIso(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
+  function lunesDe(s) { var d = dIso(s), w = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - w); return iso(d); }
+  function esHombre(sexo) { var s = String(sexo || '').toLowerCase(); return (s[0] === 'm' || s[0] === 'h') && s.indexOf('mu') !== 0; }
+
+  function basal(sexo, kg, cm, edad, grasa) {
+    if (grasa && grasa >= 3 && grasa <= 60) { var ffm = kg * (1 - grasa / 100); return [r0(370 + 21.6 * ffm), 'Katch-McArdle']; }
+    return [r0(10 * kg + 6.25 * cm - 5 * edad + (esHombre(sexo) ? 5 : -161)), 'Mifflin-St Jeor'];
+  }
+  function zona(fase, pct) {
+    if (fase === 'deficit') { var D = pct ? Math.abs(pct) : D_DEF; return [r0(100 - D), r0(100 - D) + 5]; }
+    if (fase === 'superavit') { var S = pct ? Math.abs(pct) : S_DEF; return [r0(100 + S) - 5, r0(100 + S)]; }
+    return [95, 105];
+  }
+  function fuera(b, z) { return (z[0] <= b && b <= z[1]) ? 0 : (b < z[0] ? z[0] - b : b - z[1]); }
+  function colorDia(b, z) { if (b == null) return 'gris'; b = r1(b); if (b < PISO || b > TOPE) return 'rojo'; var f = fuera(b, z); return f <= DIA_VERDE ? 'verde' : (f <= DIA_NARANJA ? 'naranja' : 'rojo'); }
+  function estadoSemana(b, z, fase) {
+    if (b == null) return 'sinDatos'; b = r1(b); var lo = z[0], hi = z[1];
+    if (fase === 'mantenimiento') { if (b < PISO || b > TOPE) return 'desbalance'; return fuera(b, z) <= SEM_VERDE ? 'enZona' : 'fueraFase'; }
+    if (b < PISO) return 'estres'; if (b > TOPE) return 'reventada';
+    if (fase === 'deficit' && b >= 98) return b <= 105 ? 'sinDeficit' : 'fueraFase';
+    if (fase === 'superavit' && b <= 102) return b >= 95 ? 'sinSuperavit' : 'fueraFase';
+    if (fuera(b, z) <= SEM_VERDE) return 'enZona';
+    if (fase === 'deficit') return b < lo ? 'masDeficit' : (b <= 105 ? 'sinDeficit' : 'fueraFase');
+    return b > hi ? 'masSuperavit' : (b >= 95 ? 'sinSuperavit' : 'fueraFase');
+  }
+  function colorSemana(b, z, estado) { if (b == null) return 'gris'; if (estado === 'enZona') return 'verde'; if (estado === 'estres' || estado === 'reventada' || estado === 'desbalance' || fuera(r1(b), z) > SEM_NARANJA) return 'rojo'; return 'naranja'; }
+  function gastoDia(p, pasos, cardioK, pesasMin, pesasK) {
+    var kg = p.kg, b = p.basal;
+    return {basal: r0(b * VIDA_DIARIA), pasos: r0((pasos || 0) * PASO_KCAL_KG * kg), cardio: r0(cardioK || 0),
+      pesas: pesasK != null ? r0(pesasK) : r0((pesasMin || 0) * PESAS_KCAL_MIN * kg / 70)};
+  }
+  function sumG(g) { return g.basal + g.pasos + g.cardio + g.pesas; }
+  function cardioCuenta(p) { if (String(p.fase || '') === 'superavit') return [true, 'superavit']; var g = p.grasa; if (g) { if (g < GRASA_CARDIO[esHombre(p.sexo) ? 'm' : 'f']) return [true, 'grasaBaja']; } return [false, null]; }
+  function cardioKcal(kcal, min, kg) { if (kcal) return +kcal; if (min) return +min * MET_CARDIO * 3.5 * (kg || 70) / 200; return 0; }
+
+  function bajo1218(xs) { var bs = xs.map(function (t) { return t[1].bateria; }).filter(function (b) { return b != null; }); return bs.length > 0 && sum(bs) / bs.length < 100; }
+  function causasSemana(xs, dias, estado, cc) {
+    var out = [], R = xs.map(function (t) { return [t[0], dias[t[0]] || {}]; });
+    var con = R.filter(function (t) { return t[1].consumo && t[1].plan; });
+    if (con.length) {
+      var c = sum(con.map(function (t) { return t[1].consumo; })) / con.length, p = sum(con.map(function (t) { return t[1].plan; })) / con.length;
+      if (Math.abs(c - p) >= 0.05 * p) out.push({k: 'comio', c: r0(c), p: r0(p), dif: r0(c - p)});
+      var ex = sum(R.map(function (t) { return t[1].extras || 0; })), nex = R.filter(function (t) { return t[1].extras; }).length;
+      if (ex >= 200) out.push({k: 'extras', e: r0(ex), n: nex});
+      var mx = null; con.forEach(function (t) { if (!mx || Math.abs(t[1].consumo - t[1].plan) / t[1].plan > Math.abs(mx[1].consumo - mx[1].plan) / mx[1].plan) mx = t; });
+      if (Math.abs(mx[1].consumo - mx[1].plan) >= 0.2 * mx[1].plan) out.push({k: 'dia', d: mx[0], c: r0(mx[1].consumo), p: r0(mx[1].plan)});
+    }
+    var lu = lunesDe(xs.map(function (t) { return t[0]; }).sort()[0]), fin = addDays(lu, 6);
+    var RW = Object.keys(dias).filter(function (d) { return lu <= d && d <= fin; }).map(function (d) { return [d, dias[d]]; });
+    var pp = sum(RW.map(function (t) { return t[1].pesas_prog || 0; })), ph = sum(RW.map(function (t) { return t[1].pesas_hechas || 0; }));
+    var cp = sum(RW.map(function (t) { return t[1].cardio_prog || 0; })), ch = sum(RW.map(function (t) { return t[1].cardio_hechos || 0; }));
+    var g = {k: 'gasto'}, n = 0;
+    if (pp && ph < pp) { g.ph = ph; g.pp = pp; n++; }
+    if (cp && ch < cp && cc) { g.ch = ch; g.cp = cp; n++; }
+    var pas = R.map(function (t) { return t[1].pasos; }).filter(Boolean), meta = null;
+    for (var i = 0; i < R.length; i++) if (R[i][1].pasos_meta) { meta = R[i][1].pasos_meta; break; }
+    if (meta && pas.length && sum(pas) / pas.length < 0.85 * meta) { g.pas = r0(sum(pas) / pas.length); g.meta = meta; n++; }
+    if (n && ['reventada', 'sinDeficit', 'masSuperavit', 'fueraFase', 'desbalance'].indexOf(estado) >= 0 && !((estado === 'fueraFase' || estado === 'desbalance') && bajo1218(xs))) out.push(g);
+    var sr = R.filter(function (t) { return !t[1].consumo; }).map(function (t) { return t[0]; });
+    if (sr.length) out.push({k: 'sinreg', n: sr.length, dias: sr.slice(0, 3)});
+    if (!out.length) out.push({k: 'gradual'});
+    return out.slice(0, 4);
+  }
+
+  /* = balance_real.calcular(perfil, dias) */
+  function calcularBR(perfil, dias) {
+    var p = Object.assign({}, perfil), k0 = Object.keys(dias).sort();
+    if (p.basalFijo) { p.basal = p.basalFijo; p.formula = p.formulaFija || 'Mifflin-St Jeor'; }
+    else { var bb = basal(p.sexo, p.kg, p.cm, p.edad, p.grasa); p.basal = bb[0]; p.formula = bb[1]; }
+    var ffm = p.grasa ? p.kg * (1 - p.grasa / 100) : null, z = zona(p.fase, p.pct);
+    var ccm = cardioCuenta(p), cdc = ccm[0], cdm = ccm[1];
+    var gd = function (pp, pa, ca, pe, pk) { return gastoDia(pp, pa, cdc ? ca : 0, pe, pk); };
+    var prog = p.programa || {}, pks = prog.pesas_kcal_ses;
+    var mp = sumG(gd(p, prog.pasos, (prog.cardio_kcal_sem || 0) / 7, (prog.pesas_min_sem || 0) / 7, pks ? (pks * (prog.pesas_ses_sem || 0) / 7) : null));
+    var k = (p.mant && mp) ? pyRound(p.mant / mp, 3) : 1.0;
+    var D = {};
+    k0.forEach(function (d) {
+      var x = dias[d]; if (x.viaje) return;
+      var g = gastoDia(p, x.pasos, x.cardio_kcal, x.pesas_min, x.pesas_kcal);
+      var gm = sumG(g) - (cdc ? 0 : g.cardio), gt = r0(gm * k), c = x.consumo;
+      var de = (c && ffm) ? r1((c - g.pesas - g.cardio) / ffm) : null;
+      D[d] = {consumo: c ? r0(c) : null, gasto: gt, gastoModelo: gm, partes: g, bateria: null, color: colorDia(null, z), de: de};
+    });
+    var S = {}; Object.keys(D).forEach(function (d) { var l = lunesDe(d); (S[l] = S[l] || []).push([d, D[d]]); });
+    var kc = prog.cardios_sem ? (prog.cardio_kcal_sem || 0) / prog.cardios_sem : 250;
+    var gProg = function (d) { var x = dias[d] || {}; return sumG(gd(p, x.pasos_meta != null ? x.pasos_meta : prog.pasos, (x.cardio_prog || 0) * kc, (x.pesas_prog || 0) * PESAS_MIN_DEF, pks ? ((x.pesas_prog || 0) * pks) : null)); };
+    var pl = Object.keys(D).map(function (d) { return (dias[d] || {}).plan; }).filter(Boolean), planProm = pl.length ? sum(pl) / pl.length : null;
+    var usaRef = !!p.mant && Object.keys(D).some(function (d) { return 'pesas_prog' in (dias[d] || {}); });
+    Object.keys(S).forEach(function (lun) {
+      var xs = S[lun], gp = sum(xs.map(function (t) { return t[1].gasto; })) / xs.length;
+      if (usaRef) {
+        var gReal = function (d, v) { var x = dias[d] || {}; if (!x.pasos_sinDato) return v.gastoModelo; return sumG(gd(p, x.pasos_meta != null ? x.pasos_meta : prog.pasos, x.cardio_kcal, x.pesas_min, x.pesas_kcal)); };
+        var dif = sum(xs.map(function (t) { return gReal(t[0], t[1]) - gProg(t[0]); })) / xs.length;
+        gp = p.mant + k * dif;
+      }
+      xs.forEach(function (t) {
+        var v = t[1]; v.gastoSemana = r0(gp);
+        if (v.consumo) { var pd = (dias[t[0]] || {}).plan, cc2 = (pd && planProm) ? v.consumo * (planProm / pd) : v.consumo, bf = 100 * cc2 / gp; v.bateria = r1(bf); v.color = colorDia(bf, z); }
+      });
+    });
+    var semanas = Object.keys(S).sort().map(function (lun) {
+      var xs = S[lun].slice().sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }), con = xs.map(function (t) { return t[1]; }).filter(function (v) { return v.consumo; });
+      var c = sum(con.map(function (v) { return v.consumo; })), g = usaRef ? sum(con.map(function (v) { return v.gastoSemana; })) : sum(con.map(function (v) { return v.gasto; }));
+      var b = g ? r1(100 * c / g) : null, des = con.map(function (v) { return v.de; }).filter(function (x) { return x != null; }), de = des.length ? r1(sum(des) / des.length) : null;
+      var bajos = con.filter(function (v) { return (v.bateria != null && v.bateria < PISO) || (v.de != null && v.de < DE_MIN && v.bateria != null && v.bateria < DE_BAT); }).length;
+      var promBajo = (b != null && b < PISO) || (de != null && de < DE_MIN && b != null && b < DE_BAT), es = estadoSemana(b, z, p.fase);
+      var enf = 0, exa = 0; for (var i = 0; i < 7; i++) { var dd = dias[addDays(lun, i)] || {}; if (dd.enfermo) enf++; if (dd.enfermoExacto) exa++; }
+      var just = ((enf >= 2 || exa >= 1) && es !== 'enZona' && es !== 'sinDatos') ? 'enfermedad' : null;
+      var cs = (es !== 'enZona' && es !== 'sinDatos') ? causasSemana(xs, dias, es, cdc) : [];
+      if (just) cs = ['🤒 Semana con enfermedad: comer y entrenar menos por estar enfermo no cuenta en contra ni como estrés metabólico.'].concat(cs.slice(0, 3));
+      var o = {lunes: lun, bateria: b, estado: es, color: colorSemana(b, z, es), de: de, diasBajos: bajos, causas: cs,
+        estresSemana: just ? null : (promBajo ? 'moderado' : (bajos ? 'leve' : null)),
+        motivoEstres: just ? null : ((b != null && b < PISO) ? 'bateria<80' : (promBajo ? 'DE<25' : null)),
+        dias: xs.map(function (t) { return t[0]; }), sinRegistro: xs.filter(function (t) { return !t[1].consumo; }).length,
+        kcalDia: {consumo: con.length ? r0(c / con.length) : null, gasto: con.length ? r0(g / con.length) : null}};
+      if (just) { o.justificada = just; o.diasEnfermo = enf; }
+      return o;
+    });
+    var flag = semanas.map(function (s) { return s.estresSemana === 'moderado'; });
+    semanas.forEach(function (s, i) { var seg = i > 0 && flag[i] && flag[i - 1], tres = flag[i] && sum(flag.slice(Math.max(0, i - 3), i + 1).map(Number)) >= 3; if (seg || tres) s.estresSemana = 'alto'; });
+    var exc = {}; Object.keys(D).forEach(function (d) { if ((dias[d] || {}).enfermo || D[d].enfermo) exc[d] = 1; });
+    semanas.forEach(function (s) { if (s.justificada === 'enfermedad') s.dias.forEach(function (d) { if (D[d]) exc[d] = 1; }); });
+    Object.keys(exc).forEach(function (d) { D[d].enfermo = true; });
+    var nexc = Object.keys(exc).length, tot = Object.keys(D).length - nexc, verdes = Object.keys(D).filter(function (d) { return D[d].color === 'verde' && !exc[d]; }).length;
+    var ap = tot ? r0(100 * verdes / tot) : null, nivel = ap == null ? null : (ap >= 85 ? 'Excelente' : ap >= 70 ? 'Bueno' : ap >= 50 ? 'Regular' : 'Comprometido');
+    var con2 = Object.keys(D).map(function (d) { return D[d]; }).filter(function (v) { return v.consumo; }), gk = usaRef ? 'gastoSemana' : 'gasto';
+    var gmL = Object.keys(D).map(function (d) { return D[d].gastoModelo; });
+    var calib = {mantPlan: p.mant || null, modeloProgramado: r0(mp), k: k, gastoModeloProm: gmL.length ? r0(sum(gmL) / gmL.length) : null,
+      nota: (p.mant && mp && Math.abs(mp - p.mant) / p.mant > 0.08) ? ('el gasto estimado con su actividad programada difiere del mantenimiento de su plan en ' + r0(100 * (mp - p.mant) / p.mant) + ' %: revisar factor/fórmula en el chequeo') : null,
+      cardioCuenta: cdc, cardioMotivo: cdm};
+    var pf = Object.keys(D).map(function (d) { return (dias[d] || {}).pesas_fuente; }).filter(Boolean);
+    calib.pesasFuente = pf.length ? ((pf.filter(function (x) { return x === 'reloj'; }).length * 2 >= pf.length) ? 'reloj' : (pks ? 'promedio' : 'estimado')) : null;
+    calib.pesasKcalSes = pks || null;
+    var just2 = semanas.filter(function (s) { return s.justificada; });
+    var apr = {pct: ap, nivel: nivel, diasEnZona: verdes, dias: tot, diasEnfermedad: nexc,
+      sinRegistro: Object.keys(D).filter(function (d) { return !D[d].consumo && !exc[d]; }).length,
+      promedio: con2.length ? r1(100 * sum(con2.map(function (v) { return v.consumo; })) / sum(con2.map(function (v) { return v[gk]; }))) : null,
+      kcalDia: con2.length ? {consumo: r0(sum(con2.map(function (v) { return v.consumo; })) / con2.length), gasto: r0(sum(con2.map(function (v) { return v[gk]; })) / con2.length)} : {},
+      semanasFuera: semanas.filter(function (s) { return s.estado !== 'enZona' && s.estado !== 'sinDatos' && !s.justificada; }).map(function (s) { return {lunes: s.lunes, estado: s.estado}; })};
+    if (just2.length) apr.semanasJustificadas = just2.map(function (s) { return {lunes: s.lunes, motivo: s.justificada}; });
+    var ord = ['leve', 'moderado', 'alto'], est = null; semanas.forEach(function (s) { if (s.estresSemana && (!est || ord.indexOf(s.estresSemana) > ord.indexOf(est))) est = s.estresSemana; });
+    return {perfil: {fase: p.fase, pct: p.pct == null ? null : p.pct, basal: p.basal, formula: p.formula, kg: p.kg, grasa: p.grasa == null ? null : p.grasa, mant: p.mant || null},
+      zona: z, calibracion: calib, dias: D, semanas: semanas, aprovechamiento: apr, estres: est};
+  }
+  function sugerencia(ap) { if (ap == null) return null; if (ap < 50) return 'repetir la fase antes de cambiar de estrategia (la ejecución no permitió ver el efecto del plan)'; if (ap < 70) return 'continuar la fase reforzando constancia; ajuste fino solo si el resultado no llega'; return 'el plan se ejecutó: decidir con el resultado (continuar, o ajustar si no respondió)'; }
+  function desgloseGasto(R, ds, gasto) {
+    var tmb = (R.perfil || {}).basal, cc = !!(R.calibracion || {}).cardioCuenta, P = ds.map(function (d) { return (R.dias[d] || {}).partes; }).filter(Boolean);
+    if (!(tmb && gasto && P.length)) return null; var n = P.length;
+    var pa = sum(P.map(function (x) { return x.pasos || 0; })) / n, pe = sum(P.map(function (x) { return x.pesas || 0; })) / n, ca = sum(P.map(function (x) { return x.cardio || 0; })) / n;
+    if (!(gasto / tmb >= 1.2 && gasto / tmb <= 4.0)) return null;
+    var dig = tmb * 0.15, act = dig + pa + pe + (cc ? ca : 0); if (act <= 0) return null;
+    var f = (gasto - tmb) / act, v = [tmb, dig * f, pa * f, pe * f].map(r0); v[1] += r0(gasto) - sum(v);
+    var c = cc ? r0(ca * f) : r0(ca); if (cc) v[1] -= c; return v.concat([c, cc ? 1 : 0]);
+  }
+  /* = f1_nodos.compacto_real (lo que leen la app y el Coach) */
+  function compacto(R) {
+    var out = {zona: R.zona, fase: R.perfil.fase, pct: R.perfil.pct != null ? R.perfil.pct : (R.perfil.fase === 'deficit' ? D_DEF : (R.perfil.fase === 'superavit' ? S_DEF : null)), mant: R.perfil.mant,   /* sin % en su plan: el que usa la zona (15 / 10), para que diga «Déficit 15 %» y no «Déficit %» */ dias: {}, semanas: [], aprovechamiento: R.aprovechamiento, estres: R.estres,
+      sugerencia: sugerencia(R.aprovechamiento.pct), calibracion: R.calibracion, formula: R.perfil.formula, v: 'F1.12-1210', vivo: 'AFTB-1220'};
+    Object.keys(R.dias).forEach(function (d) { var v = R.dias[d]; out.dias[d] = [v.consumo, v.gastoSemana == null ? null : v.gastoSemana, v.bateria, v.color]; });
+    out.semanas = R.semanas.map(function (s) { var o = {}; ['lunes', 'bateria', 'estado', 'color', 'causas', 'de', 'estresSemana', 'motivoEstres', 'sinRegistro', 'kcalDia'].forEach(function (k) { o[k] = s[k] === undefined ? null : s[k]; }); if (s.justificada) o.justificada = s.justificada; return o; });
+    try {
+      var con = Object.keys(R.dias).filter(function (d) { return R.dias[d].consumo; });
+      out.desglose = {tmb: R.perfil.basal, formula: R.perfil.formula, cardioMotivo: R.calibracion.cardioMotivo, pesasFuente: R.calibracion.pesasFuente, periodo: desgloseGasto(R, con, (R.aprovechamiento.kcalDia || {}).gasto)};
+      R.semanas.forEach(function (s, i) { var dd = s.dias.filter(function (d) { return (R.dias[d] || {}).consumo; }), g = desgloseGasto(R, dd, (s.kcalDia || {}).gasto); if (g) out.semanas[i].desglose = g; });
+    } catch (e) {}
+    return out;
+  }
+
+  /* ---------- datos desde aft/ ---------- */
+  function num(x) { var n = parseFloat(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? null : n; }
+  function ultimaMedida(V, campo) { var ev = ((V.evolucion || {}).medidas) || {}, ks = Object.keys(ev).sort().reverse(); for (var i = 0; i < ks.length; i++) { var m = ev[ks[i]] || {}, v = num(m[campo]); if (v) return [v, ks[i]]; } return [null, null]; }
+  function perfil(V, X, respaldo, hoy) {
+    var A = V.alumno || {}, BP = A.bateriaPerfil || {}, Rr = respaldo || {}, F = {}, falt = [];
+    var kgM = ultimaMedida(V, 'peso'), cmM = ultimaMedida(V, 'altura'), kg = num(BP.kg) || kgM[0], cm = num(BP.cm) || num((A.perfil || {}).estaturaCm) || cmM[0];
+    F.peso = BP.kg ? 'bateriaPerfil' : (kgM[1] ? 'evolucion ' + kgM[1] : null);
+    /* 7780-1220: sin perfil ni respaldo publicado → peso, estatura y fase de aft/alumnos y del plan (plan.fase / objetivo) */
+    if (!kg) { kg = num(A.peso) || num((A.perfil || {}).pesoKg) || num((A.perfil || {}).peso) || null; if (kg) F.peso = 'aft/alumnos'; }
+    if (!cm) cm = num(A.estatura) || num(A.estaturaCm) || null;
+    var plF = null, plP = null; Object.keys(V.planes || {}).forEach(function (k) { var q = V.planes[k] || {}, t = String(q.fase || (q.dieta || {}).fase || q.objetivo || (q.dieta || {}).objetivo || '').toLowerCase();
+      var f = /d[eé]ficit|defin|p[eé]rdida|bajar/.test(t) ? 'deficit' : /super[aá]vit|volumen|ganar|aumento/.test(t) ? 'superavit' : /manten/.test(t) ? 'mantenimiento' : null;
+      if (f) { plF = f; var m = t.match(/(\d{1,2})\s*%/); plP = num(q.pct) || num(q.fasePct) || num((q.dieta || {}).pct) || (m ? +m[1] : null); } });
+    var fase = BP.fase || Rr.fase || plF || null, pct = BP.pct != null ? num(BP.pct) : (Rr.pct != null ? num(Rr.pct) : (plF ? plP : null)), mant = num(BP.mant) || num(Rr.mant) || null;
+    var faseSup = false; if (!fase) { fase = 'mantenimiento'; faseSup = true; }
+    var tmb = num(BP.tmb) || num((Rr.desglose || {}).tmb) || null, formula = BP.formula || (Rr.desglose || {}).formula || Rr.formula || null;
+    var grasa = num(BP.grasa);
+    if (grasa == null && tmb && kg && /Katch/.test(String(formula))) { var ffm = (tmb - 370) / 21.6; grasa = r1(100 * (1 - ffm / kg)); F.grasa = 'de su TMB Katch-McArdle publicada'; }
+    if (fase === 'mantenimiento') pct = null;
+    F.fase = BP.fase ? 'bateriaPerfil' : (Rr.fase ? 'respaldo publicado' : (plF ? 'su plan' : (faseSup ? 'supuesta: mantenimiento (su plan no trae fase)' : null))); F.mant = BP.mant ? 'bateriaPerfil' : (Rr.mant ? 'respaldo publicado' : null);
+    var sexo = A.sexo || ((A.perfil || {}).genero), edad = num(A.edad) || num((A.perfil || {}).edad) || null; if (!A.nacimiento && (A.perfil || {}).nacimiento) A = Object.assign({}, A, {nacimiento: A.perfil.nacimiento});
+    if (!edad && A.nacimiento) { var e = Math.floor((dIso(hoy) - dIso(String(A.nacimiento).slice(0, 10))) / 864e5 / 365.25); if (e >= 12 && e <= 90) edad = e; }
+    if (!kg) falt.push('peso'); if (!fase) falt.push('fase'); if (!tmb && !(cm && edad && sexo)) falt.push('TMB (o estatura, edad y sexo)');
+    if (falt.length) return {error: 'faltan datos: ' + falt.join(', ')};
+    var prog = {pasos: null}, D = X.dias || [], mets = {};
+    D.forEach(function (d) { if (d.pasos && d.pasos.meta) mets[d.pasos.meta] = (mets[d.pasos.meta] || 0) + 1; });
+    var mk = Object.keys(mets).sort(function (a, b) { return mets[b] - mets[a]; })[0]; prog.pasos = mk ? +mk : 7000;
+    var desde = X._desde, hasta = X._hasta, en = D.filter(function (d) { return d.fecha >= desde && d.fecha <= hasta; });
+    var sem = Math.max(1, en.length / 7), w = en.filter(function (d) { return d.pesas; }).length, cs = sum(en.map(function (d) { return (d.cardio || []).length; }));
+    prog.pesas_min_sem = r0(PESAS_MIN_DEF * w / sem); prog.pesas_ses_sem = pyRound(w / sem, 2); prog.cardios_sem = pyRound(cs / sem, 2); prog.cardio_kcal_sem = r0(250 * cs / sem);
+    var pks = num(BP.pesasKcalSes) || num((Rr.calibracion || {}).pesasKcalSes); if (pks) prog.pesas_kcal_ses = pks;
+    return {sexo: sexo, edad: edad || 30, kg: kg, cm: cm || 165, grasa: grasa, fase: fase, pct: pct, mant: mant, basalFijo: tmb, formulaFija: formula, programa: prog, fuentes: F};
+  }
+  /* comidas libres del día (como cumplimiento.dias_dieta): agenda.cenaLibre / agenda.libre {comida}, plan.dieta.libres [{dia, comida}]
+     o la descripción del plan («La cena se reemplaza por una comida libre el sábado y el domingo») → nombres de comida en minúsculas */
+  var DSEM = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
+  function sinAc(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function libresDe(V, d) {
+    var out = [], ag = ((V.agenda || {})[d.fecha]) || {}, pl = ((V.planes || {})[d.plan]) || {}, Dt = pl.dieta || {}, w = DSEM[dIso(d.fecha).getUTCDay()];
+    if (ag.cenaLibre) out.push('cena'); if (ag.libre && ag.libre.comida) out.push(sinAc(ag.libre.comida));
+    (Array.isArray(Dt.libres) ? Dt.libres : []).forEach(function (l) { if (l && sinAc(l.dia).slice(0, 3) === w && l.comida) out.push(sinAc(l.comida)); });
+    var t = sinAc(Dt.desc), m = t.match(/(desayuno|comida|cena|colacion|snack)[^.\n*]{0,40}?comida libre([^.\n*]{0,60})/);
+    if (m) { var dias = m[2]; if (new RegExp('\\b' + ({dom: 'domingo', lun: 'lunes', mar: 'martes', mie: 'miercoles', jue: 'jueves', vie: 'viernes', sab: 'sabado'})[w]).test(dias)) out.push(m[1]); }
+    return out;
+  }
+  function diasDe(X, P, desde, hasta, V) {
+    var out = {}, kg = P.kg || 70; V = V || {};
+    (X.dias || []).forEach(function (d) {
+      if (d.fecha < desde || d.fecha > hasta) return;
+      var die = d.dieta, x = {consumo: null, pasos: 0, cardio_kcal: 0, pesas_min: 0, viaje: false, plan: null, extras: 0, pesas_prog: 0, pesas_hechas: 0, cardio_prog: 0, cardio_hechos: 0};
+      if (die) { if (die.kcalPlan) x.plan = +die.kcalPlan; var lib = 0, LB = libresDe(V, d); (die.porComida || []).forEach(function (c) { var nm = sinAc(c.comida); if (!c.kcal && (c.libre || LB.some(function (l) { return nm.indexOf(l) >= 0; }))) lib += +c.kcalPlan || 0; });   /* comida libre = lo de esa comida del plan (como cumplimiento.dias_dieta) */
+        if (die.registrada || die.kcalReg || lib) x.consumo = ((+die.kcalReg || 0) + lib) || null; x.extras = +die.kcalExtras || 0; }
+      if (d.pasos && d.pasos.pasos) { var np = +d.pasos.pasos; if (np >= 300 && np <= 99999) x.pasos = np; }   /* factor_actividad: MIN_TAREA 300 · MAX_PASOS_530 99,999 (más no es creíble) */
+      (d.cardio || []).forEach(function (c) { x.cardio_prog++; if (c.min || c.kcal) { x.cardio_kcal += cardioKcal(c.kcal, c.min, kg); x.cardio_hechos++; } });
+      if (d.pesas) { x.pesas_prog++; if ((d.tareas || []).some(function (t) { return t.tipo === 'pesas' && t.hecha; })) { x.pesas_min += PESAS_MIN_DEF; x.pesas_hechas++; } }
+      (d.entrenosExtra || []).forEach(function (e) { if (e.hecho) { x.pesas_min += PESAS_MIN_DEF; x.pesas_hechas++; } });
+      if (x.pesas_hechas) { if (P.programa.pesas_kcal_ses) { x.pesas_kcal = P.programa.pesas_kcal_ses * x.pesas_hechas; x.pesas_fuente = 'promedio'; } else x.pesas_fuente = 'estimado'; }
+      if (d.pesas && d.pesas.casaViaje === 'viaje') x.viaje = true;
+      if (d.nohice && /enferm/i.test(String(d.nohice.m || d.nohice.motivo || ''))) x.enfermo = true;
+      x.pasos_meta = (d.pasos && d.pasos.meta) || P.programa.pasos; x.pasos_sinDato = !x.pasos;
+      out[d.fecha] = x;
+    });
+    return out;
+  }
+  /* o.V = datos de aft del alumno (forma de AFTF: {nip, alumno, planes, agenda, registros, evolucion…}); o.X = AFTF.extraer(V) ya hecho (opcional);
+     o.respaldo = fittrack_bateria/<nip>.real (solo lectura); o.hoy = 'AAAA-MM-DD' */
+  function calcular(o) {
+    try {
+      var V = o.V || {}, hoy = o.hoy || iso(new Date()), X = o.X, Rr = o.respaldo || null;
+      if (root.AFTF && root.AFTF.normalizar && Object.keys(V).some(function (k) { return k.indexOf('aft/') === 0; })) V = root.AFTF.normalizar(V, o.nip || V.nip || null);
+      if (!X && root.AFTF && root.AFTF.extraer) X = root.AFTF.extraer(V, {hoy: hoy});
+      if (!X || !X.dias) return {error: 'sin días'};
+      var ayer = addDays(hoy, -1), ch = (V.alumno || {}).chequeo || {}, desde = null;
+      if (Rr && Rr.dias) desde = Object.keys(Rr.dias).sort()[0];
+      if (!desde && ch.periodo && ch.periodo.desde) desde = ch.periodo.desde;
+      if (!desde) desde = (X.periodo || {}).desde;
+      X._desde = desde; X._hasta = ayer;
+      var P = perfil(V, X, Rr, hoy); if (P.error) return {error: P.error};
+      var D = diasDe(X, P, desde, ayer, V); if (!Object.keys(D).length) return {error: 'sin días'};
+      var hechos = Object.keys(D).map(function (d) { return D[d].cardio_kcal; }).filter(Boolean);
+      if (hechos.length && P.programa.cardios_sem != null) P.programa.cardio_kcal_sem = r0(P.programa.cardios_sem * sum(hechos) / hechos.length);
+      if (!P.mant) { var pl = Object.keys(D).map(function (d) { return D[d].plan; }).filter(Boolean); if (pl.length) { var z = zona(P.fase, P.pct), f = P.fase === 'deficit' ? z[0] / 100 : (P.fase === 'superavit' ? z[1] / 100 : 1); P.mant = r0((sum(pl) / pl.length) / f); P.fuentes.mant = 'estimado: kcal de su plan'; } }
+      var R = calcularBR(P, D), C = compacto(R); C.fuentes = P.fuentes; C.desde = desde; C.hasta = ayer;
+      return {real: C, R: R, dias: D, perfil: P};
+    } catch (e) { return {error: 'cálculo: ' + (e && e.message || e)}; }
+  }
+  root.AFTB = {VERSION: 'AFTB-1220', calcular: calcular, calcularBR: calcularBR, compacto: compacto, zona: zona, basal: basal, estadoSemana: estadoSemana, colorDia: colorDia};
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== v68 · BAT-VIVO-1220 + CUMPL-SEM-1220 + LUNES-INICIO-1220 (Noé 20 dic 03:45–03:51: «todo debe actualizarse EN TIEMPO REAL, ya sin Harbiz») =====
+   1) Batería EN VIVO: al abrir (Inicio, Mis clientes, ficha) se calcula con comun/aft_bateria.js (AFTB = port 1:1 de motor/balance_real.py)
+      leyendo aft/agenda + aft/registros del periodo, aft/planes, aft/alumnos y aft/evolucion. fittrack_bateria/<nip>.real queda SOLO de
+      respaldo de lectura: da los parámetros fijos del periodo (fase, %, mantenimiento, TMB) y es lo que se muestra si el cálculo no puede
+      (con el motivo). Todo lo que ya leía S.batR[nip].B.real (ficha «Su batería», alertas, tabla del Inicio) recibe el resultado vivo.
+   2) Cumplimiento por semana (Noé 03:45: «porcentajes de cumplimiento de tareas»): al abrir la ficha › Seguimiento se guarda la foto de cada
+      semana CERRADA que aún no esté en aft/coach/cumplimientoSem/<nip>/<lunes> = {pct, porTarea:{pesas, cardio, dieta, pasos}, en, v}
+      (de AFTF: lo mismo que ve el alumno) y se muestra el historial por semana. (aprobacionSem sigue siendo la de la aprobación de ejercicios.)
+   3) Nuevo ingreso: la tarjeta de «Ingresos» y su ficha muestran «📅 Quiere iniciar: lun 4 ene» (aft/alumnos/<nip>.inicioDeseado, lo elige
+      el alumno en el calendario de su registro). */
+(function () {
+  if (typeof batReal !== 'function') return;
+  var _br = batReal;
+  S.batV = S.batV || {};
+  function batVivo(nip, D) {
+    var X = S.batV[nip]; if (X && (X.cargando || Date.now() - X.t < 300000)) return;
+    X = S.batV[nip] = { cargando: true, t: Date.now() };
+    var a = S.A[nip] || {}, resp = D.B && D.B.real, per = (a.chequeo || {}).periodo, p = (typeof planDe === 'function' ? planDe(nip, hoy()) : null) || (typeof plan === 'function' ? plan(nip) : null) || {};
+    var desde = (resp && resp.dias && Object.keys(resp.dias).sort()[0]) || (per && per.desde) || p.desde || sumaDias(hoy(), -55);
+    Promise.all([get('aft/agenda/' + nip, rango(desde, hoy())), get('aft/registros/' + nip, rango(desde, hoy())), get('aft/evolucion/' + nip).catch(function () { return null })]).then(function (r) {
+      var V = volcadoCoach(nip, r[0] || {}, r[1] || {}, {}); V.evolucion = r[2] || V.evolucion || {};
+      var o = window.AFTB ? AFTB.calcular({ V: V, respaldo: resp || null, hoy: hoy(), nip: nip }) : { error: 'no cargó aft_bateria.js' };
+      X.cargando = false; X.t = Date.now(); X.err = o.error || null;
+      if (o.real) { D.Bresp = D.Bresp || D.B || null; D.B = Object.assign({}, D.B || {}, { real: o.real, vivo: true, actualizado: ahora() }); D.vivoErr = null }
+      else D.vivoErr = o.error;
+      try { pintar() } catch (e) {}
+    }).catch(function (e) { X.cargando = false; X.t = Date.now(); X.err = (e && e.message) || 'sin lectura'; D.vivoErr = X.err; try { pintar() } catch (x) {} });
+  }
+  batReal = function (nip) {
+    var D = _br(nip);
+    if (!D.cargando && !D.err) batVivo(nip, D);
+    return D;
+  };
+  /* la nota de la ficha dice de dónde sale */
+  if (typeof batAppHtml === 'function') {
+    var _bah = batAppHtml;
+    batAppHtml = function (nip) {
+      var h = _bah(nip), D = (S.batR || {})[nip] || {};
+      if (D.B && D.B.vivo) h = h.replace(/Tal cual la ve en su app \(mismo cálculo y mismos datos: fittrack_bateria\/[^)]*\)?[^<]*/, 'Tal cual la ve en su app: calculada EN VIVO con lo que registró en ArtFitTrack (mismo cálculo que motor/balance_real.py) · ' + esc(String(D.B.actualizado || '').slice(11, 16)));
+      else if (D.vivoErr) h += '<div class="small muted">No se pudo calcular en vivo (' + esc(D.vivoErr) + '): se muestra el último respaldo publicado.</div>';
+      return h;
+    };
+  }
+})();
+
+/* ---------- 2) cumplimiento por semana ---------- */
+function cumplSemGuardar(nip, R) {
+  try {
+    var C = S.C || (S.C = {}), H = (C.cumplimientoSem = C.cumplimientoSem || {})[nip] = C.cumplimientoSem[nip] || {}, L = lunesDe(hoy());
+    (R.semanas || []).forEach(function (s) {
+      if (!s || !s.lunes || s.lunes >= L || !s.cerrada || H[s.lunes] || s.cumplimiento == null) return;
+      var pt = {}; ['pesas', 'cardio', 'dieta', 'pasos'].forEach(function (k) { var x = s[k] || {}, v = x.pct != null ? x.pct : (x.apego != null ? x.apego : x.pctComidas); if (v != null) pt[k] = v; });
+      var o = { pct: s.cumplimiento, porTarea: pt, en: ahora(), v: (window.AFTF && AFTF.VERSION_JS) || '' };
+      H[s.lunes] = o;
+      patch('aft/coach/cumplimientoSem/' + nip + '/' + s.lunes, o).catch(function (e) { delete H[s.lunes]; console.warn('cumplimientoSem', e) });
+    });
+  } catch (e) { console.warn('cumplimientoSem', e) }
+}
+function cumplSemHtml(nip, R) {
+  var H = ((S.C || {}).cumplimientoSem || {})[nip] || {}, L = lunesDe(hoy()), vivo = {};
+  (R.semanas || []).forEach(function (s) { if (s && s.lunes) vivo[s.lunes] = s.cumplimiento });
+  var ks = Object.keys(Object.assign({}, H, vivo)).sort();
+  if (!ks.length) return '';
+  return '<div class="card"><h3>📊 Cumplimiento de tareas por semana</h3><div class="evh">' + ks.map(function (k) {
+    var v = H[k] ? H[k].pct : vivo[k], abierta = k >= L;
+    return '<span class="p ' + pc(v) + '" title="' + (H[k] ? 'foto guardada ' + esc(String(H[k].en).slice(0, 10)) : (abierta ? 'semana en curso (en vivo)' : 'en vivo')) + '">' + esc(fc(k)) + ' · ' + (v == null ? '—' : v + '%') + (abierta ? ' ⏳' : '') + '</span>';
+  }).join(' ') + '</div><div class="tiny" style="margin-top:6px">Cada semana cerrada queda guardada en aft/coach/cumplimientoSem al abrir esta ficha; la semana en curso se calcula en vivo.</div></div>';
+}
+(function () {
+  if (typeof fSeg !== 'function') return;
+  var _fs = fSeg;
+  fSeg = function (nip) {
+    var h = _fs(nip), D = (S.segD || {})[nip];
+    if (D && !D.cargando && !D.err && typeof aftfRes === 'function') {
+      var R = aftfRes(nip, D.ag, D.rg, D.desde, D.hasta, true, D.chq);
+      if (R) { cumplSemGuardar(nip, R); var c = cumplSemHtml(nip, R); if (c) { var i = h.indexOf('<div class="card"><h3>Mapa de volumen'); h = i >= 0 ? h.slice(0, i) + c + h.slice(i) : h + c } }
+    }
+    return h;
+  };
+  /* el historial guardado se lee al arrancar (una vez) */
+  try { get('aft/coach/cumplimientoSem').then(function (r) { S.C = S.C || {}; S.C.cumplimientoSem = Object.assign(r || {}, S.C.cumplimientoSem || {}) }).catch(function () {}) } catch (e) {}
+})();
+
+/* ---------- 3) «Quiere iniciar» del nuevo ingreso ---------- */
+function inicioDeseadoTxt(nip) {
+  var a = S.A[nip] || {}, f = a.inicioDeseado; if (!/^\d{4}-\d\d-\d\d$/.test(String(f || ''))) return '';
+  var d = new Date(f + 'T12:00:00'), DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], MS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  return '📅 Quiere iniciar: ' + DS[d.getDay()] + ' ' + d.getDate() + ' ' + MS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '');
+}
+(function () {
+  if (typeof vIngresos === 'function') {
+    var _vi = vIngresos;
+    vIngresos = function () {
+      return _vi.apply(this, arguments).replace(/(<button class="btn sm gh" data-act="ingEnl" data-nip="(\d+)">🔗 Enlaces y NIP<\/button>)/g, function (m, b, nip) { var t = inicioDeseadoTxt(nip); return b + (t ? '<span class="p p-ok ing-ini" style="margin-left:6px">' + esc(t) + '</span>' : '') });
+    };
+  }
+  if (typeof ficha === 'function') {
+    var _fi = ficha;
+    ficha = function () {
+      var h = _fi.apply(this, arguments), t = inicioDeseadoTxt(S.sel);
+      if (!t) return h;
+      var tag = '<div class="card ing-ini-f" style="padding:10px 14px;margin-bottom:10px"><b>' + esc(t) + '</b> <span class="tiny">(lo eligió en su registro de nuevo ingreso)</span></div>';
+      var i = h.indexOf('<div class="card');
+      return i >= 0 ? h.slice(0, i) + tag + h.slice(i) : tag + h;
+    };
+  }
+})();
+
 aftConSesion(arrancar);
 </script>
 </body>

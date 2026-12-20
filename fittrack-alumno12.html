@@ -13213,10 +13213,13 @@ function r240Hoja(){
 /* MUDANZA-1218: alumnos mudados a ArtFitTrack registran en «Mi plan y registros» (aft/). */
 (function(){
   var _mpNip = null, _orig = ftModo, _mpPill = 'plan';
+  window.__aftMpPill = function(){ return _mpPill; };   /* ATRAS-1220 */
   /* INTEGRA-1219: con alumno mudado, «Entreno» abre el Entreno de ArtFitTrack dentro de Mi plan (no el registro viejo de FitTrack) */
   function mpPill(){ try{ var f = document.getElementById('mp-frame'); if (f && f.contentWindow) f.contentWindow.postMessage({ft: 'pill', pill: _mpPill}, '*'); }catch(e){} }
   window.addEventListener('message', function(ev){ var x = ev.data || {}; var f = document.getElementById('mp-frame'); if (!f || ev.source !== f.contentWindow) return;
     if (x.ft === 'listo' && x.origen === 'mi-plan') mpPill();
+    if ((x.ft === 'batVivo' || x.ft === 'bateria') && x.real && x.real.semanas) { try{ window.__aftBatVivo = {nip: currentAlumno, real: x.real}; if (typeof f1PintarBat === 'function') f1PintarBat(); }catch(e){} }   /* BAT-VIVO-1220: la batería calculada en vivo por Mi plan */
+    if (x.ft === 'batVivo' && x.error) { window.__aftBatErr = {nip: currentAlumno, txt: x.falta || ''}; window.__aftBatVivo = null; }   /* 7780-1220: no se pudo calcular → se dice qué falta */
     if (x.ft === 'bateria') { try{ f1BateriaHoja(); }catch(e){} }   /* BAT-REAL-1219: «ver ›» de la batería en Mi plan abre esta misma ventana */
     if (x.ft === 'modo' && /^(chq|nut|md|farma|rt)$/.test(String(x.m || ''))) { try{ ftModo(x.m); }catch(e){} } });
   ftModo = function(m){
@@ -13238,7 +13241,7 @@ function r240Hoja(){
     }
     return _orig(m);
   };
-  function quitar(){ var _eraMud = !!window.__aftMud; _mpNip = null; window.__aftMud = null; if (_eraMud) { try{ applyLang(); }catch(e){} } var b = document.getElementById('sw-mp'); if (b) b.style.display = 'none';
+  function quitar(){ var _eraMud = !!window.__aftMud; _mpNip = null; window.__aftMud = null; window.__aftBatVivo = null; if (_eraMud) { try{ applyLang(); }catch(e){} } var b = document.getElementById('sw-mp'); if (b) b.style.display = 'none';
     var f = document.getElementById('mp-frame'); if (f) f.removeAttribute('src'); var d = _device(); if (d) d.classList.remove('modo-mp'); }
   var _visto = null;
   setInterval(function(){
@@ -13278,10 +13281,80 @@ function r240Hoja(){
     return lim(_t0(k, vars));
   };
   try{ window.t = t; }catch(e){}
+  /* BAT-VIVO-1220: si Mi plan ya calculó la batería en vivo, la app madre usa ESA (tarjeta de Nutrición y ventana «Tu batería») */
+  function batV(){ try{ var v = window.__aftBatVivo; if (v && v.real && v.nip === currentAlumno && typeof _f1 !== 'undefined' && _f1) _f1.bat = Object.assign({}, _f1.bat || {}, {real: v.real, vivo: true}); }catch(e){} }
+  ['f1PintarBat', 'f1BateriaHoja'].forEach(function(n){ try{ var f0 = window[n]; if (typeof f0 === 'function') window[n] = function(){ batV(); return f0.apply(this, arguments); }; }catch(e){} });
+  try{ var _fbh = window.f1BateriaHoja; window.f1BateriaHoja = function(){ var e = window.__aftBatErr, v = window.__aftBatVivo;
+    if (e && e.nip === currentAlumno && e.txt && !(v && v.nip === currentAlumno)) { var m = document.createElement('div'); m.setAttribute('role', 'status'); m.textContent = '🔋 ' + e.txt;
+      m.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:99999;background:#0f5f5c;color:#fff;border-radius:12px;padding:12px 16px;font:600 14px/1.35 system-ui,sans-serif;max-width:88vw;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+      document.body.appendChild(m); setTimeout(function(){ m.remove(); }, 5000); return; }
+    return _fbh.apply(this, arguments); }; }catch(e){}
   /* BV-MUD-1219: bienvenida de los mudados y nuevos ingresos (desde el 19 dic todos van a ArtFitTrack): sin Harbiz, con las pestañas reales */
   try{ var _bp0 = _bvPantallas; _bvPantallas = function(){ var P = _bp0.apply(this, arguments); if (!mud()) return P; return P.map(function(x){ var y = {}; Object.keys(x).forEach(function(k){ var v = x[k]; y[k] = typeof v === 'string' ? lim(v) : (Array.isArray(v) ? v.map(function(z){ return typeof z === 'string' ? lim(z) : z; }) : v); }); return y; }); }; }catch(e){}
   try{ var _bt0 = bvTerminar; bvTerminar = function(){ if (mud()) { try{ Object.keys(_BV_TXT).forEach(function(k){ _BV_TXT[k] = lim(_BV_TXT[k]); }); _BV_TXT.plan = "Entendido: en «Mi plan y registros» voy a encontrar mi plan y mi agenda, y ahí registro todo el mismo día"; /* CHK-PLAN-1219 (Noé 00:24): aún no conoce la app → compromiso, no «ya revisé» */ }catch(e){} } return _bt0.apply(this, arguments); }; }catch(e){}
   try{ var _bc0 = bvCerrar; bvCerrar = function(){ var m = mud(); var r = _bc0.apply(this, arguments); if (m) { try{ ftModo('mp'); }catch(e){} } return r; }; }catch(e){}
+})();
+</script>
+<script id="aft-atras-js">
+/* ATRAS-1220 (Noé 04:34): el botón ATRÁS del celular regresa un nivel DENTRO de la app en vez de sacarla:
+   ventana/hoja abierta → lo de «Mi plan y registros» (le pregunta al iframe {ft:'atras'}) → pestaña principal → pantalla Rutina.
+   En la pantalla principal avisa «toca otra vez para salir» y la siguiente vez sale. Entradas propias en el historial que se reponen al tocar
+   la pantalla (Chrome ignora las que se ponen sin interacción). */
+(function(){
+  if (!window.history || !history.pushState) return;
+  var TX = {es:'Toca otra vez para salir', en:'Press back again to exit', pt:'Toque de novo para sair', it:'Premi di nuovo per uscire', fr:'Appuyez encore une fois pour quitter', de:'Noch einmal drücken zum Beenden', ru:'Нажмите ещё раз, чтобы выйти', ar:'اضغط مرة أخرى للخروج', zh_tw:'再按一次即可離開', zh_cn:'再按一次即可退出', pl:'Naciśnij jeszcze raz, aby wyjść'};
+  function vis(e){ if (!e || e.hidden) return false; var cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && (e.offsetWidth > 0 || e.offsetHeight > 0); }
+  function cerrarOverlay(){
+    var dl = document.querySelectorAll('dialog[open]'); if (dl.length) { try { dl[dl.length - 1].close(); } catch(e) {} return true; }
+    var r = document.getElementById('r278-overlay'); if (r && r.classList.contains('on')) { try { r278Cerrar(); } catch(e) { r.classList.remove('on'); } return true; }
+    var ovs = document.querySelectorAll('[id$="-ov"].on, #tool-view.on, #tienda-ov.on');
+    for (var i = ovs.length - 1; i >= 0; i--) { var o = ovs[i]; if (o.id === 'bv') continue; if (typeof f1Cerrar === 'function' && /-ov$/.test(o.id)) f1Cerrar(o.id); else o.classList.remove('on'); return true; }
+    var gen = document.querySelectorAll('.notif-overlay, .celeb-overlay, .p347-ovb');
+    for (var j = 0; j < gen.length; j++) { if (!vis(gen[j])) continue; var x = gen[j].querySelector('.nov-close, [class*="close"], [class*="-x"], [aria-label="Cerrar"], [aria-label="Close"]'); if (x) { x.click(); return true; } }
+    return false;
+  }
+  function pasoMadre(){
+    var d = (typeof _device === 'function') ? _device() : null;
+    if (window.__aftMud) {
+      var pill = window.__aftMpPill ? window.__aftMpPill() : 'plan';
+      if (d && (!d.classList.contains('modo-mp') || pill === 'ent')) { ftModo('mp'); return true; }
+    } else if (typeof _modo !== 'undefined' && _modo && _modo !== 'ent' && typeof ftModo === 'function') { ftModo('ent'); return true; }
+    var sc = document.querySelector('.screen.active'); if (sc && sc.id !== 'sc-rutina' && typeof navTo === 'function') { navTo('rutina'); return true; }
+    return false;
+  }
+  var _n = 0, _esp = {};
+  window.addEventListener('message', function(ev){ var x = ev.data || {}; if (x.ft === 'toque') { var mf = document.getElementById('mp-frame'); if (mf && ev.source === mf.contentWindow) armar(); return; } if (x.ft === 'atrasRes' && _esp[x.id]) { var f = _esp[x.id]; delete _esp[x.id]; f(!!x.hecho); } });
+  function preguntarMiPlan(){
+    return new Promise(function(res){
+      var d = (typeof _device === 'function') ? _device() : null, f = document.getElementById('mp-frame');
+      if (!d || !d.classList.contains('modo-mp') || !f || !f.contentWindow || !f.getAttribute('src')) return res(false);
+      var id = 'a' + (++_n); _esp[id] = res; setTimeout(function(){ if (_esp[id]) { delete _esp[id]; res(false); } }, 600);
+      try { f.contentWindow.postMessage({ft: 'atras', id: id}, '*'); } catch(e) { delete _esp[id]; res(false); }
+    });
+  }
+  function toast(){ var L = (typeof currentLang !== 'undefined' && TX[currentLang]) ? currentLang : 'es'; var m = document.createElement('div');
+    m.textContent = TX[L]; m.setAttribute('role', 'status');
+    m.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:99999;background:#0f5f5c;color:#fff;border-radius:12px;padding:12px 16px;font:600 14px/1.3 system-ui,sans-serif;max-width:88vw;box-shadow:0 4px 14px rgba(0,0,0,.25);text-align:center';
+    document.body.appendChild(m); setTimeout(function(){ m.remove(); }, 2400); }
+  var PROF = 3, prof = 0, ignorar = 0, ocupado = false;
+  try { var s0 = history.state; if (!(s0 && s0.aftD)) history.replaceState({aftD: 0}, ''); else prof = s0.aftD; } catch(e) {}
+  function armar(){ try { while (prof < PROF) { prof++; history.pushState({aftD: prof}, ''); } } catch(e) {} }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function(t){ document.addEventListener(t, armar, {capture: true, passive: true}); });
+  /* un toque dentro de «Mi plan y registros» (iframe) también cuenta para reponer las entradas */
+  window.addEventListener('blur', function(){ setTimeout(function(){ if (document.activeElement && document.activeElement.id === 'mp-frame') armar(); }, 0); });
+  armar();
+  window.addEventListener('popstate', function(ev){
+    prof = (ev.state && ev.state.aftD) || 0;
+    if (ignorar) { ignorar--; return; }
+    if (ocupado) return; ocupado = true;
+    if (cerrarOverlay()) { ocupado = false; armar(); return; }
+    preguntarMiPlan().then(function(h){
+      ocupado = false;
+      if (h || pasoMadre()) { armar(); return; }
+      toast();
+      if (prof > 0) { ignorar = 1; try { history.go(-prof); } catch(e) { ignorar = 0; } }
+    });
+  });
 })();
 </script>
 </body>
