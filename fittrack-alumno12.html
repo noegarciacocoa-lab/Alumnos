@@ -8170,9 +8170,10 @@ function _md479Vista(M){   // copia del alumno con las áreas «al día» marcad
     oculto = v; d.classList.toggle('f1sc-oc', v); bloqueo = Date.now() + ANIM; acum = 0;
     clearTimeout(tLib); if (!v) tLib = setTimeout(function(){ if (!oculto) barras().forEach(function(b){ b.style.removeProperty('--f1sc-h'); }); }, ANIM); }
   function caja(t){ return (t === document || t === window || t === document.documentElement || t === document.body) ? (document.scrollingElement || document.documentElement) : t; }
-  document.addEventListener('scroll', function(e){
-    var el = caja(e.target); if (!el || el.nodeType !== 1) return;
-    var d = dev(); if (!d || (el !== document.scrollingElement && !d.contains(el))) return;
+  var f1scOn = function(e){
+    var fr = (window.__mpDeFrame && window.__mpDeFrame(e.target)) || null;   /* HDR-SCROLL-1220 */
+    var el = fr || caja(e.target); if (!el || el.nodeType !== 1) return;
+    var d = dev(); if (!d || (!fr && el !== document.scrollingElement && !d.contains(el))) return;
     if (el.closest && el.closest('.r278-bar,[role=dialog],.f1-ov,#r278-overlay,#bv,.modal-overlay')) return;
     var st = el.scrollTop, max = el.scrollHeight - el.clientHeight, ant = ult.has(el) ? ult.get(el) : st; ult.set(el, st);
     if (Date.now() < bloqueo) return;                      // durante la animación el contenedor cambia de alto: no reaccionar
@@ -8182,7 +8183,8 @@ function _md479Vista(M){   // copia del alumno con las áreas «al día» marcad
     if ((dd > 0) !== (acum > 0)) acum = 0; acum += dd;
     if (acum >= UMBRAL && !oculto && st > 60 && max > altoVisible() + 40) fijar(true);
     else if (acum <= -UMBRAL && oculto) fijar(false);
-  }, true);
+  };
+  document.addEventListener('scroll', f1scOn, true); window.__f1scOn = f1scOn;
   // Al cambiar de pestaña o de vista: si la nueva está arriba del todo, que vuelvan a verse.
   document.addEventListener('click', function(){ if (!oculto) return; setTimeout(function(){
     var d = dev(); if (!d) return; var v = ['.content', '#chq-view', '#nut-view', '#md-view', '#rt-view'].map(function(s){ return d.querySelector(s); })
@@ -12620,7 +12622,9 @@ function r240Hoja(){
     for(var i=0;i<s.length;i++){ var e=document.querySelector(s[i]); if(e&&e.offsetParent!==null&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden') return true; } return false; }
   function alScroll(ev){
     var tg=ev.target; if(!main||!main.classList.contains('visible')) return;
-    if(tg===document||tg===document.documentElement||tg===document.body) tg=document.scrollingElement||document.documentElement;
+    var _fr=window.__mpDeFrame&&window.__mpDeFrame(tg);   /* HDR-SCROLL-1220 */
+    if(_fr) tg=_fr;
+    else if(tg===document||tg===document.documentElement||tg===document.body) tg=document.scrollingElement||document.documentElement;
     else if(!(tg instanceof Element)||!main.contains(tg)) return;          // los modales viven fuera de #main-app: no mueven el encabezado
     var hdr=main.querySelector('.app-header'); if(hdr&&hdr.contains(tg)) return;
     var id=tg.__encId||(tg.__encId=Math.random().toString(36).slice(2));
@@ -12672,7 +12676,7 @@ function r240Hoja(){
     marcar(); mini();
   }
   document.addEventListener('scroll',alScroll,{capture:true,passive:true});
-  window.addEventListener('scroll',alScroll,{passive:true});
+  window.addEventListener('scroll',alScroll,{passive:true}); window.__encScroll=alScroll;
   // Al cambiar de pestaña/vista o de idioma: se vuelve a mostrar y se re-monta
   ['navTo','ftModo','switchTab','setModo','applyLang','onLangChange','selectLang','doLogout'].forEach(function(n){ var o=window[n]; if(typeof o==='function'&&!o.__enc){ var w=function(){ var r=o.apply(this,arguments); try{ poner(false); montar(); }catch(e){} return r; }; w.__enc=1; window[n]=w; } });
   setInterval(function(){ try{ montar(); }catch(e){} },1000);
@@ -13225,8 +13229,8 @@ function r240Hoja(){
     if (x.ft === 'modo' && /^(chq|nut|md|farma|rt)$/.test(String(x.m || ''))) { try{ ftModo(x.m); }catch(e){} } });
   ftModo = function(m){
     var d = _device(); if (!d) return;
-    if (m === 'ent' && _mpNip && typeof currentAlumno !== 'undefined' && currentAlumno === _mpNip) { _mpPill = 'ent'; m = 'mp'; }
-    else if (m === 'mp') _mpPill = 'plan';
+    /* ENTRENO-1220 (Noé 14:47): «Entreno» vuelve a abrir el Entreno original (rutina, evaluación de rendimiento, aviso de revisión, mapa de volumen, tonelaje y menú de abajo) también para los mudados */
+    if (m === 'mp') _mpPill = 'plan';
     if (m === 'mp' && !_mpNip) m = 'ent';
     d.classList.toggle('modo-mp', m === 'mp');
     var b = document.getElementById('sw-mp'); if (b) b.classList.toggle('on', m === 'mp' && _mpPill !== 'ent');
@@ -13605,6 +13609,20 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
       __aftSalirDlg(salir, armar);   /* en la pantalla principal PREGUNTA antes de salir */
     });
   });
+})();
+</script>
+<script id="hdr-scroll-1220">
+/* HDR-SCROLL-1220 (Noé 14:47): el panel de arriba no se movía al desplazar «Mi plan y registros» porque el scroll ocurre dentro del iframe.
+   Se escucha el scroll del iframe (mismo sitio) y se pasa a los manejadores que ya encogen el encabezado y las pestañas. */
+(function(){
+  function fr(){ return document.getElementById('mp-frame'); }
+  window.__mpDeFrame = function(tg){ var f = fr(); if (!f || !tg) return null; var doc; try{ doc = f.contentDocument; }catch(e){ return null; } if (!doc) return null;
+    if (tg === doc || tg === doc.documentElement || tg === doc.body) return doc.scrollingElement || doc.documentElement;
+    return (tg.ownerDocument === doc && tg.nodeType === 1) ? tg : null; };
+  function enganchar(){ var f = fr(); if (!f) return; var doc; try{ doc = f.contentDocument; }catch(e){ return; } if (!doc || doc.__hdr1220) return; doc.__hdr1220 = 1;
+    doc.addEventListener('scroll', function(ev){ try{ window.__encScroll && window.__encScroll(ev); }catch(e){} try{ window.__f1scOn && window.__f1scOn(ev); }catch(e){} }, {capture: true, passive: true}); }
+  function init(){ var f = fr(); if (!f) return setTimeout(init, 500); f.addEventListener('load', enganchar); enganchar(); setInterval(enganchar, 1500); }
+  if (document.readyState !== 'loading') init(); else document.addEventListener('DOMContentLoaded', init);
 })();
 </script>
 </body>
