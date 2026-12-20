@@ -7254,7 +7254,7 @@ render();
 (function(){var q=new URLSearchParams(location.search),n=q.get('nip');
 if(q.get('maqueta')==='1'){aftArrancar();return}   /* MIPLAN-REAL-1219: la maqueta solo con ?maqueta=1 */
 function pantalla(msg,conForm){var d=document.getElementById('aft-login');if(!d){d=document.createElement('div');d.id='aft-login';document.body.appendChild(d)}
-d.innerHTML='<div class="aftl-box"><div class="aftl-logo">ArtFitTrack</div><h2>Mi plan y registros</h2>'+(msg?'<p class="aftl-msg">'+msg+'</p>':'')+(conForm?'<form id="aftl-f"><label for="aftl-nip">Tu NIP</label><input id="aftl-nip" inputmode="numeric" autocomplete="off" maxlength="6" required><button type="submit">Entrar</button></form>':'')+'</div>';
+/* BRINCO-1220: dentro de la app madre la carga es discreta y clara (sin el recuadro oscuro que brincaba) */if(!conForm&&/[?&]embed=1/.test(location.search)){d.style.background='#f6f8f9';d.innerHTML='<p style="font:600 15px system-ui,sans-serif;color:#5b7377">'+(msg||'')+'</p>';return}d.innerHTML='<div class="aftl-box"><div class="aftl-logo">ArtFitTrack</div><h2>Mi plan y registros</h2>'+(msg?'<p class="aftl-msg">'+msg+'</p>':'')+(conForm?'<form id="aftl-f"><label for="aftl-nip">Tu NIP</label><input id="aftl-nip" inputmode="numeric" autocomplete="off" maxlength="6" required><button type="submit">Entrar</button></form>':'')+'</div>';
 var f=document.getElementById('aftl-f');if(f)f.onsubmit=function(ev){ev.preventDefault();var v=(document.getElementById('aftl-nip').value||'').replace(/\D/g,'');if(v)entrar(v)};}
 function entrar(nip){pantalla('Cargando tu plan…',false);aftCargar(nip).then(function(A){
  if(!A.alumno||!A.alumno.nombre){pantalla('No encontré ese NIP en ArtFitTrack. Revisa el número que te dio tu coach.',true);return}

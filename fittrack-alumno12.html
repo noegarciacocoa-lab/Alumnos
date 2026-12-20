@@ -13213,6 +13213,8 @@ function r240Hoja(){
 .device.modo-mp .content,.device.modo-mp .bottom-nav,.device.modo-mp #sync-banner,.device.modo-mp #farma-view,.device.modo-mp #chq-view,.device.modo-mp #nut-view{display:none!important}
 .device.modo-mp #mp-view{display:block}
 .device.modo-mp .r278-bar{display:none!important}
+/* BRINCO-1220: mientras se confirma si el alumno ya está en ArtFitTrack no se pinta el Entreno viejo (evita el brinco al entrar) */
+.device.aft-chk .content,.device.aft-chk .bottom-nav{visibility:hidden!important}
 </style>
 <script id="aft-mp-js">
 /* MUDANZA-1218: alumnos mudados a ArtFitTrack registran en «Mi plan y registros» (aft/). */
@@ -13252,12 +13254,18 @@ function r240Hoja(){
   setInterval(function(){
     var nip = (typeof currentAlumno !== 'undefined') ? currentAlumno : null;
     if (nip === _visto) return; _visto = nip;
-    if (!nip) { quitar(); return; }
+    if (!nip) { quitar(); var d0 = _device(); if (d0) d0.classList.remove('aft-chk'); return; }
+    /* BRINCO-1220: se tapa el contenido hasta saber si es mudado; si ya se sabía de antes (este teléfono), se abre Mi plan de inmediato */
+    var dv = _device(); if (dv) { dv.classList.add('aft-chk'); setTimeout(function(){ dv.classList.remove('aft-chk'); }, 4000); }
+    var _ya = false; try { _ya = localStorage.getItem('aft_mud_' + nip) === '1'; } catch (e) {}
+    if (_ya) { _mpNip = nip; window.__aftMud = nip; var b0 = document.getElementById('sw-mp'); if (b0) b0.style.display = ''; ftModo('mp'); if (dv) dv.classList.remove('aft-chk'); }
     try {
       db.ref('aft/alumnos/' + nip).once('value').then(function(sn){
         var a = sn.val();
         if (currentAlumno !== nip) return;
-        if (!a || a.estado !== 'activo') { quitar(); return; }
+        var dv2 = _device(); if (dv2) dv2.classList.remove('aft-chk');
+        if (!a || a.estado !== 'activo') { try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
+        try { localStorage.setItem('aft_mud_' + nip, '1'); } catch (e) {}
         _mpNip = nip; window.__aftMud = nip; try{ applyLang(); if (typeof _visible === 'function' && _visible('r278-overlay')) r278Canales(); }catch(e){} try{ if (typeof _bv !== 'undefined' && _bv && _bv.mk && !_bv.terminado && document.getElementById('bv').classList.contains('on')) { _bv.P = _bv.mk(); _bv.i = Math.min(_bv.i, _bv.P.length - 1); bvRender(); } }catch(e){} var b = document.getElementById('sw-mp'); if (b) b.style.display = '';
         ftModo('mp');
       }).catch(function(){});
