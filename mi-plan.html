@@ -5371,7 +5371,11 @@ function inicioAG(){const hr=new Date().getHours(),sal=hr<12?'Buenos días':hr<1
   ${esPre()?preCard():agChq()}
   ${esPre()?'':`<button type="button" class="agbit" data-v="bit">📝 <span><b>Tu bitácora</b><small>Opcional: si quieres darle contexto a tu coach (cómo vas, algo que pasó).</small></span><i>›</i></button>`}
   ${agLock()}`}
-function entrenoAG(){const sel=st.agSel||agHoyDia()||1,x=AG_DIAS.find(y=>y.n===sel)||AG_DIAS[0],R=RUT[x.r],sd=st['dia'+HOY]||{},hoyD=agHoyDia();
+/* AG-DIAS-1220 (Noé 15:10, Valeria 9986): los días de Autogestión salen de la agenda real de su programa (antes eran 3 fijos de la maqueta) */
+function agDiasReal(){if(!(window.AFT&&AFT.listo)||typeof lunesDe!=='function'||!DIAS[HOY])return;const NOM=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],l0=lunesDe(HOY);let mejor=null;
+  [l0,l0-7,l0+7].forEach(l=>{const L=[],vis={};for(let k=l;k<l+7;k++){const d=DIAS[k];if(!d)continue;const r=d.rb;if(r==null||vis[r]||!RUT[r])continue;vis[r]=1;L.push({r,sug:typeof aT==='function'?aT(NOM[d.dt.getDay()]):NOM[d.dt.getDay()]})}if(L.length&&(!mejor||L.length>mejor.length))mejor=L});
+  if(!mejor)return;AG_DIAS.length=0;mejor.forEach((x,i)=>AG_DIAS.push({n:i+1,r:x.r,sug:x.sug}))}
+function entrenoAG(){try{agDiasReal()}catch(e){console.error(e)}const sel=st.agSel||agHoyDia()||1,x=AG_DIAS.find(y=>y.n===sel)||AG_DIAS[0],R=RUT[x.r],sd=st['dia'+HOY]||{},hoyD=agHoyDia();
   let i=0,h=`<div class="agtabs">${AG_DIAS.map(y=>`<button type="button" class="${y.n===x.n?'on':''}" data-agtab="${y.n}"><b>Día ${y.n}</b><small>${y.sug}</small></button>`).join('')}</div>
   <div class="aghead"><b>Día ${x.n} · ${agNomR(x.r)}</b><small>Sugerido: ${x.sug}. Entrénalo el día que te acomode.</small></div>`;
   const ocup=hoyD&&hoyD!==x.n&&sd.ini;
@@ -5450,7 +5454,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
 });
 
 /* mapa de volumen semanal en Autogestión (con lo que registró; demo: sus 3 días de la semana) */
-function agMapaSem(){const cv=document.getElementById('agMapaSem');if(!cv)return;const v={};AG_DIAS.forEach(x=>RUT[x.r].e.forEach(e=>{if(e.b)return;const c=CLSK[low(e.n).trim()];if(!c)return;const n=Math.max(1,parseInt(e.s)||1);c.p.forEach(g=>v[g]=(v[g]||0)+n);Object.entries(c.s).forEach(([g,w])=>v[g]=(v[g]||0)+n*w)}));
+function agMapaSem(){const cv=document.getElementById('agMapaSem');if(!cv)return;try{agDiasReal()}catch(e){}const v={};AG_DIAS.forEach(x=>RUT[x.r].e.forEach(e=>{if(e.b)return;const c=CLSK[low(e.n).trim()];if(!c)return;const n=Math.max(1,parseInt(e.s)||1);c.p.forEach(g=>v[g]=(v[g]||0)+n);Object.entries(c.s).forEach(([g,w])=>v[g]=(v[g]||0)+n*w)}));
   pintaMapaHD(cv,{vol:v});const ley=document.getElementById('agMapaLey');if(ley)ley.innerHTML=Object.entries(v).sort((a,b)=>b[1]-a[1]).map(([g,x])=>`<span class="vg"><b>${NOMG[g]||g}</b> ${Math.round(x*10)/10}</span>`).join('')}
 
 /* ---- Plan prediseñado: duración y renovación (Noé 21:47: dietas 8 semanas, entrenamientos 16; sin chequeos, formulario, fotos, medidas ni peso;
