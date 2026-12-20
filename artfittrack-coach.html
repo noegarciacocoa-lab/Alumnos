@@ -10723,6 +10723,71 @@ function batTodasReal() {
     return h.slice(0, a) + c + h.slice(b);
   };
 })();
+/* ===== v63 · INICIO-1219 (captura de Noé 23:28, Coach en vivo) =====
+   1) «Requieren atención», alertas y tabla del Inicio: la batería sale SOLO de fittrack_bateria (lo leído en S.batR). Se ignora
+      cualquier batería vieja guardada en aft/coach/bateria o la del cumplimiento (de ahí venía «batería 0%»). Alerta solo con batería
+      real en estrés, desbalance (< 80) o reventada; sin dato «—» y sin alerta. Se lee para los activos aunque el cálculo AFTF no termine.
+   2) «En casa y viajes»: las solicitudes de la app traen fechas[] y creada (no dias / desde / hasta / ts). Se normalizan; las repetidas
+      (mismo alumno, tipo y fechas) se agrupan en una con «×N». Fechas inválidas = «—», nunca «Invalid Date». */
+fc = (function (_f) { return function (f) { if (f == null || f === '') return '—'; var s = String(f).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? _f(s) : '—' } })(fc);
+hm = (function (_h) { return function (iso) { if (!iso || isNaN(new Date(iso).getTime())) return ''; return _h(iso) } })(hm);
+
+/* ── 1) batería real para Inicio y alertas ── */
+function batSombra() {
+  var B0 = (S.C && S.C.bateria) || {}, out = {};
+  var nips = {}; Object.keys(B0).forEach(function (k) { nips[k] = 1 }); try { activos().forEach(function (k) { nips[k] = 1 }) } catch (e) {}
+  Object.keys(nips).forEach(function (nip) {
+    var b = B0[nip] || {}, o = {}, ar = b.fuente === 'AFTF' || b.fuente === 'fittrack_bateria';
+    if (ar) ['apego', 'balance', 'pesas', 'cardio', 'pasos', 'extras', 'semana'].forEach(function (k) { o[k] = b[k] });
+    var D = (S.batR || {})[nip], R = D && !D.cargando && D.B && D.B.real, w = null;
+    if (R) { var SS = R.semanas || []; for (var i = SS.length - 1; i >= 0; i--) if (SS[i].bateria != null && SS[i].estado !== 'sinDatos' && +SS[i].bateria > 0) { w = SS[i]; break } }
+    o.bateria = w ? batValor(Math.round(w.bateria), w.estado) : undefined;
+    o.estado = w ? w.estado : null; o.reventada = !!(w && w.estado === 'reventada'); o.fuente = w ? 'fittrack_bateria' : null;
+    out[nip] = o;
+  });
+  return out;
+}
+function batConSombra(fn, ctx, args) {
+  if (!S._batAct) { S._batAct = 1; try { var faltan = activos().filter(function (k) { return !(S.batR || {})[k] }), i = 0, viv = 0; (function sig() { while (viv < 6 && i < faltan.length) { (function (n) { viv++; var D = batReal(n), t0 = Date.now(); (function es() { if (!D.cargando || Date.now() - t0 > 30000) { viv--; if (i >= faltan.length && !viv) { if (!document.querySelector('.modal.on')) pintar() } else sig() } else setTimeout(es, 200) })() })(faltan[i++]) } })() } catch (e) {} }
+  var C = S.C || (S.C = {}), had = Object.prototype.hasOwnProperty.call(C, 'bateria'), orig = C.bateria;
+  C.bateria = batSombra();
+  try { return fn.apply(ctx, args) } finally { if (had) C.bateria = orig; else delete C.bateria }
+}
+(function () {
+  var envuelve = function (f) { return function () { if (S.C && S.C.__sombra) return f.apply(this, arguments); var self = this, args = arguments; return batConSombra(function () { S.C.__sombra = 1; try { return f.apply(self, args) } finally { delete S.C.__sombra } }, self, args) } };
+  atencion = envuelve(atencion); alertas = envuelve(alertas); vInicio = envuelve(vInicio); VIEWS.inicio = vInicio;
+})();
+
+/* ── 2) solicitudes: normalizar y agrupar ── */
+var SOL_TV = {playa: 'Playa', ciudad: 'Ciudad', montana: 'Montaña o aventura', crucero: 'Crucero', trabajo: 'Trabajo', familia: 'Visita familiar', campamento: 'Campamento', todoincl: 'Resort todo incluido'};   // textos de la app (tv_*)
+function solFechas(x) { var L = []; lista(x.dias && lista(x.dias).length ? x.dias : x.fechas).forEach(function (f) { var s = typeof f === 'object' && f ? (f.fecha || f.f || '') : f; s = String(s || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) L.push(s) }); return L.sort() }
+function solNormUna(x) {
+  if (!x || typeof x !== 'object') return x; var y = Object.assign({}, x), F = solFechas(x);
+  y.dias = F; if (!/^\d{4}-\d{2}-\d{2}/.test(String(y.desde || ''))) y.desde = F[0] || ''; if (!/^\d{4}-\d{2}-\d{2}/.test(String(y.hasta || ''))) y.hasta = F[F.length - 1] || y.desde || '';
+  if (!y.destino && y.viaje) y.destino = y.viaje === 'otro' ? (y.viajeOtro || 'Otro') : (SOL_TV[y.viaje] || y.viaje);
+  y.ts = y.ts || y.creada || y.en || ''; if (y.estado === 'cargada' && !y.cargada) y.cargada = y.cargadaEn || y.procesada || y.actualizada || '';
+  return y;
+}
+function solAgrupa(L) {
+  var M = {}, out = [];
+  lista(L).map(solNormUna).filter(Boolean).sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)) }).forEach(function (x) {
+    var k = (x.dias || []).join(',') || (x.desde + '_' + x.hasta); if (M[k]) { M[k]._n = (M[k]._n || 1) + 1; if (M[k].estado !== 'cargada' && x.estado === 'cargada') { var n = M[k]._n; Object.assign(M[k], x); M[k]._n = n } return }
+    M[k] = x; out.push(x);
+  });
+  out.forEach(function (x) { if (x._n > 1) { var t = '×' + x._n + ' solicitudes iguales'; x.motivo = (x.motivo ? x.motivo + ' · ' : '') + t; x.destino = (x.destino ? x.destino + ' · ' : '') + t } });
+  return out;
+}
+function solNorm(sol) { var r = {}; Object.keys(sol || {}).forEach(function (t) { r[t] = {}; Object.keys(sol[t] || {}).forEach(function (nip) { var L = solAgrupa(sol[t][nip]); if (L.length) r[t][nip] = L }) }); return r }
+function solConNorm(fn, ctx, args) {
+  var o = S.sol, oa = S.SOLA;
+  S.sol = solNorm(o || {});
+  if (oa) { var A = {}; Object.keys(oa).forEach(function (nip) { A[nip] = {}; Object.keys(oa[nip] || {}).forEach(function (id) { var x = oa[nip][id]; if (x && typeof x === 'object') { var y = solNormUna(x); if (!x.tipo || /^(dia|dias|semana)$/.test(x.tipo)) y.tipo = /^v/.test(id) || x.balanza || x.viaje ? 'viaje' : x.de && x.a ? 'mover' : 'casa'; A[nip][id] = y } }) }); S.SOLA = A }
+  try { return fn.apply(ctx, args) } finally { S.sol = o; S.SOLA = oa }
+}
+(function () {
+  var envuelve = function (f) { return function () { if (S.__solN) return f.apply(this, arguments); var self = this, args = arguments; return solConNorm(function () { S.__solN = 1; try { return f.apply(self, args) } finally { S.__solN = 0 } }, self, args) } };
+  vInicio = envuelve(vInicio); VIEWS.inicio = vInicio; vCasaViaje = envuelve(vCasaViaje); VIEWS.casaviaje = vCasaViaje; alertas = envuelve(alertas);
+})();
 
 aftConSesion(arrancar);
 </script>
