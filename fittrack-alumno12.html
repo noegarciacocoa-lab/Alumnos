@@ -13235,8 +13235,11 @@ function r240Hoja(){
     if (x.ft === 'modo' && /^(chq|nut|md|farma|rt)$/.test(String(x.m || ''))) { try{ ftModo(x.m); }catch(e){} } });
   ftModo = function(m){
     var d = _device(); if (!d) return;
-    /* ENTRENO-1220 (Noé 14:47): «Entreno» vuelve a abrir el Entreno original (rutina, evaluación de rendimiento, aviso de revisión, mapa de volumen, tonelaje y menú de abajo) también para los mudados */
-    if (m === 'mp') _mpPill = 'plan';
+    /* ENT-AFT-1220 (Noé 16:12): para los alumnos en ArtFitTrack, «Entreno» abre el Entreno COMPLETO de Mi plan (rutina con aprobación, evaluación de rendimiento,
+       aviso de revisión, Mi semana con tonelaje, mapa de volumen y su menú abajo) con los datos vivos de aft/. El Entreno viejo de esta app leía las copias de Harbiz
+       (no ve los cambios de plan hechos en ArtFitTrack y no existe para los alumnos nuevos). */
+    if (m === 'ent' && _mpNip && typeof currentAlumno !== 'undefined' && currentAlumno === _mpNip) { _mpPill = 'ent'; m = 'mp'; }
+    else if (m === 'mp') _mpPill = 'plan';
     if (m === 'mp' && !_mpNip) m = 'ent';
     d.classList.toggle('modo-mp', m === 'mp');
     var b = document.getElementById('sw-mp'); if (b) b.classList.toggle('on', m === 'mp' && _mpPill !== 'ent');

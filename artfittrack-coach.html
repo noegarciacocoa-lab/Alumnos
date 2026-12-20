@@ -11638,5 +11638,25 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   };
 })();
 </script>
+<script id="ev-colores-1220">
+/* EV-COLORES-1220 (Noé 16:15): cada barra de la evaluación toma el color de su nivel (alto/buen/medio/bajo/muy bajo según el nivel del alumno), como en FitTrack Coach; cambia al moverla */
+(function(){
+  function nv(){ try{ return nivelDe(S.A[S.sel]); }catch(e){ return 'Básico'; } }
+  function pinta(inp){ try{ var v=+inp.value||0, c=rendInfo(v, nv()).color; inp.setAttribute('style', slFondo(v, c)); inp.classList.add('rvc'); var i=inp.getAttribute('data-ev2'), b=document.getElementById('ev2_'+i); if(b) b.style.color=c; }catch(e){} }
+  function todo(){ document.querySelectorAll('input[data-ev2]').forEach(pinta); }
+  document.addEventListener('input', function(e){ if(e.target && e.target.matches && e.target.matches('input[data-ev2]')) pinta(e.target); }, true);
+  try{ new MutationObserver(function(){ todo(); }).observe(document.body, {childList:true, subtree:true}); }catch(e){ setInterval(todo, 800); }
+  var st=document.createElement('style'); st.textContent='input.rvc[type=range]{height:6px;border-radius:99px;-webkit-appearance:none;appearance:none;margin-top:8px}input.rvc[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:currentColor;border:0;box-shadow:0 1px 3px rgba(0,0,0,.25)}input.rvc[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;border:0;background:currentColor}'; document.head.appendChild(st);
+})();
+</script>
+<style id="ap-fila-1220">
+/* AP-FILA-1220 (Noé 16:14): en cada ejercicio el botón de % y la ✕ van SIEMPRE abajo a la izquierda (antes unos quedaban al lado y otros abajo, y al tocar brincaban de lado) */
+#apCard .ap .it,.ap .it{display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto auto;grid-template-areas:"n n n s p" "t q . . .";align-items:center;gap:6px 10px!important;flex-wrap:nowrap!important}
+#apCard .ap .it>span,.ap .it>span{grid-area:n;flex:none!important}
+#apCard .ap .it .apsem,.ap .it .apsem{grid-area:s;max-width:none}
+#apCard .ap .it>b,.ap .it>b{grid-area:p;min-width:38px;text-align:right}
+#apCard .ap .it .tog,.ap .it .tog{grid-area:t;justify-self:start;min-width:72px}
+#apCard .ap .it .apq,.ap .it .apq{grid-area:q;justify-self:start}
+</style>
 </body>
 </html>
