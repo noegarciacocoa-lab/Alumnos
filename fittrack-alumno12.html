@@ -2301,7 +2301,7 @@ function _doLoginSync(){
   var err=document.getElementById('login-error');
   if(nip.length<4){err.style.display='block';err.textContent=t('login_err_digits');return;}
   var a=ALL_ALUMNOS[nip];
-  if(!a && !window.__aftLoginVisto){ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip); } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
+  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en FitTrack (Harbiz) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip); } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
   if(!a){err.style.display='block';err.textContent=t('login_err_nip');document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');});document.querySelectorAll('.nip-digit')[0].focus();return;}
   try{ var _raw=JSON.parse(localStorage.getItem('fittrack_data')||'{}'); var _e=_raw.alumnos&&_raw.alumnos[nip]&&_raw.alumnos[nip].estado; if(_e==='archivado'){ err.style.display='block'; err.textContent=t('login_err_archivado'); document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');}); return; } }catch(e){}
   err.style.display='none';
@@ -13535,6 +13535,13 @@ var AFTN_PAIS={"+1": {"pais": "EE. UU.", "lineas": {"vitE": "• Vitamina E 400 
    ventana/hoja abierta → lo de «Mi plan y registros» (le pregunta al iframe {ft:'atras'}) → pestaña principal → pantalla Rutina.
    En la pantalla principal avisa «toca otra vez para salir» y la siguiente vez sale. Entradas propias en el historial que se reponen al tocar
    la pantalla (Chrome ignora las que se ponen sin interacción). */
+function __aftSalida(){ var L=(navigator.language||'es').slice(0,2), T={es:['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'],en:['You left ArtFitTrack','You can close this tab or switch apps now.','Open again'],pt:['Você saiu do ArtFitTrack','Já pode fechar esta aba.','Entrar de novo']}[L]||['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'];
+  var o=document.createElement('div'); o.id='aft-salida'; o.style.cssText='position:fixed;inset:0;z-index:100000;background:#0b3d44;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:inherit';
+  o.innerHTML='<div style="font-size:22px;font-weight:800;margin-bottom:10px">'+T[0]+'</div><div style="opacity:.85;margin-bottom:22px">'+T[1]+'</div><button type="button" style="min-height:48px;padding:0 22px;border:0;border-radius:12px;background:#fff;color:#0b3d44;font-weight:800;font-size:16px">'+T[2]+'</button>';
+  o.querySelector('button').onclick=function(){ location.reload(); };
+  document.body.appendChild(o); }
+function __aftSalir(prof, setIgn){ try{ setIgn(0); }catch(e){} var antes=location.href; try{ history.go(-(prof+1)); }catch(e){}
+  setTimeout(function(){ if(document.visibilityState==='visible' && location.href===antes){ try{ window.close(); }catch(e){} setTimeout(function(){ if(document.visibilityState==='visible' && !document.getElementById('aft-salida')) __aftSalida(); },350); } },800); }
 function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,2), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
   var o=document.createElement('div'); o.id='aft-salir-dlg'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true');
   o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
@@ -13590,7 +13597,7 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
     if (ocupado) return; ocupado = true;
     if (cerrarOverlay()) { ocupado = false; armar(); return; }
     var dlg = document.getElementById('aft-salir-dlg');
-    var salir = function(){ ignorar = 0; try { history.go(-(prof + 1)); } catch(e) {} };
+    var salir = function(){ __aftSalir(prof, function(v){ ignorar = v; }); };  /* SALIR-1220b */
     if (dlg) { dlg.remove(); ocupado = false; salir(); return; }   /* ATRAS-SALIR-1220: segundo atrás con la pregunta abierta → sale */
     preguntarMiPlan().then(function(h){
       ocupado = false;

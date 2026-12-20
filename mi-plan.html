@@ -7202,6 +7202,13 @@ function aftAtrasPaso(enMadre) {
   if (on && pl && on !== pl && pl.offsetParent !== null) { pl.click(); const c = document.querySelector('.content'); if (c) c.scrollTo(0, 0); return true; }
   return false;
 }
+function __aftSalida(){ var L=(navigator.language||'es').slice(0,2), T={es:['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'],en:['You left ArtFitTrack','You can close this tab or switch apps now.','Open again'],pt:['Você saiu do ArtFitTrack','Já pode fechar esta aba.','Entrar de novo']}[L]||['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'];
+  var o=document.createElement('div'); o.id='aft-salida'; o.style.cssText='position:fixed;inset:0;z-index:100000;background:#0b3d44;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:inherit';
+  o.innerHTML='<div style="font-size:22px;font-weight:800;margin-bottom:10px">'+T[0]+'</div><div style="opacity:.85;margin-bottom:22px">'+T[1]+'</div><button type="button" style="min-height:48px;padding:0 22px;border:0;border-radius:12px;background:#fff;color:#0b3d44;font-weight:800;font-size:16px">'+T[2]+'</button>';
+  o.querySelector('button').onclick=function(){ location.reload(); };
+  document.body.appendChild(o); }
+function __aftSalir(prof, setIgn){ try{ setIgn(0); }catch(e){} var antes=location.href; try{ history.go(-(prof+1)); }catch(e){}
+  setTimeout(function(){ if(document.visibilityState==='visible' && location.href===antes){ try{ window.close(); }catch(e){} setTimeout(function(){ if(document.visibilityState==='visible' && !document.getElementById('aft-salida')) __aftSalida(); },350); } },800); }
 function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,2), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
   var o=document.createElement('div'); o.id='aft-salir-dlg'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true');
   o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
@@ -7229,7 +7236,7 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     if (ignorar) { ignorar--; return; }
     /* ATRAS-SALIR-1220 (Noé 05:18): en Inicio PREGUNTA antes de salir; solo sale con «Salir» o con un segundo atrás estando abierta la pregunta */
     const dlg = document.getElementById('aft-salir-dlg');
-    const salir = () => { ignorar = 0; try { history.go(-(prof + 1)); } catch (e) {} };
+    const salir = () => __aftSalir(prof, v => { ignorar = v; });  /* SALIR-1220b: si no hay a dónde regresar, cierra o muestra «Saliste» */
     if (dlg) { dlg.remove(); salir(); return; }
     let h = false; try { h = aftAtrasPaso(false); } catch (e) { console.warn('atras', e); }
     if (h) { armar(); return; }
