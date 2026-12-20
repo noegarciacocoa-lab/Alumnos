@@ -11591,5 +11591,16 @@ function inicioDeseadoTxt(nip) {
 
 aftConSesion(arrancar);
 </script>
+<style id="ev-fija-1220">
+/* EV-FIJA-1220 (Noé 15:36): en Rendimiento, la semana y la barra de los 7 días se quedan visibles arriba al bajar */
+.g21:has(> div > .dias7){align-items:stretch}
+.g21 > div > .evw{position:sticky;top:var(--evTop,82px);z-index:8;background:#fff;margin:0;padding:6px 0 4px}
+.g21 > div > .dias7{position:sticky;top:calc(var(--evTop,82px) + var(--evH,42px));z-index:8;background:#fff;padding:2px 0 10px;margin-bottom:2px;box-shadow:0 8px 8px -8px rgba(10,43,49,.18)}
+</style>
+<script id="ev-fija-1220-js">
+(function(){ function med(){ try{ var h=0; ['.hz','.hm','.top','.mhead'].forEach(function(q){ var e=document.querySelector(q); if(e&&e.offsetParent!==null&&/sticky|fixed/.test(getComputedStyle(e).position)) h=Math.max(h,e.getBoundingClientRect().height); });
+  var r=document.documentElement.style; r.setProperty('--evTop',Math.round(h)+'px'); var ev=document.querySelector('.g21 > div > .evw'); if(ev) r.setProperty('--evH',Math.round(ev.getBoundingClientRect().height)+'px'); }catch(e){} }
+  window.addEventListener('resize',med); setInterval(med,1500); if(document.readyState!=='loading') med(); else document.addEventListener('DOMContentLoaded',med); })();
+</script>
 </body>
 </html>
