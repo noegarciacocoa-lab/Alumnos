@@ -1888,6 +1888,9 @@ body>.avz-bell.foco{position:fixed;top:10px;right:12px;z-index:900;background:#0
 /* RETO-VIVO-1220: reto con plan prediseñado: «Mis chequeos» y la pastilla del chequeo sí se ven */
 body.rs-pre.rs-prechq #sw-chq{display:flex!important}
 body.rs-pre.rs-prechq #r240-chip{display:flex!important}
+/* PRE-NUTRI-1220 */
+body.rs-pre.rs-preent #sw-nut,body.rs-pre.rs-preent #sw-md{display:none!important}
+body.rs-pre.rs-predie #sw-ent,body.rs-pre.rs-predie #sw-md{display:none!important}
 
 #rs{--sf:var(--surface);--sf2:var(--surface2);--ink:var(--text);--mu:var(--text2);--ln:#D6E4E8;--pe:var(--teal-dark);--cy:var(--teal-3);--ac:var(--teal);--acs:var(--teal-light);--ok:var(--green);--okb:var(--green-light);--wa:#9A5B00;--wab:var(--amber-light);--cr:#fff;display:grid;gap:12px;padding:0 0 24px;color:var(--text);font-family:'DM Sans',sans-serif}
 #rs .cab{grid-template-columns:96px 1fr}#rs .ej{padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border2)}
@@ -6721,6 +6724,8 @@ if(window.AFT&&AFT.listo){
 
 /* RETO-VIVO-1220: reto con plan prediseñado (conPlanPre): además de su plan, la tarjeta del reto (sin ranking de ejemplo) y «Mis chequeos» para su chequeo de inicio */
 if(window.AFT&&AFT.listo&&(AFT.alumno||{}).conPlanPre&&/reto/i.test(String((AFT.alumno||{}).mod||''))){const _rPP=render;render=function(){const r=_rPP.apply(this,arguments);try{const vi=document.getElementById('v_inicio');if(vi&&!vi.hidden&&!vi.querySelector('#reto-card')&&typeof retoCardReal==='function')vi.insertAdjacentHTML('afterbegin',retoCardReal());document.body.classList.add('rs-prechq')}catch(e){console.warn('reto pre',e)}return r}}
+/* PRE-NUTRI-1220: plan prediseñado de solo entrenamiento → sin «Nutrición» ni «Mis logros»; de solo dieta → sin «Entreno» (Cruz Ofelia conserva «Mis chequeos» con rs-prechq) */
+if(window.AFT&&AFT.listo){const _rPN=render;render=function(){const r=_rPN.apply(this,arguments);try{const pre=typeof esPre==='function'&&esPre(),t=pre&&typeof preT==='function'?preT():'';document.body.classList.toggle('rs-preent',pre&&t==='ent');document.body.classList.toggle('rs-predie',pre&&t==='die')}catch(e){}return r}}
 
 /* ===== VIDEOS-1219 · los 9 videos de ayuda de ArtFitTrack dentro de «Mi plan» =====
    Viven junto a mi-plan.html en la carpeta videos/ (GitHub Pages; en la app nativa también en www/videos/ para la copia sin internet).
