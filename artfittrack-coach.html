@@ -1769,12 +1769,13 @@ function wkNorm(e, src) {
       : { tipo: 'e', n: x.n, s: x.s || '', obj: x.o || '', des: String(x.d || ''), ins: x.i || '', _o: x };
   });
 }
+function wkVideoLib(n) { try { var k = String(n || '').toLowerCase().trim(), x = ((S.L || {}).ejercicios || []).filter(function (e) { return e && String(e.n || '').toLowerCase().trim() === k })[0]; return x && x.yt ? x.yt : '' } catch (e) { return '' } }
 function wkDenorm(rows, src) {
   return rows.map(function (z) {
     var o = Object.assign({}, z._o || {});
     if (z.tipo === 'b') { o = { b: z.n }; if (z.desc) o.desc = z.desc; return o }
     if (z.tipo === 'd') return { n: '⏱ Descanso', s: '', descanso: true, d: z.des, r: z.des };
-    if (src === 'plan') { o.n = z.n; o.s = z.s; o.t = z.obj; o.r = z.des; o.o = z.ins; delete o.b }
+    if (src === 'plan') { o.n = z.n; o.s = z.s; o.t = z.obj; o.r = z.des; o.o = z.ins; delete o.b; if (!o.y && z.y) o.y = z.y }   /* WK-VIDEO-1221: el ejercicio nuevo lleva el video de la librería */
     else { o.n = z.n; o.s = z.s; o.o = z.obj; o.d = z.des; if (z.ins) o.i = z.ins; else delete o.i; delete o.b }
     return o;
   });
@@ -1851,13 +1852,13 @@ document.addEventListener('drop', function (e) {
   if (S.v !== 'workout' || !(e.target.closest && e.target.closest('.wk-tabla'))) return; e.preventDefault();
   var d = e.dataTransfer.getData('text/plain') || '', r = e.target.closest('.wk-row'), dest = r ? +r.dataset.j : S.wk.rows.length, R = S.wk.rows;
   if (d.indexOf('fila:') === 0) { var a = +d.slice(5); if (a === dest) return; var it = R.splice(a, 1)[0]; if (a < dest) dest--; R.splice(dest, 0, it) }
-  else if (d.indexOf('lib:') === 0) R.splice(dest, 0, { tipo: 'e', n: d.slice(4), s: '3', obj: '10-12 reps', des: '60', ins: '' });
+  else if (d.indexOf('lib:') === 0) R.splice(dest, 0, { tipo: 'e', n: d.slice(4), s: '3', obj: '10-12 reps', des: '60', ins: '', y: wkVideoLib(d.slice(4)) });
   S.wk.sel = {}; S.wk.sucio = true; pintar();
 });
 ACT.wkTag = function (el) { S.wk.tag = S.wk.tag === el.dataset.v ? null : el.dataset.v; pintar() };
 ACT.wkAddMenu = function () { var m = document.getElementById('wkAddMenu'); if (m) m.hidden = !m.hidden };
-ACT.wkAddLib = function (el) { S.wk.rows.push({ tipo: 'e', n: el.dataset.n, s: '3', obj: '10-12 reps', des: '60', ins: '' }); S.wk.sucio = true; pintar(); aviso('＋ ' + el.dataset.n) };
-ACT.wkAddEj = function () { if (window.innerWidth < 760) { pickerEjercicio(function (n) { S.wk.rows.push({ tipo: 'e', n: n, s: '3', obj: '10-12 reps', des: '60', ins: '' }); S.wk.sucio = true; cerrarModal(); pintar() }) } else { var q = document.getElementById('wkQ'); if (q) q.focus(); aviso('Arrastra un ejercicio de la librería o usa «＋ Añadir» en su tarjeta') } };
+ACT.wkAddLib = function (el) { S.wk.rows.push({ tipo: 'e', n: el.dataset.n, s: '3', obj: '10-12 reps', des: '60', ins: '', y: wkVideoLib(el.dataset.n) }); S.wk.sucio = true; pintar(); aviso('＋ ' + el.dataset.n) };
+ACT.wkAddEj = function () { if (window.innerWidth < 760) { pickerEjercicio(function (n) { S.wk.rows.push({ tipo: 'e', n: n, s: '3', obj: '10-12 reps', des: '60', ins: '', y: wkVideoLib(n) }); S.wk.sucio = true; cerrarModal(); pintar() }) } else { var q = document.getElementById('wkQ'); if (q) q.focus(); aviso('Arrastra un ejercicio de la librería o usa «＋ Añadir» en su tarjeta') } };
 ACT.wkAddBloque = function () { S.wk.rows.push({ tipo: 'b', n: 'Nuevo bloque', desc: '' }); S.wk.sucio = true; pintar() };
 ACT.wkAddDesc = function () { S.wk.rows.push({ tipo: 'd', des: '60' }); S.wk.sucio = true; pintar() };
 ACT.wkDup = function (el) { var j = +el.dataset.j, z = S.wk.rows[j]; S.wk.rows.splice(j + 1, 0, JSON.parse(JSON.stringify(z))); S.wk.sucio = true; pintar() };
@@ -2386,7 +2387,7 @@ function nutAl(x){if(Array.isArray(x))return {nombre:x[0]||'',cant:x[1]==null?''
 function nutOps(c){return (c.opciones&&c.opciones.length)?c.opciones:[{nombre:'Opción 1',alim:c.alim||[]}]}
 function nutKcalOp(o){return lista(o.alim).reduce(function(s,x){return s+nutAl(x).kcalTot},0)}
 function nutCopia(d){return {nombre:d.nombre||'Plan de alimentación',desc:d.desc||'',target:Object.assign({kcal:'',p:'',c:'',g:''},d.target||{}),origen:d.origen||'',harbizPlanId:d.harbizPlanId||null,
-  comidas:lista(d.comidas).map(function(c){return {nombre:c.nombre||'',nota:c.nota||'',opciones:nutOps(c).map(function(o,k){return {nombre:o.nombre||('Opción '+(k+1)),alim:lista(o.alim).map(nutAl)}})}})}}
+  comidas:lista(d.comidas).map(function(c){return {nombre:c.nombre||'',nota:c.nota||'',_o:c,opciones:nutOps(c).map(function(o,k){return {nombre:o.nombre||('Opción '+(k+1)),_o:o,alim:lista(o.alim).map(function(x){var y=nutAl(x);if(x&&typeof x==='object'&&!Array.isArray(x))y._o=x;return y})}})}}),_o:d}}   /* NUT-CONSERVA-1221: guarda el original para no perder recetas, fotos, videos ni macros al editar */
 function fNut(nip,a,p){
   if(S.nutEd&&S.nutEd.nip===nip&&S.nutEd.pid===p.id)return fNutEd(nip,a,p);
   var d=p.dieta;
@@ -2427,7 +2428,15 @@ ACT.nutAgregaA=function(el){S.nutEd.d.comidas[+el.dataset.c].opciones[+el.datase
 ACT.nutQuitaA=function(el){S.nutEd.d.comidas[+el.dataset.c].opciones[+el.dataset.o].alim.splice(+el.dataset.a,1);pintar()};
 ACT.nutGuardar=function(){var E=S.nutEd,nip=E.nip,pid=E.pid,d=E.d,num=function(v){var n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n};
   var out={nombre:d.nombre||'Plan de alimentación',desc:d.desc||'',target:{kcal:num(d.target.kcal),p:num(d.target.p),c:num(d.target.c),g:num(d.target.g)},origen:d.origen||'coach',harbizPlanId:d.harbizPlanId||null,editado:ahora(),
-    comidas:d.comidas.filter(function(c){return c.nombre||c.opciones.some(function(o){return o.alim.length})}).map(function(c){return {nombre:c.nombre||'Comida',nota:c.nota||'',opciones:c.opciones.map(function(o,k){return {nombre:o.nombre||('Opción '+(k+1)),alim:o.alim.filter(function(x){return String(x.nombre).trim()}).map(function(x){return {nombre:String(x.nombre).trim(),cant:num(x.cant)==null?x.cant:num(x.cant),u:x.u||'',kcalTot:num(x.kcalTot)||0}})}})}})};
+    comidas:d.comidas.filter(function(c){return c.nombre||c.opciones.some(function(o){return o.alim.length})}).map(function(c){
+      /* NUT-CONSERVA-1221 (Noé: que todo sea funcional): al guardar se conserva todo lo que ya traía cada comida, opción y alimento
+         (receta, nombreReceta, recetaId, foto o video, items, macros p/c/g por unidad) y solo se cambia lo que editaste. Si cambias el nombre de un alimento, sus macros viejos se quitan. */
+      var co=Object.assign({},c._o||{});delete co.alim;delete co.opciones;delete co._o;
+      return Object.assign(co,{nombre:c.nombre||'Comida',nota:c.nota||'',opciones:c.opciones.map(function(o,k){var oo=Object.assign({},o._o||{});delete oo._o;
+        return Object.assign(oo,{nombre:(o.nombre&&!(oo.nombre==null&&o._o&&o.nombre==='Opción '+(k+1)))?o.nombre:(oo.nombre||(o._o?undefined:'Opción '+(k+1))),alim:o.alim.filter(function(x){return String(x.nombre).trim()}).map(function(x){var n=String(x.nombre).trim(),xo=Object.assign({},x._o||{});delete xo._o;
+          if(x._o&&String(x._o.nombre||x._o.n||'').trim()!==n){['p','c','g','kcal','key','energy'].forEach(function(f){delete xo[f]})}
+          return Object.assign(xo,{nombre:n,cant:num(x.cant)==null?x.cant:num(x.cant),u:x.u||'',kcalTot:num(x.kcalTot)||0})})})}),_alim:!!(c._o&&c._o.alim)})}).map(function(c){var ya=c._alim;delete c._alim;if(ya&&c.opciones[0])c.alim=c.opciones[0].alim;return c})};
+  if(d._o){Object.keys(d._o).forEach(function(k){if(!(k in out)&&k!=='comidas'&&k!=='_o')out[k]=d._o[k]})}
   var P=S.planes[nip]||{};
   patch('aft/planes/'+nip+'/'+pid,{dieta:out}).then(function(){if(P[pid])P[pid].dieta=out;S.nutEd=null;aviso('✓ Plan de alimentación guardado · lo ve en su app');pintar()}).catch(function(e){aviso('No se pudo guardar: '+e.message,1)})};
 /* ===== v17 (Noé 22:24): datos para transferencias del test de ingreso. Los captura Noé aquí; se guardan en fittrack_ingreso/_config/transferencia (los lee el test) ===== */
