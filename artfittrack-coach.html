@@ -475,13 +475,20 @@ body.en-cel,body.en-cel *{scrollbar-width:none}body.en-cel ::-webkit-scrollbar{d
   var KEY = 'AIzaSyAwJJYZJSSlXByAZDFaWQzXdOEqbLBQgaI', LS = 'aft_coach_sesion';
   var S = null; try { S = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { S = null; }
   function guarda(s) { S = s; try { s ? localStorage.setItem(LS, JSON.stringify(s)) : localStorage.removeItem(LS); } catch (e) {} }
-  function renueva() {
-    return fetch0('https://securetoken.googleapis.com/v1/token?key=' + KEY, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+  var _ren = null;
+  function renueva() {   /* SESION-1220: una sola renovación a la vez */
+    if (_ren) return _ren;
+    _ren = fetch0('https://securetoken.googleapis.com/v1/token?key=' + KEY, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(S.refresh)}).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j.id_token) throw new Error('sesión vencida');
+      if (!j.id_token) { var m = String(((j || {}).error || {}).message || ''); if (/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_DISABLED|USER_NOT_FOUND|INVALID_GRANT/i.test(m)) _malo = true; throw new Error('sesión vencida'); }
       guarda({token: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 - 120000, email: S.email}); return S.token; });
+    _ren.then(function () { _ren = null; }, function () { _ren = null; });
+    return _ren;
   }
-  function token() { if (!S) return Promise.resolve(null); if (Date.now() < S.exp) return Promise.resolve(S.token); return renueva().catch(function () { guarda(null); return null; }); }
+  /* SESION-1220 (Noé 19:53): la sesión ya no se borra por un corte de red o un error momentáneo al renovar; solo si Google dice que la sesión ya no vale */
+  var _malo = false;
+  function token() { if (!S) return Promise.resolve(null); if (Date.now() < S.exp) return Promise.resolve(S.token);
+    return renueva().catch(function (e) { if (_malo) { guarda(null); return null; } return S ? S.token : null; }); }
   var fetch0 = window.fetch.bind(window);
   window.fetch = function (u, o) {
     var s = String(u && u.url || u);
@@ -496,12 +503,16 @@ body.en-cel,body.en-cel *{scrollbar-width:none}body.en-cel ::-webkit-scrollbar{d
       + '<label for="aa-p">Contraseña</label><input id="aa-p" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div class="err" id="aa-err"></div></form>';
     document.body.appendChild(d);
     if (msg) d.querySelector('#aa-err').textContent = msg;
+    /* SESION-1220: si el navegador ya tiene guardada la cuenta, la llena y entra solo */
+    try { if (window.PasswordCredential && navigator.credentials && navigator.credentials.get) navigator.credentials.get({password: true, mediation: 'optional'}).then(function (c) { if (c && c.password && document.getElementById('aft-auth')) { d.querySelector('#aa-e').value = c.id; d.querySelector('#aa-p').value = c.password; d.querySelector('form').requestSubmit ? d.querySelector('form').requestSubmit() : d.querySelector('form').onsubmit(new Event('submit')); } }).catch(function () {}); } catch (x) {}
     d.querySelector('form').onsubmit = function (ev) {
       ev.preventDefault(); var em = d.querySelector('#aa-e').value.trim(), pw = d.querySelector('#aa-p').value, er = d.querySelector('#aa-err'); er.textContent = 'Entrando…';
       fetch0('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + KEY, {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({email: em, password: pw, returnSecureToken: true})}).then(function (r) { return r.json(); }).then(function (j) {
         if (!j.idToken) { er.textContent = 'Correo o contraseña incorrectos.'; return; }
         guarda({token: j.idToken, refresh: j.refreshToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 120000, email: j.email});
+        /* SESION-1220: el navegador ofrece guardar el correo y la contraseña en SU administrador de contraseñas (la app no los guarda) */
+        try { if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) navigator.credentials.store(new PasswordCredential({id: em, password: pw, name: em})).catch(function () {}); } catch (x) {}
         d.remove(); cb();
       }).catch(function () { er.textContent = 'Sin conexión. Intenta de nuevo.'; });
     };
