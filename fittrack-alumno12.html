@@ -2283,7 +2283,8 @@ function ftPropioLeer(nip){   // → Promise<'ok'|'no'|'sinred'>
 }
 function doLogin(){
   var nip = getNip();
-  if (nip.length < 4 || _ftPropio.cargando) return _doLoginSync();
+  if (_ftPropio.cargando) return;   /* LOGIN-DOBLE-1220: un segundo toque mientras carga ya no entra a medias (mandaba al «Mi plan» suelto) */
+  if (nip.length < 4) return _doLoginSync();
   _ftPropio.cargando = true;
   var btn = document.querySelector('.login-btn'); try{ if (btn){ btn.disabled = true; btn.style.opacity = '.6'; } }catch(e){}
   ftPropioLeer(nip).then(function(r){
@@ -13473,6 +13474,69 @@ function r240Hoja(){
   ['f1Init', 'mapaVolInit', 'rendimientoInit'].forEach(function(n){ try{ var o = window[n]; if (typeof o !== 'function') return; window[n] = function(){ var r = o.apply(this, arguments);
     var pr = (n === 'f1Init' && typeof _f1 !== 'undefined' && _f1.listo) ? _f1.listo : r;
     Promise.resolve(pr).then(function(){ setTimeout(otraVez, 200); }, function(){}); setTimeout(otraVez, 1500); setTimeout(otraVez, 4000); return r; }; }catch(e){} });
+})();
+</script>
+<script id="rpv-madre-1220">
+/* RPV-MADRE-1220 (Noé 17:39) para los alumnos de ArtFitTrack, en la pestaña Entreno:
+   · «📄 Ver el detalle de mi entrenamiento» en «Mi rutina semanal» (para todos): ventana con el detalle (diseño del PDF «Mi rutina»)
+     armado en vivo por Mi plan, con «⬇️ Descargar PDF».
+   · Tarjeta «Revisa el detalle de tu entrenamiento» arriba (en lugar de la de Nutrición, que ya tiene su puntito) + puntito rojo en Entreno,
+     hasta que lo abra (por plan: aft_rpv_<nip>_<planId> en este teléfono).
+   · El aviso «Tu programa ya está listo» de la campanita (Mi plan) abre aquí Nutrición o este detalle.
+   CHIPS-1220: el chip de la batería toma la batería real en vivo (la misma de la ventana «Tu batería»), nunca queda en blanco si hay datos. */
+(function(){
+  var TX = {es: ['📋 Revisa el detalle de tu entrenamiento', 'Tu rutina completa: series, repeticiones, descansos, indicaciones y videos. También la puedes descargar en PDF.', 'Ver mi entrenamiento', '📄 Ver el detalle de mi entrenamiento', '📋 Detalle de mi entrenamiento', 'Descargar PDF', 'Cargando tu entrenamiento…', 'Tu entrenamiento todavía no está programado.'],
+            es_u: ['📋 Revise el detalle de su entrenamiento', 'Su rutina completa: series, repeticiones, descansos, indicaciones y videos. También la puede descargar en PDF.', 'Ver mi entrenamiento', '📄 Ver el detalle de mi entrenamiento', '📋 Detalle de mi entrenamiento', 'Descargar PDF', 'Cargando su entrenamiento…', 'Su entrenamiento todavía no está programado.'],
+            en: ['📋 Check your workout details', 'Your full routine: sets, reps, rest, cues and videos. You can also download it as a PDF.', 'See my workout', '📄 See my workout details', '📋 My workout details', 'Download PDF', 'Loading your workout…', 'Your workout is not scheduled yet.']};
+  function tx(i){ var L = (typeof currentLang !== 'undefined' && currentLang) || 'es', u = false; try{ u = L === 'es' && typeof f1Us === 'function' && !!f1Us(); }catch(e){} var T = L === 'es' ? (u ? TX.es_u : TX.es) : (TX[L] || TX.en); return T[i]; }
+  function esMio(){ return !!(window.__aftMud && typeof currentAlumno !== 'undefined' && window.__aftMud === currentAlumno); }
+  function clave(){ return 'aft_rpv_' + currentAlumno + '_' + (window.__aftPlanId || ''); }
+  function visto(){ try{ return !!localStorage.getItem(clave()); }catch(e){ return false; } }
+  function frame(){ var f = document.getElementById('mp-frame'); return f && f.contentWindow ? f.contentWindow : null; }
+  var n = 0, esp = {};
+  window.addEventListener('message', function(ev){ var x = ev.data || {}; var f = document.getElementById('mp-frame'); if (!f || ev.source !== f.contentWindow) return;
+    if (x.ft === 'rutinaDetalleRes' && esp[x.id]){ var cb = esp[x.id]; delete esp[x.id]; cb(x); }
+    if (x.ft === 'calcVivo' && x.planId){ window.__aftPlanId = x.planId; pintar(); }
+    if (x.ft === 'modo' && x.m === 'rpv'){ window.aftRpvAbrir(); } });
+  function pedir(cb){ var w = frame(); if (!w) return cb(null); var id = 'r' + (++n); esp[id] = cb; setTimeout(function(){ if (esp[id]){ delete esp[id]; cb(null); } }, 6000); try{ w.postMessage({ft: 'rutinaDetalle', id: id}, '*'); }catch(e){ delete esp[id]; cb(null); } }
+  window.aftRpvAbrir = function(){
+    var o = document.getElementById('rpv-mov'); if (!o){ o = document.createElement('div'); o.id = 'rpv-mov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#fff;display:flex;flex-direction:column'; document.body.appendChild(o); }
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#0E2A30;color:#fff"><b style="flex:1;font-size:16px">' + tx(4) + '</b><button type="button" data-rpvpdf style="min-height:44px;border:0;border-radius:10px;padding:0 12px;background:#B8862B;color:#fff;font-weight:800;font-size:14px">⬇️ ' + tx(5) + '</button><button type="button" data-rpvx aria-label="✕" style="min-height:44px;min-width:44px;border:0;border-radius:10px;background:rgba(255,255,255,.15);color:#fff;font-size:18px">✕</button></div><div data-rpvb style="flex:1;display:flex;align-items:center;justify-content:center;color:#5A7275;font:600 15px system-ui,sans-serif">' + tx(6) + '</div>';
+    o.style.display = 'flex'; o.querySelector('[data-rpvx]').onclick = function(){ o.style.display = 'none'; };
+    pedir(function(r){ var b = o.querySelector('[data-rpvb]'); if (!b) return;
+      if (!r || !r.html){ b.textContent = tx(7); return; }
+      if (r.planId) window.__aftPlanId = r.planId; try{ localStorage.setItem(clave(), new Date().toISOString()); }catch(e){}
+      var f = document.createElement('iframe'); f.title = tx(4); f.style.cssText = 'flex:1;border:0;width:100%'; f.srcdoc = r.html; b.replaceWith(f);
+      o.querySelector('[data-rpvpdf]').onclick = function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} };
+      pintar(); });
+  };
+  function pintar(){
+    var sc = document.getElementById('sc-rutina'); if (!sc) return;
+    var card = document.getElementById('rpv-card'), btn = document.getElementById('rpv-btn'), mio = esMio(), pid = window.__aftPlanId;
+    if (!mio || !pid){ if (card) card.remove(); if (btn) btn.remove(); return; }
+    if (!btn){ var sub = document.getElementById('rut-sub'); if (sub){ btn = document.createElement('button'); btn.type = 'button'; btn.id = 'rpv-btn'; btn.onclick = window.aftRpvAbrir;
+      btn.style.cssText = 'display:block;width:100%;min-height:48px;margin-top:10px;border:1.5px solid #0F8F9C;border-radius:12px;background:#E6F6F8;color:#0B6E7A;font:800 15px inherit;font-family:inherit;cursor:pointer'; sub.insertAdjacentElement('afterend', btn); } }
+    if (btn) btn.textContent = tx(3);
+    var v = visto();
+    if (!v && !card){ card = document.createElement('div'); card.id = 'rpv-card'; card.style.cssText = 'margin-top:14px;border:1.5px solid #F2D27A;background:linear-gradient(135deg,#FFF8E6,#FFF1CC);border-radius:16px;padding:14px 16px';
+      sc.insertBefore(card, sc.firstChild); }
+    if (card){ if (v){ card.remove(); } else { card.innerHTML = '<div style="font-weight:800;font-size:16px;color:#4A3500">' + tx(0) + '</div><p style="margin:6px 0 10px;font-size:14px;color:#6B5A2E">' + tx(1) + '</p><button type="button" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0B5563;color:#fff;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer">' + tx(2) + ' →</button>'; card.querySelector('button').onclick = window.aftRpvAbrir; } }
+    var dot = document.getElementById('sw-ent-dot'); if (dot && !v) dot.style.display = 'block';
+  }
+  window.aftRpvPintar = pintar;
+  /* la tarjeta «Revisa tu apartado de Nutrición» no va en Entreno (Nutrición ya trae su puntito rojo) */
+  var st = document.createElement('style'); st.textContent = '#sc-rutina .r374-av{display:none!important}'; document.head.appendChild(st);
+  ['ftModo', 'navTo', 'refreshAlumnoView'].forEach(function(k){ try{ var o = window[k]; if (typeof o !== 'function') return; window[k] = function(){ var r = o.apply(this, arguments); try{ setTimeout(pintar, 0); }catch(e){} return r; }; }catch(e){} });
+
+  /* CHIPS-1220: batería del chip = batería real en vivo (última semana con batería), con su color y palabra */
+  try{ var _bm = f1BatMain; f1BatMain = function(B){
+    try{ var V = window.__aftBatVivo, R = (V && V.real && V.nip === currentAlumno) ? V.real : (B && B.real && B.real.semanas ? B.real : null);
+      if (R && Array.isArray(R.semanas)){ var w = null; for (var i = R.semanas.length - 1; i >= 0; i--) if (R.semanas[i] && R.semanas[i].bateria != null){ w = R.semanas[i]; break; }
+        if (w){ var b = Math.round(w.bateria), e = String(w.estado || ''), est = e === 'enZona' ? 'cargada' : /estres|masDeficit/.test(e) || (e === 'desbalance' && b < 100) ? 'deficit' : /reventada|masSuperavit/.test(e) || (e === 'desbalance' && b >= 100) || b > 120 ? 'exceso' : 'media';
+          return {estado: est, carga: Math.max(0, Math.min(100, b)), pct: b, vivo: true}; } } }catch(e){}
+    return _bm.apply(this, arguments); }; }catch(e){}
+  try{ var _bp = f1BatPct; f1BatPct = function(b){ if (b && b.vivo && b.estado !== 'exceso') return Math.round(b.pct) + '%'; return _bp.apply(this, arguments); }; }catch(e){}
+  window.addEventListener('message', function(ev){ var x = ev.data || {}; if (x.ft === 'batVivo') setTimeout(function(){ try{ f1PintarMini(); var c = document.getElementById('f543-chip'); if (c){ c.remove(); f1PintarMini(); } }catch(e){} }, 60); });
 })();
 </script>
 <script id="aft-nutri-lib">
