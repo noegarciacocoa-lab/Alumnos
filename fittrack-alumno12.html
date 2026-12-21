@@ -13520,12 +13520,14 @@ function r240Hoja(){
     var v = visto();
     if (!v && !card){ card = document.createElement('div'); card.id = 'rpv-card'; card.style.cssText = 'margin-top:14px;border:1.5px solid #F2D27A;background:linear-gradient(135deg,#FFF8E6,#FFF1CC);border-radius:16px;padding:14px 16px';
       sc.insertBefore(card, sc.firstChild); }
+    if (card && !v && sc.firstChild !== card) sc.insertBefore(card, sc.firstChild); /* RPV-TOP-1220: siempre hasta arriba */
     if (card){ if (v){ card.remove(); } else { card.innerHTML = '<div style="font-weight:800;font-size:16px;color:#4A3500">' + tx(0) + '</div><p style="margin:6px 0 10px;font-size:14px;color:#6B5A2E">' + tx(1) + '</p><button type="button" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0B5563;color:#fff;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer">' + tx(2) + ' →</button>'; card.querySelector('button').onclick = window.aftRpvAbrir; } }
-    var dot = document.getElementById('sw-ent-dot'); if (dot && !v) dot.style.display = 'block';
+    var dot = document.getElementById('sw-ent-dot'); if (dot){ if (!v) dot.style.display = 'block'; else { try{ _dots(); }catch(e){} } } /* RPV-TOP-1220: al verlo se quita el puntito */
   }
+  try{ var _odots = _dots; _dots = function(){ _odots.apply(this, arguments); try{ var dd = document.getElementById('sw-ent-dot'); if (dd && esMio() && window.__aftPlanId && !visto()) dd.style.display = 'block'; }catch(e){} }; }catch(e){}
   window.aftRpvPintar = pintar;
   /* la tarjeta «Revisa tu apartado de Nutrición» no va en Entreno (Nutrición ya trae su puntito rojo) */
-  var st = document.createElement('style'); st.textContent = '#sc-rutina .r374-av{display:none!important}'; document.head.appendChild(st);
+  var st = document.createElement('style'); st.textContent = '#sc-rutina .r374-av,.content:has(#sc-rutina.active) #r374-box .r374-av{display:none!important}'; /* RPV-TOP-1220 */ document.head.appendChild(st);
   ['ftModo', 'navTo', 'refreshAlumnoView'].forEach(function(k){ try{ var o = window[k]; if (typeof o !== 'function') return; window[k] = function(){ var r = o.apply(this, arguments); try{ setTimeout(pintar, 0); }catch(e){} return r; }; }catch(e){} });
 
   /* CHIPS-1220: batería del chip = batería real en vivo (última semana con batería), con su color y palabra */
