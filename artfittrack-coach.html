@@ -11658,5 +11658,36 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
 #apCard .ap .it .tog,.ap .it .tog{grid-area:t;justify-self:start;min-width:72px}
 #apCard .ap .it .apq,.ap .it .apq{grid-area:q;justify-self:start}
 </style>
+<script id="sol-cal-1220">
+/* SOL-CAL-1220 (Noé 20 dic): en el calendario del alumno se marcan los días con solicitud de viaje, de entrenamiento en casa o en gimnasio */
+(function () {
+  var SOL = {}, VUELO = {};
+  function trae(nip) {
+    if (VUELO[nip] || SOL[nip]) return; VUELO[nip] = 1;
+    Promise.all([get('fittrack_solicitudes_viaje/' + nip).catch(function () { return null }), get('fittrack_solicitudes_casa/' + nip).catch(function () { return null })]).then(function (r) {
+      var m = {};
+      [['viaje', r[0]], ['casa', r[1]]].forEach(function (x) { Object.keys(x[1] || {}).forEach(function (id) { var v = x[1][id]; if (!v || v.estado === 'revertida' || v.estado === 'rechazada' || v.estado === 'error') return;
+        (v.fechas || []).forEach(function (f) { if (!m[f] || x[0] === 'viaje') m[f] = { t: x[0], est: v.estado || 'pendiente' } }) }) });
+      SOL[nip] = m; delete VUELO[nip]; if (S.sel === nip) try { pintar() } catch (e) {}
+    }).catch(function () { delete VUELO[nip] });
+  }
+  window.solCalLimpia = function (nip) { delete SOL[nip] };
+  function marca(nip, f) {
+    var x = (SOL[nip] || {})[f]; if (!x) return '';
+    var ag = ((S.ag || {})[nip] || {})[f] || {}, gym = x.t === 'casa' && /gimnasio|gym/i.test(String(ag.motivo || ''));
+    var ic = x.t === 'viaje' ? '✈️ Viaje' : gym ? '🏋️ Gimnasio' : '🏠 Casa', pend = x.est !== 'cargada';
+    return '<span class="solc' + (pend ? ' pend' : '') + '" title="Solicitud ' + (x.t === 'viaje' ? 'de viaje' : gym ? 'de entrenamiento en gimnasio' : 'de entrenamiento en casa') + (pend ? ' · pendiente de cargar' : ' · cargada') + '">' + ic + (pend ? ' ⏳' : '') + '</span>';
+  }
+  var _f = fPlan2; fPlan2 = function (nip) {
+    var h = _f.apply(this, arguments); trae(nip);
+    try { h = h.replace(/(data-act="dia" data-f="(\d{4}-\d\d-\d\d)"><span class="n">\d+<\/span>)/g, function (all, a, f) { return a + marca(nip, f) }) } catch (e) {}
+    return h;
+  };
+  var st = document.createElement('style');
+  st.textContent = '.cal .d .solc{display:block;font-size:11px;font-weight:700;line-height:1.3;border-radius:6px;padding:1px 4px;margin:2px 0;background:#FFF1DC;color:#9A5B00;border:1px solid #F2C27A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal .d .solc.pend{background:#FFF8E6;border-style:dashed}';
+  document.head.appendChild(st);
+  setInterval(function () { SOL = {} }, 5 * 60 * 1000);   // se refresca cada 5 min
+})();
+</script>
 </body>
 </html>
