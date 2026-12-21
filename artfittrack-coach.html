@@ -2811,7 +2811,18 @@ function conAprob(fn, ctx, args) {
 })();
 
 /* ── pantalla de aprobaciones (Ficha › Rendimiento) ── */
-function apIt(x, i) { return '<div class="it"' + (x.vk != null && x.vk !== x.v ? ' title="Estado que FitTrack tenía en este día; el ejercicio está en ' + x.vk + ' % en otro día. Al tocarlo queda igual en todos."' : '') + '><span>' + (i + 1) + '. ' + esc(x.n) + '</span><b style="color:' + (x.v === 100 ? 'var(--teal)' : 'var(--tx3)') + '">' + x.v + '%</b><button class="tog v' + x.v + '" data-ap="' + esc(x.k) + '">' + x.v + '%</button></div>' }
+/* FB-WA-1221 (Noé 21 dic): la tarea de los domingos busca en WhatsApp Web tus títulos «inicia feedback del <día> semana N» y deja en
+   aft/coach/feedbackWA/<nip> = {revisadoEn, ultimo:{sem,dia,fecha,enPeriodo}, reportes:{<sem>:{dia,fecha,enPeriodo}}, pendientes:{<apNorm>:{n,sem}}, avisos:[...]} */
+function fbWaDe(nip) { return (((S.C || {}).feedbackWA) || {})[nip] || null }
+function fbWaEj(x) { try { var F = fbWaDe(S.sel); if (!F || !F.pendientes || x.v === 100) return ''; var q = F.pendientes[apNorm(x.n)]; if (!q || q.sem == null) return '';
+  return ' <span class="p ' + (q.sem >= 3 ? 'p-red' : q.sem >= 2 ? 'p-am' : 'p-g') + '" title="Semanas sin reportar en WhatsApp (revisión del ' + esc(fc(String(F.revisadoEn || '').slice(0, 10))) + ')">⏳ ' + q.sem + ' sem sin reportar</span>' } catch (e) { return '' } }
+function fbWaHTML(nip) { var F = fbWaDe(nip); if (!F) return '';
+  var u = F.ultimo, h = '<div class="tiny" style="margin:8px 0 2px;padding:6px 8px;border-radius:8px;background:var(--am-xl,#FFF6E5)">💬 ';
+  h += u ? 'Último feedback en WhatsApp: <b>semana ' + esc(u.sem) + '</b> · ' + esc(u.dia || '') + ' ' + esc(fc(String(u.fecha || '').slice(0, 10))) + (u.enPeriodo === false ? ' <b style="color:var(--red,#D93025)">(fecha fuera de esa semana)</b>' : '') : 'No encontré títulos de feedback en WhatsApp.';
+  h += ' <span class="muted">· revisado ' + esc(fc(String(F.revisadoEn || '').slice(0, 10))) + '</span>';
+  (Array.isArray(F.avisos) ? F.avisos : []).slice(0, 3).forEach(function (t) { h += '<div>⚠️ ' + esc(t) + '</div>' });
+  return h + '</div>' }
+function apIt(x, i) { return '<div class="it"' + (x.vk != null && x.vk !== x.v ? ' title="Estado que FitTrack tenía en este día; el ejercicio está en ' + x.vk + ' % en otro día. Al tocarlo queda igual en todos."' : '') + '><span>' + (i + 1) + '. ' + esc(x.n) + fbWaEj(x) + '</span><b style="color:' + (x.v === 100 ? 'var(--teal)' : 'var(--tx3)') + '">' + x.v + '%</b><button class="tog v' + x.v + '" data-ap="' + esc(x.k) + '">' + x.v + '%</button></div>' }
 var AP_FU = { plan: 'Como FitTrack: % de cada día de su rutina vigente y luego el promedio de los días.',
   ft: 'Como FitTrack, con los días de su rutina de FitTrack (importada el 19 dic): sus ejercicios en revisión no están en su plan vigente de ArtFitTrack.',
   simple: 'Promedio simple por ejercicio: no encontré sus ejercicios en revisión en su rutina vigente ni en la de FitTrack.' };
@@ -2823,6 +2834,7 @@ function apCard(nip, a) {
     '<div class="aph"><div style="min-width:0;flex:1"><b class="apb" style="color:' + col + '">' + (v.pct == null ? '—' : v.pct + '%') + '</b>' + (v.manual ? ' <span class="p p-vi apm2" title="Este % manda sobre el cálculo">manual</span>' : '') + '<div class="tiny">' + sub + '</div></div>' +
     '<div class="apbt">' + (v.manual ? '<button class="btn sm gh" data-act="apMan">Cambiar % manual</button><button class="btn sm gh" data-act="apManQuitar">Quitar % manual</button>' : '<button class="btn sm gh" data-act="apMan">✋ Fijar % a mano</button>') + '</div></div>';
   if (na) h += '<div class="tiny apn">Tipo de revisión: no aplica revisión.</div>';
+  h += fbWaHTML(nip);
   h += '<div class="tiny" style="margin:10px 0 2px">Toca cada ejercicio para cambiar su estado: 0 % → 50 % → 100 %</div>';
   c.dias.forEach(function (d) {
     var rev = d.it.filter(function (x) { return x.k != null }), fuera = d.it.filter(function (x) { return x.k == null });
