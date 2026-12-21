@@ -2283,6 +2283,7 @@ function ftPropioLeer(nip){   // → Promise<'ok'|'no'|'sinred'>
 }
 function doLogin(){
   var nip = getNip();
+  try{ var _dvl = _device(); if (_dvl){ _dvl.classList.add('aft-chk'); setTimeout(function(){ _dvl.classList.remove('aft-chk'); }, 6000); } }catch(e){}   /* ESPERA-1220 */
   if (_ftPropio.cargando) return;   /* LOGIN-DOBLE-1220: un segundo toque mientras carga ya no entra a medias (mandaba al «Mi plan» suelto) */
   if (nip.length < 4) return _doLoginSync();
   _ftPropio.cargando = true;
@@ -13222,6 +13223,7 @@ function r240Hoja(){
 .device.modo-mp .r278-bar{display:none!important}
 /* BRINCO-1220: mientras se confirma si el alumno ya está en ArtFitTrack no se pinta el Entreno viejo (evita el brinco al entrar) */
 .device.aft-chk .content,.device.aft-chk .bottom-nav{visibility:hidden!important}
+.device.aft-chk{position:relative}.device.aft-chk::after{content:'';position:absolute;inset:0;z-index:9000;background:#0E6E7A linear-gradient(160deg,#0B5563,#12A4B8)}  /* ESPERA-1220: tapa todo (también encabezado y chips) hasta saber si es de ArtFitTrack */
 </style>
 <script id="aft-mp-js">
 /* MUDANZA-1218: alumnos mudados a ArtFitTrack registran en «Mi plan y registros» (aft/). */
@@ -13286,7 +13288,7 @@ function r240Hoja(){
         ftModo('mp');
       }).catch(function(){});
     } catch (e) {}
-  }, 700);
+  }, 120);   /* ESPERA-1220 */
 })();
 </script>
 <script id="aft-mud-js">
@@ -13865,6 +13867,26 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
     doc.addEventListener('scroll', function(ev){ try{ window.__encScroll && window.__encScroll(ev); }catch(e){} try{ window.__f1scOn && window.__f1scOn(ev); }catch(e){} }, {capture: true, passive: true}); }
   function init(){ var f = fr(); if (!f) return setTimeout(init, 500); f.addEventListener('load', enganchar); enganchar(); setInterval(enganchar, 1500); }
   if (document.readyState !== 'loading') init(); else document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+<script id="espera-vivo-1220">
+/* ESPERA-1220 (Noé 19:12): para los alumnos de ArtFitTrack, Pinocho y faltas no se pintan con los datos viejos de la corrida nocturna
+   mientras llega el cálculo en vivo de Mi plan (antes salía «Alta · 3 faltas» y al segundo «— · 0 faltas»). Se muestra «…» hasta que llega. */
+(function(){
+  var VIVO = null;
+  window.addEventListener('message', function(ev){ var x = ev.data || {}; if (x.ft === 'calcVivo' && x.nip) { VIVO = x.nip; setTimeout(function(){ try{ f1PintarMini(); }catch(e){} }, 80); } });
+  function esMud(){ try{ return !!(window.__aftMud && currentAlumno === window.__aftMud) || !!(typeof _ftPropio !== 'undefined' && _ftPropio && _ftPropio.aft && _ftPropio.nip === currentAlumno); }catch(e){ return false; } }
+  function espera(){ try{
+    if (!esMud() || VIVO === currentAlumno) return;
+    var el = document.getElementById('f1-mini'); if (!el) return;
+    var pin = el.querySelector('.f1-chip-pin'); if (pin){ var sp = pin.querySelector('.f1-cx') || pin.querySelector('span:last-child'); if (sp && sp.textContent !== '…'){ sp.className = ''; sp.textContent = '…'; } }
+    var fal = document.getElementById('f543-chip'); if (fal && fal.textContent !== '📅 …'){ fal.className = 'f1-chip-fal'; fal.textContent = '📅 …'; }
+  }catch(e){} }
+  try{ var _o = f1PintarMini; f1PintarMini = function(){ var r = _o.apply(this, arguments); espera(); return r; }; }catch(e){}
+  setInterval(function(){ espera();
+    /* si el NIP no entró (equivocado o sin red), se quita la cortina para que vea el mensaje */
+    try{ if (typeof currentAlumno !== 'undefined' && !currentAlumno && !(typeof _ftPropio !== 'undefined' && _ftPropio && _ftPropio.cargando)){ var d = _device(); if (d) d.classList.remove('aft-chk'); } }catch(e){}
+  }, 250);
 })();
 </script>
 </body>
