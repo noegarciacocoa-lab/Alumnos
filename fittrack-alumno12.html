@@ -13284,7 +13284,7 @@ function r240Hoja(){
         var dv2 = _device(); if (dv2) dv2.classList.remove('aft-chk');
         if (!a || a.estado !== 'activo') { try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
         try { localStorage.setItem('aft_mud_' + nip, '1'); } catch (e) {}
-        _mpNip = nip; window.__aftMud = nip; try{ applyLang(); if (typeof _visible === 'function' && _visible('r278-overlay')) r278Canales(); }catch(e){} try{ if (typeof _bv !== 'undefined' && _bv && _bv.mk && !_bv.terminado && document.getElementById('bv').classList.contains('on')) { _bv.P = _bv.mk(); _bv.i = Math.min(_bv.i, _bv.P.length - 1); bvRender(); } }catch(e){} var b = document.getElementById('sw-mp'); if (b) b.style.display = '';
+        _mpNip = nip; window.__aftMud = nip; try{ applyLang(); if (typeof _visible === 'function' && _visible('r278-overlay')) r278Canales(); }catch(e){} try{ if (a.tipoRevision && typeof window.__revAftSet === 'function') window.__revAftSet(nip, a.tipoRevision, a.revision); }catch(e){} try{ if (typeof _bv !== 'undefined' && _bv && _bv.mk && !_bv.terminado && document.getElementById('bv').classList.contains('on')) { _bv.P = _bv.mk(); _bv.i = Math.min(_bv.i, _bv.P.length - 1); bvRender(); } }catch(e){} var b = document.getElementById('sw-mp'); if (b) b.style.display = '';
         ftModo('mp');
       }).catch(function(){});
     } catch (e) {}
@@ -13901,6 +13901,18 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
   function _tx(t){ return t; }
   try{ var _rc=renderChequeos; renderChequeos=function(){ var r=_rc.apply(this,arguments); barra(); return r; }; }catch(e){}
   document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-chqm]'); if(!b) return; ev.preventDefault(); window.__chqTab=b.dataset.chqm; try{ ftModo('chq'); }catch(e){} setTimeout(function(){ window.__chqTab=null; },12000); },true);
+})();
+</script>
+<script id="rev-aft-1221">
+/* REV-AFT-1221 (Noé): para alumnos ya en ArtFitTrack, el tipo de revisión (videos sí/no) manda desde aft/alumnos/<nip>, no desde los datos viejos.
+   Así, si el chequeo lo deja en «No aplica revisión», la pestaña Entreno ya no le muestra «Revisión de nuevo ingreso» ni ejercicios pendientes. */
+(function(){
+  var REV = {};
+  function aplicar(){ try{ if (typeof currentAlumno === 'undefined' || !currentAlumno) return false; var o = REV[currentAlumno], A = ALL_ALUMNOS[currentAlumno]; if (!o || !A) return false;
+    if (A.tipoRevision === o.t) return false; A.tipoRevision = o.t; if (o.r) A.revision = o.r; return true; }catch(e){ return false; } }
+  window.__revAftSet = function(nip, t, r){ REV[nip] = {t: t, r: r || null}; if (aplicar()){ try{ renderAprobPorDia(); }catch(e){} try{ f352Pintar(); }catch(e){} } };
+  try{ var _r = renderAprobPorDia; renderAprobPorDia = function(){ aplicar(); return _r.apply(this, arguments); }; }catch(e){}
+  try{ var _p = f352Pintar; f352Pintar = function(){ aplicar(); return _p.apply(this, arguments); }; }catch(e){}
 })();
 </script>
 </body>
