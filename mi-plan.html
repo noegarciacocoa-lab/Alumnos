@@ -3244,7 +3244,9 @@ function aftRecetaFoto(id, nombre) {
         if (esObj(v)) ['rid', 'hecho', 'completedDate', 'nombre'].forEach(function (kk) { if (hop.call(v, kk)) o[kk] = N(v[kk]); });
         extEnt.push(o);
       });
-      dias.push({ fecha: f, dow: DOW[diaSem(f)], semana: lunes(f), plan: pid,
+      var AX = or(g(R, 'actividad'), {}), actividades = [];   /* ACT-EXTRA-1220 */
+      Object.keys(AX).forEach(function (k) { var v = AX[k]; if (esObj(v) && (num(g(v, 'kcal')) || num(g(v, 'min')))) actividades.push({ id: k, n: g(v, 'n'), min: num(g(v, 'min')), kcal: num(g(v, 'kcal')) }); });
+      dias.push({ fecha: f, dow: DOW[diaSem(f)], semana: lunes(f), plan: pid, actividades: actividades,
         agenda: T(a) ? { entreno: g(a, 'entreno'), cardio: lista(g(a, 'cardio')), dieta: T(g(a, 'dieta')), motivo: g(a, 'motivo') } : null,
         tareas: tareas, pesas: pes, cardio: cars, dieta: die, pasos: pas, nohice: nh,
         adelanto: N(or(g(uidia, 'ade'), g(uidia, 'adeCar'))),
@@ -4257,6 +4259,7 @@ function aftRecetaFoto(id, nombre) {
       (d.cardio || []).forEach(function (c) { x.cardio_prog++; if (c.min || c.kcal) { x.cardio_kcal += cardioKcal(c.kcal, c.min, kg); x.cardio_hechos++; } });
       if (d.pesas) { x.pesas_prog++; if ((d.tareas || []).some(function (t) { return t.tipo === 'pesas' && t.hecha; })) { x.pesas_min += PESAS_MIN_DEF; x.pesas_hechas++; } }
       (d.entrenosExtra || []).forEach(function (e) { if (e.hecho) { x.pesas_min += PESAS_MIN_DEF; x.pesas_hechas++; } });
+      (d.actividades || []).forEach(function (ac) { x.cardio_kcal += cardioKcal(ac.kcal, ac.min, kg); x.extra_kcal = (x.extra_kcal || 0) + cardioKcal(ac.kcal, ac.min, kg); });   /* ACT-EXTRA-1220: actividad extra = gasto como el cardio */
       if (x.pesas_hechas) { if (P.programa.pesas_kcal_ses) { x.pesas_kcal = P.programa.pesas_kcal_ses * x.pesas_hechas; x.pesas_fuente = 'promedio'; } else x.pesas_fuente = 'estimado'; }
       if (d.pesas && d.pesas.casaViaje === 'viaje') x.viaje = true;
       if (d.nohice && /enferm/i.test(String(d.nohice.m || d.nohice.motivo || ''))) x.enfermo = true;
@@ -5181,6 +5184,28 @@ function esAtrasado(k){k=kReal(k);if(k>=HOY)return false;if(k<HOY-1)return true;
 function lunesDe(k){k=kReal(k);const w=DIAS[k].dt.getDay();return k-((w+6)%7)}
 function mismaSemana(k){if(!DIAS[kReal(k)])return false;if(lunesDe(k)===lunesDe(HOY))return true;/* LUNES-FINDE-1220 (Noé 15:07): el sábado y el domingo también se puede adelantar el lunes siguiente */const w=DIAS[kReal(HOY)].dt.getDay(),kr=kReal(k);return (w===6||w===0)&&lunesDe(k)===kr&&kr===lunesDe(HOY)+7}
 function fISO(k){const dt=DIAS[kReal(k)].dt,z=new Date(dt.getTime()-dt.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)}
+/* ACT-EXTRA-1220 (Noé 21:26): «Actividad extra» en Mi plan y registros: nombre, minutos y calorías de cualquier actividad fuera del plan
+   (fútbol, baile, bici, caminata larga…). Se guarda en aft/registros/<nip>/<fecha>/actividad/<id> y la batería la cuenta como gasto (igual que el cardio). */
+function actDe(k){try{const f=fISO(k),o=window.AFT&&AFT.listo?((AFT.registros[f]||{}).actividad||{}):((st.actx||{})[k]||{});return Object.entries(o).filter(([i,a])=>a&&a.n).map(([i,a])=>Object.assign({id:i},a))}catch(e){return[]}}
+{const _tx=tareasDe;tareasDe=function(k){const T=_tx(k);try{if(DIAS[k]&&DIAS[k].cu!=='fut'&&k<1000){const L=actDe(k);T.push({ic:'🤸',t:aT('Actividad extra'),s:L.length?L.map(a=>esc(a.n)+' · '+(+a.min||0)+' min · '+(+a.kcal||0)+' kcal').join(' | '):aT('¿Hiciste otra actividad? Regístrala aquí'),est:L.length?['ok',L.length+' ✓']:['pen',aT('Agregar')],acc:`data-actx="${k}"`})}}catch(e){}return T}}
+function actAbrir(k,msg){const D=solDlg(),L=actDe(k);document.getElementById('solT').textContent='🤸 '+aT('Actividad extra')+' · '+DIAS[k].t;
+  document.getElementById('solB').innerHTML=`<p class="sexp">${aT('Registra cualquier actividad que hiciste fuera de tu plan (deporte, baile, bici, caminata larga…). Cuenta en tu batería.')}</p>
+  ${L.length?`<div class="card" style="margin:8px 0">${L.map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #E3EAED"><span style="flex:1"><b>${esc(a.n)}</b><br><small>${+a.min||0} min · ${+a.kcal||0} kcal</small></span><button type="button" class="ef sm" data-actdel="${k}|${esc(a.id)}" aria-label="${aT('Borrar')}">🗑</button></div>`).join('')}</div>`:''}
+  <div class="sq">${aT('Nombre de la actividad')}</div><input class="big sin" id="actN" maxlength="60" placeholder="${aT('Ej. fútbol, baile, bicicleta')}">
+  <div class="sq">${aT('Tiempo (minutos)')}</div><input class="big sin" id="actM" inputmode="numeric" placeholder="45">
+  <div class="sq">${aT('Calorías (kcal)')}</div><input class="big sin" id="actK" inputmode="numeric" placeholder="${aT('las de tu reloj o app')}">
+  ${msg?`<div class="aviso w">${msg}</div>`:''}<button type="button" class="fin" data-actok="${k}">${aT('Guardar actividad')}</button>`;D.open||D.showModal()}
+function actGuardar(k){const n=(document.getElementById('actN').value||'').trim(),m=Math.round(+String(document.getElementById('actM').value||'').replace(',','.')),c=Math.round(+String(document.getElementById('actK').value||'').replace(',','.'));
+  if(!n)return actAbrir(k,aT('Escribe el nombre de la actividad.'));if(!(m>0&&m<=600))return actAbrir(k,aT('Escribe los minutos (entre 1 y 600).'));if(!(c>0&&c<=3000))return actAbrir(k,aT('Escribe las calorías (entre 1 y 3000).'));
+  const id='a'+Date.now(),o={n,min:m,kcal:c,en:new Date().toISOString(),fuente:'alumno'},f=fISO(k);
+  if(window.AFT&&AFT.listo){const R=AFT.registros[f]=AFT.registros[f]||{};(R.actividad=R.actividad||{})[id]=o;aftPatch('aft/registros/'+AFT.nip+'/'+f+'/actividad/'+id,o).then(()=>{try{document.dispatchEvent(new CustomEvent('aft:calc'))}catch(e){}}).catch(()=>avzToast(aT('No se pudo guardar. Revisa tu conexión e intenta de nuevo.')))}
+  else{st.actx=st.actx||{};(st.actx[k]=st.actx[k]||{})[id]=o}
+  (st.bit=st.bit||[]).push({h:hora(Date.now()),tipo:'🤸 '+aT('Actividad extra'),t:n+' · '+m+' min · '+c+' kcal'});save();
+  const d=document.getElementById('dSol');d&&d.open&&d.close();avzToast('🤸 '+aT('Actividad guardada')+': '+n);render()}
+function actBorrar(k,id){const f=fISO(k);if(window.AFT&&AFT.listo){const R=AFT.registros[f]||{};if(R.actividad)delete R.actividad[id];fetch(AFT_DB+'aft/registros/'+AFT.nip+'/'+f+'/actividad/'+id+'.json',{method:'DELETE'}).then(()=>{try{document.dispatchEvent(new CustomEvent('aft:calc'))}catch(e){}}).catch(()=>{})}else if(st.actx&&st.actx[k])delete st.actx[k][id];save();actAbrir(k);render()}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-actx],[data-actok],[data-actdel]');if(!b)return;const d=b.dataset;
+  if(d.actx){ev.stopPropagation();actAbrir(+d.actx);return}if(d.actok){actGuardar(+d.actok);return}if(d.actdel){const [k,id]=d.actdel.split('|');actBorrar(+k,id)}},true);
+
 function sexoM(){if(window.AFT&&AFT.listo&&typeof chqMujer==='function')return chqMujer();return (typeof sexo!=='undefined'?sexo:'m')!=='h'}
 function regHayBit(k){/* ¿ya avisó ese día? comentario en sus registros, día justificado o bitácora fechada ese día */const f=fISO(k),sd=st['dia'+k]||{},r=(window.AFT&&AFT.listo&&AFT.registros[f])||{};
   if(sd.nota||sd.com||sd.nohice)return true;if(r.entreno&&r.entreno.comentario)return true;if(r.cardio&&Object.values(r.cardio).some(c=>c&&c.comentario))return true;if(r.dieta&&r.dieta.comentario)return true;

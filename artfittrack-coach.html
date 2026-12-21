@@ -11751,5 +11751,20 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   };
 })();
 </script>
+<script id="act-extra-coach-1220">
+/* ACT-EXTRA-1220 (Noé 21:33): la actividad extra que registra el alumno (aft/registros/<nip>/<fecha>/actividad) se ve en el Coach:
+   chip «🤸» en el día del calendario y detalle (nombre, minutos, kcal) en el registro del día. Solo lectura. */
+(function () {
+  function acts(nip, f) { var o = ((((S.rg || {})[nip] || {})[f] || {}).actividad) || {}; return Object.keys(o).map(function (k) { return o[k]; }).filter(function (a) { return a && a.n; }); }
+  function bloque(nip, f) { var L = acts(nip, f); if (!L.length) return '';
+    return '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd,#E3EAED)"><div class="row sp"><b>🤸 Actividad extra</b><span class="p p-ok">' + L.length + '</span></div>' + L.map(function (a) { return '<div style="padding:4px 0;font-size:13px"><b>' + esc(a.n) + '</b> <span class="tiny">' + esc(a.min || 0) + ' min · ' + esc(a.kcal || 0) + ' kcal' + (a.en ? ' · registrada ' + esc(new Date(a.en).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : '') + '</span></div>'; }).join('') + '<div class="tiny">Cuenta en su batería como gasto, igual que el cardio.</div></div>'; }
+  var _d = dia; dia = function (nip, p, f) { var h = _d.apply(this, arguments); try { var b = bloque(nip, f); if (b) { var i = h.lastIndexOf('</div>'); h = i >= 0 ? h.slice(0, i) + b + h.slice(i) : h + b; } } catch (e) {} return h; };
+  var _f = fPlan2; fPlan2 = function (nip) { var h = _f.apply(this, arguments);
+    try { h = h.replace(/(data-act="dia" data-f="(\d{4}-\d\d-\d\d)"><span class="n">\d+<\/span>)/g, function (all, a, f) { var L = acts(nip, f); if (!L.length) return a; var k = L.reduce(function (s, x) { return s + (+x.kcal || 0); }, 0);
+      return a + '<span class="actc" title="Actividad extra: ' + esc(L.map(function (x) { return x.n + ' ' + (x.min || 0) + ' min ' + (x.kcal || 0) + ' kcal'; }).join(' · ')) + '">🤸 ' + esc(L.length === 1 ? L[0].n : L.length + ' actividades') + ' · ' + k + ' kcal</span>'; }); } catch (e) {}
+    return h; };
+  var st = document.createElement('style'); st.textContent = '.cal .d .actc{display:block;font-size:11px;font-weight:700;line-height:1.3;border-radius:6px;padding:1px 4px;margin:2px 0;background:#E8F5EC;color:#166534;border:1px solid #9BD3A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'; document.head.appendChild(st);
+})();
+</script>
 </body>
 </html>
