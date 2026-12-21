@@ -9001,7 +9001,8 @@ function f352Estado(){
   try{ if(esNoAplicaAlumno()) return null; }catch(e){}
   try{ if(!r357Rev(a)) return null; }catch(e){ return null; }
   var tot=0, apr=0, pen=0, dia=null;
-  F352_DIAS.forEach(function(d){ getRutinaDia(d).filter(_enRev).forEach(function(e){ tot++; if(e.s==='green') apr++; else { pen++; if(!dia) dia=d; } }); });
+  var _vis={}; /* DEDUP-1221: cada ejercicio cuenta una vez aunque se repita en varios días (la aprobación es por ejercicio, como en Mi plan) */
+  F352_DIAS.forEach(function(d){ getRutinaDia(d).filter(_enRev).forEach(function(e){ var _k=String(e.n||e.name||e.nombre||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); if(_k){ if(_vis[_k]) return; _vis[_k]=1; } tot++; if(e.s==='green') apr++; else { pen++; if(!dia) dia=d; } }); });
   if(!tot) return null;
   var p=0; try{ p=calcAprobGeneral(); }catch(e){ p=Math.round(apr*100/tot); }
   if(p>=100){ pen=0; apr=tot; }
