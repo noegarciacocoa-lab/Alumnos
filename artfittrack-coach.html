@@ -11782,5 +11782,26 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   var st = document.createElement('style'); st.textContent = '.cal .d .actc{display:block;font-size:11px;font-weight:700;line-height:1.3;border-radius:6px;padding:1px 4px;margin:2px 0;background:#E8F5EC;color:#166534;border:1px solid #9BD3A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'; document.head.appendChild(st);
 })();
 </script>
+<script id="ingresos-nuevos-1221">
+/* ING-NUEVOS-1221 (Noé 11:02): en el Manager, aviso de alumnos nuevos que llegaron por la página y el test de ingreso
+   (fittrack_ingreso/_inscripciones), para darlos de alta y ponerlos en el Panel de chequeos › Nuevos ingresos en cuanto entreguen
+   formulario, fotos, peso y medidas. «Ya lo atendí» → aft/coach/ingresosVistos/<nip>.atendido. */
+(function(){
+  var PRUEBA={'9054':1,'7780':1,'7781':1,'9999':1}, INS=null, cargando=0;
+  function carga(){ if(cargando) return; cargando=1; get('fittrack_ingreso/_inscripciones').then(function(x){ INS=x||{}; cargando=0; if(S.v==='manager'&&!S.sel) pinta(); }).catch(function(){ INS={}; cargando=0; }); }
+  function lista(){ var V=(S.C&&S.C.ingresosVistos)||{}; return Object.keys(INS||{}).filter(function(n){ return /^\d{4}$/.test(n)&&!PRUEBA[n]&&!(V[n]&&V[n].atendido); }).map(function(n){ var x=INS[n]||{},d=x.datos||{}; return {nip:n,nombre:((d.nombres||d.nombre||'')+' '+(d.apellidos||'')).trim()||('NIP '+n),pago:(x.pago||{}).estado||'sin pago',alta:!!(S.A&&S.A[n]),en:x.creado||x.en||''}; }); }
+  function pinta(){ try{ var m=document.getElementById('main'); if(!m||S.v!=='manager'||S.sel) return; var v=m.querySelector('#ingNuevos'); if(v) v.remove(); if(INS===null){ carga(); return; } var L=lista(); if(!L.length) return;
+    var d=document.createElement('div'); d.id='ingNuevos'; d.className='card'; d.style.cssText='border:2px solid #E8920A;background:#FFF8EC;margin-bottom:12px';
+    d.innerHTML='<h3 style="margin:0 0 6px">🆕 '+L.length+' alumno'+(L.length>1?'s':'')+' nuevo'+(L.length>1?'s':'')+' por la página y el test de ingreso</h3><div class="tiny" style="margin-bottom:8px">Darlos de alta y ponerlos en el <b>Panel de chequeos › Nuevos ingresos</b> en cuanto entreguen formulario, fotos, peso y medidas, para prepararles su plan.</div>'+
+      L.map(function(x){ return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid #F1DDB8"><b style="flex:1;min-width:160px">'+esc(x.nombre)+' <span class="tiny">· NIP '+esc(x.nip)+'</span></b><span class="p '+(/pagad|paid|confirm|ok/i.test(x.pago)?'p-ok':'p-am')+'">Pago: '+esc(x.pago)+'</span><span class="p '+(x.alta?'p-ok':'p-red')+'">'+(x.alta?'Ya está en ArtFitTrack':'Falta darlo de alta')+'</span><button class="btn sm gh" data-ingok="'+esc(x.nip)+'">✓ Ya lo atendí</button></div>'; }).join('')+
+      '<button class="btn sm" data-ingpanel style="margin-top:8px">Ir al Panel de chequeos</button>';
+    m.insertBefore(d,m.firstChild); }catch(e){ console.warn('ingNuevos',e); } }
+  try{ var _p=pintar; pintar=function(){ var r=_p.apply(this,arguments); pinta(); return r; }; }catch(e){}
+  document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-ingok],[data-ingpanel]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
+    if(b.hasAttribute('data-ingpanel')){ S.v='mpanel'; S.sel=null; pintar(); return; }
+    var n=b.dataset.ingok, o={atendido:true,atendidoEn:new Date().toISOString()}; patch('aft/coach/ingresosVistos/'+n,o).then(function(){ S.C.ingresosVistos=S.C.ingresosVistos||{}; S.C.ingresosVistos[n]=Object.assign(S.C.ingresosVistos[n]||{},o); pinta(); }).catch(function(){ alert('No se pudo guardar. Intenta de nuevo.'); }); },true);
+  setInterval(function(){ if(S.v==='manager'&&!S.sel){ INS=null; carga(); } }, 300000);
+})();
+</script>
 </body>
 </html>
