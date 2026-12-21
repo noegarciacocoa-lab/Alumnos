@@ -3356,7 +3356,7 @@ function _reporteHTML(r, it){
   } else { var _tq=_tecnica277(r,Tq,on,med).split('<!--APV-->');   // r277d: sin revisión → "Rendimiento" + tarjeta del aprovechamiento
     sec('🏋️',_tq.length>1||(!Tq.aplica&&r.aprovechamiento)?t('rp_rendimiento'):t('rp_tec_rend'),_tq[0]);
     if(_tq[1]) h+='<div class="rp-sec">'+_tq[1]+'</div>'; }
-  if(it&&it.usoFittrack&&it.usoFittrack.dias) sec('📲',t('rp_uso_ft'),_usoFT(it.usoFittrack));
+  if(false&&it&&it.usoFittrack&&it.usoFittrack.dias) /* SIN-USO-1221 (Noé): ya no se monitorea el uso de la app */ sec('📲',t('rp_uso_ft'),_usoFT(it.usoFittrack));
   if(it&&it.mapaPeriodo&&typeof _mvPeriodo==='function') sec('🗺️',r321cT('mv_pe_tt').replace(/^🗺️\s*/,''),_mvPeriodo(it.mapaPeriodo));
   var gt=it&&it.grupoTeam;
   if(!_ag&&gt&&gt.avisos){ var gc=gt.canalIgnorado?['var(--red)','var(--red-light)']:(gt.leidos/gt.avisos>=0.75?['var(--green)','var(--green-light)']:['var(--amber)','var(--amber-light)']);
