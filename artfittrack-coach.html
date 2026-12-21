@@ -11690,43 +11690,52 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
 })();
 </script>
 <script id="dieta-reg-1220">
-/* DIETA-REG-1220 (Noé 19:39): al tocar la tarea «Dieta» de un día en el calendario se ve lo que registró el alumno:
-   cada comida con la opción que eligió y sus alimentos marcados (✓) o no (✗), «otra comida», extras con sus kcal, agua y comentario. Solo lectura. */
+/* DIETA-REG-1220 (Noé 19:39 y 19:49): al tocar la tarea «Dieta» de un día se ve lo que registró el alumno: cada comida con sus alimentos
+   ✓ (marcado) o ✗ (no marcado, también en las comidas sin registrar), «otra comida», extras (✓) y los totales de kcal y macros
+   que obtuvo con lo que registró contra la meta de su plan. Solo lectura. */
 (function () {
   function e2(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
   function n1(x) { var n = parseFloat(x); return isNaN(n) ? '' : (Math.round(n * 10) / 10) }
+  function nm(x) { var n = parseFloat(x); return isNaN(n) ? 0 : n }
+  var OK = '<span style="flex:none;width:22px;height:22px;border-radius:50%;background:#16A34A;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">✓</span>';
+  var NO = '<span style="flex:none;width:22px;height:22px;border-radius:50%;background:#EF4444;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">✕</span>';
+  function fila(ic, nom, det, kc) { return '<div style="display:flex;align-items:center;gap:10px;font-size:14px;padding:3px 0">' + ic + '<span style="flex:1">' + nom + (det ? ' <span class="tiny">' + det + '</span>' : '') + '</span><span class="tiny" style="white-space:nowrap">' + kc + '</span></div>' }
   function html(nip, f) {
-    var P = planDe(nip, f) || plan(nip) || {}, D = P.dieta || {}, r = (((S.rg || {})[nip] || {})[f] || {}).dieta;
-    if (!r) return '<div class="tm-card"><b>🍽️ Lo que registró</b><div class="tiny" style="margin-top:4px">Todavía no registra nada de la dieta de este día.</div></div>';
-    var com = r.comidas || {}, h = '';
+    var P = planDe(nip, f) || plan(nip) || {}, D = P.dieta || {}, T = D.target || {}, r = (((S.rg || {})[nip] || {})[f] || {}).dieta || {};
+    var com = r.comidas || {}, h = '', tk = 0, tp = 0, tc = 0, tg = 0, hay = !!(r && Object.keys(r).length);
     lista(D.comidas).forEach(function (c, i) {
       var rr = (Array.isArray(com) ? com[i] : com[String(i)]) || {}, ops = cfOpciones(c), oi = +rr.opcion || 0, op = ops[oi] || ops[0] || [];
       if (!op.length && !rr.otra && !rr.libreTxt) return;
       var marc = {}; lista(rr.marcados).forEach(function (z) { marc[String(z)] = 1 });
       var ok = op.filter(function (x, j) { return marc[String(j)] }).length, nada = !ok && !rr.otra && !rr.listo && !rr.libreTxt;
-      h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + e2(c.nombre || ('Comida ' + (i + 1))) + '</b><span class="tiny">' + (nada ? 'sin registrar' : (ops.length > 1 ? 'Opción ' + (oi + 1) + ' · ' : '') + ok + ' de ' + op.length + (rr.listo ? ' · Listo' : '')) + '</span></div>';
-      if (!nada) h += '<div style="margin-top:4px">' + op.map(function (x, j) { var on = !!marc[String(j)]; return '<div style="display:flex;gap:8px;font-size:14px;' + (on ? '' : 'opacity:.55') + '"><span style="width:18px;color:' + (on ? 'var(--green,#16A34A)' : 'var(--red,#B42318)') + '">' + (on ? '✓' : '✗') + '</span><span style="flex:1">' + e2(x.nombre || x[0] || '') + ' <span class="tiny">' + e2(n1(x.cant != null ? x.cant : x[1])) + ' ' + e2(x.u || x[2] || '') + '</span></span><span class="tiny">' + (x.kcalTot != null ? Math.round(+x.kcalTot) + ' kcal' : '') + '</span></div>' }).join('') + '</div>';
-      if (rr.otra) h += '<div class="tiny" style="margin-top:4px;color:#9A5B00">🔄 Comió otra cosa' + (rr.otraTxt || rr.otraTexto || rr.texto ? ': «' + e2(rr.otraTxt || rr.otraTexto || rr.texto) + '»' : '') + (rr.kcal ? ' · ' + Math.round(+rr.kcal) + ' kcal' : '') + '</div>';
+      h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + e2(c.nombre || ('Comida ' + (i + 1))) + (ops.length > 1 ? ' <span class="tiny">(Opción ' + (oi + 1) + ')</span>' : '') + '</b><span class="tiny" style="' + (nada ? 'color:#B42318' : '') + '">' + (nada ? 'sin registrar' : ok + ' de ' + op.length + (rr.listo ? ' · Listo' : '')) + '</span></div>';
+      h += '<div style="margin-top:4px">' + op.map(function (x, j) {
+        var on = !!marc[String(j)], kc = x.kcalTot != null ? nm(x.kcalTot) : nm(x[3]);
+        if (on) { tk += kc; tp += nm(x.p); tc += nm(x.c); tg += nm(x.g); }
+        return fila(on ? OK : NO, e2(x.nombre || x[0] || ''), e2(n1(x.cant != null ? x.cant : x[1])) + ' ' + e2(x.u || x[2] || ''), kc ? Math.round(kc) + ' kcal' : '');
+      }).join('') + '</div>';
+      if (rr.otra) { var ok2 = nm(rr.kcal); tk += ok2; h += '<div class="tiny" style="margin-top:4px;color:#9A5B00">🔄 Comió otra cosa' + (rr.otraTxt || rr.otraTexto || rr.texto ? ': «' + e2(rr.otraTxt || rr.otraTexto || rr.texto) + '»' : '') + (ok2 ? ' · ' + Math.round(ok2) + ' kcal' : '') + '</div>'; }
       if (rr.libreTxt) h += '<div class="tiny" style="margin-top:4px">🍽️ Comida libre: «' + e2(rr.libreTxt) + '»</div>';
       h += '</div>';
     });
     var ex = lista(r.extras).filter(Boolean);
-    if (ex.length) h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><b>➕ Extras</b>' + ex.map(function (x) { return '<div style="display:flex;gap:8px;font-size:14px"><span style="flex:1">' + e2(x.texto || x.nombre || x.n || 'Extra') + (x.cant ? ' <span class="tiny">' + e2(x.cant) + ' ' + e2(x.u || '') + '</span>' : '') + '</span><span class="tiny">' + (x.kcal != null ? Math.round(+x.kcal) + ' kcal' : x.estado === 'no_estimable' ? 'no estimable' : 'calculando…') + '</span></div>' }).join('') + '</div>';
+    if (ex.length) h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><b>➕ Extras que registró</b>' + ex.map(function (x) {
+      var kc = x.kcal != null ? nm(x.kcal) : null; if (kc) tk += kc; tp += nm(x.p); tc += nm(x.c); tg += nm(x.g);
+      return fila(OK, e2(x.texto || x.nombre || x.n || 'Extra'), x.cant ? e2(x.cant) + ' ' + e2(x.u || '') : '', kc != null ? Math.round(kc) + ' kcal' : x.estado === 'no_estimable' ? 'no estimable' : 'calculando…');
+    }).join('') + '</div>';
+    var pc = function (v, m) { return m ? ' <span class="tiny">/ ' + Math.round(m) + ' (' + Math.round(100 * v / m) + ' %)</span>' : '' };
+    var tot = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px">' +
+      [['kcal', tk, T.kcal], ['Proteína g', tp, T.p], ['Carbs g', tc, T.c], ['Grasa g', tg, T.g]].map(function (q) { return '<div style="background:#fff;border:1px solid var(--line,#E3EAED);border-radius:10px;padding:6px 8px;text-align:center"><b style="font-size:16px">' + Math.round(q[1]) + '</b>' + (q[2] ? '<div class="tiny">de ' + Math.round(q[2]) + ' · ' + Math.round(100 * q[1] / q[2]) + ' %</div>' : '') + '<div class="tiny">' + q[0] + '</div></div>' }).join('') + '</div>';
     var pie = [];
     if (r.agua != null && r.agua !== '') pie.push('💧 Agua: ' + e2(r.agua) + ' L');
     if (r.comentario) pie.push('💬 «' + e2(r.comentario) + '»');
     if (r.capturado || r.editado) pie.push('Registrado: ' + e2(new Date(r.editado || r.capturado).toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
-    return '<div class="tm-card"><b>🍽️ Lo que registró</b>' + h + (pie.length ? '<div class="tiny" style="border-top:1px solid var(--line,#E3EAED);padding-top:8px">' + pie.join(' · ') + '</div>' : '') + '</div>';
+    return '<div class="tm-card"><b>🍽️ Lo que registró</b>' + (hay ? '' : '<div class="tiny" style="margin-top:4px;color:#B42318">Todavía no registra nada de la dieta de este día.</div>') + '<div class="tiny" style="margin-top:6px">Total obtenido con lo que registró (alimentos marcados + extras):</div>' + tot + h + (pie.length ? '<div class="tiny" style="border-top:1px solid var(--line,#E3EAED);padding-top:8px">' + pie.join(' · ') + '</div>' : '') + '</div>';
   }
   var _t = ACT.tarea;
   ACT.tarea = function (el, e) {
     var r = _t.apply(this, arguments);
-    try {
-      if (el && el.dataset && el.dataset.k === 'dieta') {
-        var mc = document.querySelectorAll('details.tm-mc'), ancla = mc[mc.length - 1];
-        if (ancla) ancla.insertAdjacentHTML('beforebegin', html(S.sel, el.dataset.f));
-      }
-    } catch (x) { console.warn('DIETA-REG-1220', x) }
+    try { if (el && el.dataset && el.dataset.k === 'dieta') { var mc = document.querySelectorAll('details.tm-mc'), ancla = mc[mc.length - 1]; if (ancla) ancla.insertAdjacentHTML('beforebegin', html(S.sel, el.dataset.f)); } } catch (x) { console.warn('DIETA-REG-1220', x) }
     return r;
   };
 })();
