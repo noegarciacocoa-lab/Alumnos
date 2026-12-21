@@ -11092,7 +11092,7 @@ function pnlChequeo(nip, f) {
   return P;
 }
 function pnlIngreso(nip, ref) {
-  var a = S.A[nip] || {}, rp = pnlRep(nip), it = rp && rp.item, PL = pnlPlanes(nip), pl = PL[PL.length - 1], P = [], esp = function (k) { return pnlEsp(nip, ref, k) };
+  var a = S.A[nip] || {}, rp = pnlRep(nip), it = rp && rp.item, PL = pnlPlanes(nip).filter(function (p) { return !ref || !p || !p.desde || p.desde >= sumaDias(ref, -14) }), pl = PL[PL.length - 1], P = [], esp = function (k) { return pnlEsp(nip, ref, k) };   /* PNL-RETO-1221: solo cuenta un plan hecho para este ingreso/reto (desde 2 semanas antes de su chequeo de inicio en adelante), no planes viejos de Harbiz */
   var r0 = esp('reporte0'), ok0 = r0 ? !!r0.ok : !!(it && it.evaluacionInicial);
   P.push(pnlPaso('reporte0', 'Reporte 0', r0 ? (r0.ok ? PNL_OK : PNL_NO) : ok0 ? PNL_OK : PNL_SD, ok0 ? 'Evaluación inicial publicada' + (it && it.fecha ? ' · ' + fc(String(it.fecha).slice(0, 10)) : '') : 'La aprobación del reporte 0 vive en el panel actual'));
   var pa = esp('planeacion'); P.push(pnlPaso('planeacion', 'Planeación', pa ? (pa.ok ? PNL_OK : PNL_NO) : pl ? PNL_OK : PNL_SD, pl ? 'Plan «' + (pl.n || pl.nombre || pl.id) + '» desde ' + fc(pl.desde) : 'Sin plan en aft/planes'));
