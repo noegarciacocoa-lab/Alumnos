@@ -11689,5 +11689,47 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   setInterval(function () { SOL = {} }, 5 * 60 * 1000);   // se refresca cada 5 min
 })();
 </script>
+<script id="dieta-reg-1220">
+/* DIETA-REG-1220 (Noé 19:39): al tocar la tarea «Dieta» de un día en el calendario se ve lo que registró el alumno:
+   cada comida con la opción que eligió y sus alimentos marcados (✓) o no (✗), «otra comida», extras con sus kcal, agua y comentario. Solo lectura. */
+(function () {
+  function e2(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
+  function n1(x) { var n = parseFloat(x); return isNaN(n) ? '' : (Math.round(n * 10) / 10) }
+  function html(nip, f) {
+    var P = planDe(nip, f) || plan(nip) || {}, D = P.dieta || {}, r = (((S.rg || {})[nip] || {})[f] || {}).dieta;
+    if (!r) return '<div class="tm-card"><b>🍽️ Lo que registró</b><div class="tiny" style="margin-top:4px">Todavía no registra nada de la dieta de este día.</div></div>';
+    var com = r.comidas || {}, h = '';
+    lista(D.comidas).forEach(function (c, i) {
+      var rr = (Array.isArray(com) ? com[i] : com[String(i)]) || {}, ops = cfOpciones(c), oi = +rr.opcion || 0, op = ops[oi] || ops[0] || [];
+      if (!op.length && !rr.otra && !rr.libreTxt) return;
+      var marc = {}; lista(rr.marcados).forEach(function (z) { marc[String(z)] = 1 });
+      var ok = op.filter(function (x, j) { return marc[String(j)] }).length, nada = !ok && !rr.otra && !rr.listo && !rr.libreTxt;
+      h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + e2(c.nombre || ('Comida ' + (i + 1))) + '</b><span class="tiny">' + (nada ? 'sin registrar' : (ops.length > 1 ? 'Opción ' + (oi + 1) + ' · ' : '') + ok + ' de ' + op.length + (rr.listo ? ' · Listo' : '')) + '</span></div>';
+      if (!nada) h += '<div style="margin-top:4px">' + op.map(function (x, j) { var on = !!marc[String(j)]; return '<div style="display:flex;gap:8px;font-size:14px;' + (on ? '' : 'opacity:.55') + '"><span style="width:18px;color:' + (on ? 'var(--green,#16A34A)' : 'var(--red,#B42318)') + '">' + (on ? '✓' : '✗') + '</span><span style="flex:1">' + e2(x.nombre || x[0] || '') + ' <span class="tiny">' + e2(n1(x.cant != null ? x.cant : x[1])) + ' ' + e2(x.u || x[2] || '') + '</span></span><span class="tiny">' + (x.kcalTot != null ? Math.round(+x.kcalTot) + ' kcal' : '') + '</span></div>' }).join('') + '</div>';
+      if (rr.otra) h += '<div class="tiny" style="margin-top:4px;color:#9A5B00">🔄 Comió otra cosa' + (rr.otraTxt || rr.otraTexto || rr.texto ? ': «' + e2(rr.otraTxt || rr.otraTexto || rr.texto) + '»' : '') + (rr.kcal ? ' · ' + Math.round(+rr.kcal) + ' kcal' : '') + '</div>';
+      if (rr.libreTxt) h += '<div class="tiny" style="margin-top:4px">🍽️ Comida libre: «' + e2(rr.libreTxt) + '»</div>';
+      h += '</div>';
+    });
+    var ex = lista(r.extras).filter(Boolean);
+    if (ex.length) h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><b>➕ Extras</b>' + ex.map(function (x) { return '<div style="display:flex;gap:8px;font-size:14px"><span style="flex:1">' + e2(x.texto || x.nombre || x.n || 'Extra') + (x.cant ? ' <span class="tiny">' + e2(x.cant) + ' ' + e2(x.u || '') + '</span>' : '') + '</span><span class="tiny">' + (x.kcal != null ? Math.round(+x.kcal) + ' kcal' : x.estado === 'no_estimable' ? 'no estimable' : 'calculando…') + '</span></div>' }).join('') + '</div>';
+    var pie = [];
+    if (r.agua != null && r.agua !== '') pie.push('💧 Agua: ' + e2(r.agua) + ' L');
+    if (r.comentario) pie.push('💬 «' + e2(r.comentario) + '»');
+    if (r.capturado || r.editado) pie.push('Registrado: ' + e2(new Date(r.editado || r.capturado).toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+    return '<div class="tm-card"><b>🍽️ Lo que registró</b>' + h + (pie.length ? '<div class="tiny" style="border-top:1px solid var(--line,#E3EAED);padding-top:8px">' + pie.join(' · ') + '</div>' : '') + '</div>';
+  }
+  var _t = ACT.tarea;
+  ACT.tarea = function (el, e) {
+    var r = _t.apply(this, arguments);
+    try {
+      if (el && el.dataset && el.dataset.k === 'dieta') {
+        var mc = document.querySelectorAll('details.tm-mc'), ancla = mc[mc.length - 1];
+        if (ancla) ancla.insertAdjacentHTML('beforebegin', html(S.sel, el.dataset.f));
+      }
+    } catch (x) { console.warn('DIETA-REG-1220', x) }
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
