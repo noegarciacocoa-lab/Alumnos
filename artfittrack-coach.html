@@ -2183,7 +2183,8 @@ ACT.tipoRev = function () {
 ACT.tipoRevOk = function () {
   var nip = S.sel, a = S.A[nip], v = (document.querySelector('input[name="tRev"]:checked') || {}).value; if (!v) return;
   var antes = a.tipoRevision, rv = v === 'no_aplica' ? 'No aplica revisión' : (TIPOS_REV.filter(function (o) { return o[0] === v })[0] || [])[1];
-  patch('aft/alumnos/' + nip, { tipoRevision: v, revision: rv }).then(function () { a.tipoRevision = v; a.revision = rv; bit(nip, 'revision', antes, v); cerrarModal(); aviso('✓ Tipo de revisión: ' + rv); pintar() }).catch(function (x) { aviso(x.message, 1) });
+  var _o = { tipoRevision: v, revision: rv }; if (a.aprobacion && typeof a.aprobacion === 'object') _o['aprobacion/tipoRevision'] = v;
+  patch('aft/alumnos/' + nip, _o).then(function () { if (_o['aprobacion/tipoRevision']) a.aprobacion.tipoRevision = v;   /* REV-SYNC-1221: también el nodo que lee «Mi plan» */ a.tipoRevision = v; a.revision = rv; bit(nip, 'revision', antes, v); cerrarModal(); aviso('✓ Tipo de revisión: ' + rv); pintar() }).catch(function (x) { aviso(x.message, 1) });
 };
 /* ===== v12 · Documentos: solo 3 vigentes; los demás se vuelven parte de la app (Noé 15:52 «documentos: 3») ===== */
 var DOCS3 = ['GUÍA DE ENTRENAMIENTO', 'GUÍA DE NUTRICIÓN', 'POLITICAS DE RENOVACIÓN Y CANCELACIÓN'];
