@@ -7159,7 +7159,7 @@ if(window.AFT&&AFT.listo&&window.parent!==window){
   window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='pill')return;const want=d.pill==='ent'?'ent':null;if(d.pill!=='chq'){try{if(typeof CHQ!=='undefined'&&CHQ.abierto)chqCerrar()}catch(e){}}/* CHQ-MADRE-1220 */
     if((st.agPill||null)!==want){st.agPill=want;try{save()}catch(e){}render();const c=document.querySelector('.content');if(c)c.scrollTo(0,0)}});
   /* CHQ-MADRE-1220 (Noé 17:10): la pestaña «Mis chequeos» de la app madre abre aquí el chequeo de ArtFitTrack (enviar, mis reportes, mi progreso) */
-  window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='ir'||d.v!=='chq')return;st.agPill=null;try{save()}catch(e){}render();try{chqAbrir()}catch(e){console.warn(e)}try{parent.postMessage({ft:'irOk',v:'chq'},'*')}catch(e){}});
+  window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='ir'||d.v!=='chq')return;st.agPill=null;try{save()}catch(e){}render();try{if(d.tab&&d.tab!=='reportes'){CHQ.tab=d.tab;CHQ.paso=null}}catch(e){}/* TABS-CHQ-1221: la madre pide la pestaña */try{chqAbrir()}catch(e){console.warn(e)}try{parent.postMessage({ft:'irOk',v:'chq'},'*')}catch(e){}});
   /* BIT-IR-1220 (Noé 15:41): el botón «Bitácora» del encabezado de la app madre abre aquí la Bitácora (no la hoja de canales) */
   window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source!==window.parent||d.ft!=='ir'||d.v!=='bit')return;st.agPill=null;vista='bit';volverA='bit';try{save()}catch(e){}render();const c=document.querySelector('.content');if(c)c.scrollTo(0,0);try{parent.postMessage({ft:'irOk',v:'bit'},'*')}catch(e){}});
   try{parent.postMessage({ft:'listo',origen:'mi-plan'},'*')}catch(e){}
@@ -7442,7 +7442,7 @@ function vdInyectar(){if(!vdReal())return;
   const vt=document.getElementById('v_dieta');if(vt&&!vt.hidden)vdPon(vt,'[data-vdver="06"]',vdBoton('06'),'inicio');
 }
 /* Mis chequeos (#chqv lo pinta parte_chq.js): botón del 07 arriba, fuera del traductor del chequeo */
-function vdChq(){const c=document.getElementById('chqv');if(!c||!vdReal()||c.querySelector('[data-vdver="07"]'))return;const h=vdBoton('07');if(!h)return;const t=document.createElement('div');t.setAttribute('data-noi18n','');t.className='vd-chq';t.innerHTML=h;c.insertBefore(t,c.firstChild)}
+function vdChq(){const c=document.getElementById('chqv');if(!c||!vdReal()||c.querySelector('[data-vdver="07"]'))return;try{if(typeof CHQ!=='undefined'&&CHQ.tab&&CHQ.tab!=='enviar')return}catch(e){}/* VD-CHQ-1221 (Noé): solo en «Enviar chequeo», debajo de «Para que tus datos sean 100 % confiables» */const h=vdBoton('07');if(!h)return;const t=document.createElement('div');t.setAttribute('data-noi18n','');t.className='vd-chq';t.innerHTML=h;const ind=c.querySelector('[data-chq="indicaciones"]');if(ind)ind.insertAdjacentElement('afterend',t);else return}
 if(vdReal()){
   {const _r=render;render=function(){const r=_r.apply(this,arguments);try{vdInyectar()}catch(e){console.warn('videos',e)}return r}}
   new MutationObserver(()=>{try{vdChq();if(document.getElementById('pasIn')||document.querySelector('[data-cf="min"]'))vdInyectar()}catch(e){}}).observe(document.body,{childList:true,subtree:true});

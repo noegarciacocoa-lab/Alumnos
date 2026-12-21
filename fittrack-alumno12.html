@@ -13257,7 +13257,7 @@ function r240Hoja(){
       if (_mpPill === 'ent') { var be = document.getElementById('sw-ent'); if (be) be.classList.add('on'); }
       if (_mpPill === 'chq') { var bq = document.getElementById('sw-chq'); if (bq) bq.classList.add('on');
         var nq = 0, okq = false, hq = function(ev){ var y = ev.data || {}; if (y.ft === 'irOk' && y.v === 'chq'){ okq = true; window.removeEventListener('message', hq); } }; window.addEventListener('message', hq);
-        (function intq(){ if (okq || nq++ > 25 || _mpPill !== 'chq'){ window.removeEventListener('message', hq); return; } try{ var fq = document.getElementById('mp-frame'); if (fq && fq.contentWindow) fq.contentWindow.postMessage({ft: 'ir', v: 'chq'}, '*'); }catch(e){} setTimeout(intq, 400); })(); }
+        (function intq(){ if (okq || nq++ > 25 || _mpPill !== 'chq'){ window.removeEventListener('message', hq); return; } try{ var fq = document.getElementById('mp-frame'); if (fq && fq.contentWindow) fq.contentWindow.postMessage({ft: 'ir', v: 'chq', tab: window.__chqTab || null}, '*'); }catch(e){} setTimeout(intq, 400); })(); }
       ['modo-farma','modo-chq','modo-nut'].forEach(function(c){ d.classList.remove(c); });
       var f = document.getElementById('mp-frame');
       var want = 'mi-plan.html?nip=' + encodeURIComponent(_mpNip) + '&embed=1';
@@ -13887,6 +13887,20 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
     /* si el NIP no entró (equivocado o sin red), se quita la cortina para que vea el mensaje */
     try{ if (typeof currentAlumno !== 'undefined' && !currentAlumno && !(typeof _ftPropio !== 'undefined' && _ftPropio && _ftPropio.cargando)){ var d = _device(); if (d) d.classList.remove('aft-chk'); } }catch(e){}
   }, 250);
+})();
+</script>
+<script id="chq-tabs-1221">
+/* TABS-CHQ-1221 (Noé 10:31): en «Mis reportes» (la vista de siempre) se mantienen arriba las 3 pestañas de Mis chequeos
+   (Enviar chequeo · Mis reportes · Mi progreso) para los alumnos de ArtFitTrack; las otras dos regresan a Mi plan en esa pestaña. */
+(function(){
+  var st=document.createElement('style');st.textContent='.chq-subt-m{display:flex;gap:6px;margin:0 0 12px}.chq-subt-m button{flex:1;font:inherit;font-size:13px;font-weight:700;padding:9px 4px;border-radius:10px;background:#fff;color:#4A5A63;border:1px solid #D5E1E6;cursor:pointer;min-height:40px}.chq-subt-m button.on{background:#0E8FA3;color:#fff;border-color:#0E8FA3}';document.head.appendChild(st);
+  function barra(){ try{ if(!window.__aftMud || typeof currentAlumno==='undefined' || currentAlumno!==window.__aftMud) return; var v=document.getElementById('chq-view'); if(!v) return; var c=v.firstElementChild||v; if(c.querySelector('.chq-subt-m')) return;
+    var b=document.createElement('div'); b.className='chq-subt-m'; b.setAttribute('role','tablist');
+    b.innerHTML='<button type="button" data-chqm="enviar">'+_tx('Enviar chequeo')+'</button><button type="button" class="on" aria-selected="true">'+_tx('Mis reportes')+'</button><button type="button" data-chqm="progreso">'+_tx('Mi progreso')+'</button>';
+    c.insertBefore(b,c.firstChild); }catch(e){} }
+  function _tx(t){ return t; }
+  try{ var _rc=renderChequeos; renderChequeos=function(){ var r=_rc.apply(this,arguments); barra(); return r; }; }catch(e){}
+  document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-chqm]'); if(!b) return; ev.preventDefault(); window.__chqTab=b.dataset.chqm; try{ ftModo('chq'); }catch(e){} setTimeout(function(){ window.__chqTab=null; },12000); },true);
 })();
 </script>
 </body>
