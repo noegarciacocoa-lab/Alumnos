@@ -465,6 +465,7 @@ body.modo-cel #celWrap{display:flex;gap:28px;justify-content:center;align-items:
 body.en-cel .demo{display:none!important}
 body.en-cel,body.en-cel *{scrollbar-width:none}body.en-cel ::-webkit-scrollbar{display:none}
 </style>
+<style id="ap-dias-1221">#apCard .ap .apsr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 2px;border-top:1px dashed var(--hz-ln,#E3E8EC)}#apCard .ap .apsr span{color:var(--tx2,#4a5560)}#apCard .ap .apsr .btn{padding:3px 8px;font-size:12px;min-height:0}</style>
 </head>
 <body>
 <header class="hz"><a class="hz-logo" data-ir="inicio" title="Ir al Inicio" href="#"><img class="lg" alt="ArtFit"><span><b>ArtFit</b><small>TRACK COACH</small><i>¡Haz arte con tu cuerpo!</i></span></a><nav class="hz-menu" id="menu" aria-label="Menú principal"></nav><div class="hz-der"><button class="hz-ia" data-ir="ia">✨ IA</button><div class="rel"><button class="hz-c" data-panel="alertas" title="Alertas" aria-label="Alertas"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="b" id="nAl2" hidden></span></button><div class="pnl"></div></div><div class="rel"><button class="hz-av" data-panel="cuenta" aria-label="Tu cuenta"><span>NG</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div class="pnl"></div></div></div></header><header class="hm"><button class="hm-av" data-sheet="cuenta" aria-label="Tu cuenta">NG</button><a class="hm-logo" data-ir="inicio" href="#" aria-label="Inicio"><img class="lg" alt="ArtFit"></a><div class="hm-der"><button class="hz-c" data-sheet="alertas" aria-label="Alertas"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="b" id="nAl3" hidden></span></button><button class="hz-ia" data-ir="ia">✨</button></div></header><main class="wrap" id="app">Cargando…</main><nav class="hb" id="bnav" aria-label="Secciones"></nav><button class="fab" id="fab" data-act="nuevoAlumno" aria-label="Añadir alumno">＋</button><div class="sheet" id="sheet"><div id="sheetIn"></div></div><div class="modal" id="modal"><div class="mbox" id="mbox"></div></div><div class="pop" id="pop"></div>
@@ -1131,7 +1132,7 @@ function reporteHTML(nip){var a=S.A[nip],e=(S.C.evaluacion||{})[nip]||{},sp=semP
 ACT.imprime=function(){if(window.__MAQ)return aviso('En el Coach real se descarga el PDF');try{window.print()}catch(e){aviso('No se pudo abrir la impresión',1)}};
 
 /* ===== Ficha del alumno (como Harbiz: riel a la izquierda) ===== */
-var FT=[['plan','Planificación','Calendario del plan: crea, mueve, edita y borra tareas','plan'],['rend','Rendimiento','Propuesta, evaluación de la semana (9 barras) y aprobación','rend'],['reg','Registros','Todo lo registrado en el periodo del plan, día por día','reg'],
+var FT=[['plan','Planificación','Calendario del plan: crea, mueve, edita y borra tareas','plan'],['rend','Rendimiento','Propuesta, evaluación general (9 barras) y aprobación','rend'],['reg','Registros','Todo lo registrado en el periodo del plan, día por día','reg'],
  ['info','Información','Datos, PAR-Q, formularios, plan, pagos e historial','info'],['nut','Nutrición','Plan de alimentación, comidas y opciones','nut'],['evo','Evolución','Actividad, progreso, medidas, fotos y logros','evo'],
  ['chq','Chequeos','Historial de chequeos y el próximo','chq'],['arch','Archivos','Guías y documentos que puede ver','arch'],['notas','Bitácora y notas','Sus mensajes y tus notas','notas'],['rep','Reporte','PDF del periodo, solo para ti','rep']];
 function ficha(){var nip=S.sel,a=S.A[nip]||{},e=(S.C.evaluacion||{})[nip]||{},p=plan(nip),sp=semPlan(nip),ft=S.ft||'plan';
@@ -1649,10 +1650,14 @@ function resultadoPesas(nip, p, f, x) {
   var r = (S.rg[nip] || {})[f] || {}, e = r.entreno || {}, rut = (p.rutinas || {})[x.entreno] || {}, i = 0, prescr = 0, hechas = 0, filas = '';
   (rut.e || []).forEach(function (z) {
     if (z.b) { filas += '<div class="tm-blq">' + esc(z.b) + '</div>'; return }
-    var rr = ejAt(e.ej, i); i++; var ss = rr.sets || []; prescr += (+z.s || 0); hechas += ss.length;
+    var rr = ejAt(e.ej, i); i++; var ss = rr.sets || [];
+    /* RP-MANAGER-1221 (Noé): rest pause y dropset se registran por SERIE con solo el peso (sin reps): sus tramos (serie «0_0», «0_1»…) cuentan como una serie */
+    var multi = ss.some(function (q) { return /_/.test(String(q && q.serie || '')); });
+    if (multi) { var G = {}, ord = []; ss.forEach(function (q) { var k0 = String(q.serie).split('_')[0]; if (!G[k0]) { G[k0] = { serie: k0, reps: null, peso: q.peso, peso_kg: q.peso_kg, u: q.u, soloPeso: true }; ord.push(k0); } else if ((+q.peso_kg || 0) > (+G[k0].peso_kg || 0)) { G[k0].peso = q.peso; G[k0].peso_kg = q.peso_kg; G[k0].u = q.u; } }); ss = ord.map(function (k0) { return G[k0]; }); }
+    prescr += (+z.s || 0); hechas += ss.length;
     /* SERIES-MANAGER-1221 (Noé): cada serie con ✅ y su marca, o ❌ si no la registró; abierto para verlo de inmediato */
     var cal = /calentamiento/i.test(z.n || ''), np = +z.s || 0, chip = cal ? (rr.status === 'completed' ? '<span class="p p-ok">Realizado</span>' : '<span class="p p-red">Sin marcar</span>') : !np ? (ss.length ? '<span class="p p-ok">' + ss.length + ' series</span>' : '') : ss.length >= np ? '<span class="p p-ok">Completado · ' + ss.length + ' de ' + np + '</span>' : ss.length ? '<span class="p p-am">' + ss.length + ' de ' + np + ' series</span>' : '<span class="p p-red">Sin registrar · 0 de ' + np + '</span>';
-    var filasS = ''; if (!cal) { for (var j = 0; j < Math.max(np, ss.length); j++) { var q = ss[j]; filasS += q ? '<div>✅ ' + (j + 1) + 'ª · ' + esc(q.reps == null ? '—' : q.reps) + ' reps × ' + esc(q.peso_kg == null ? (q.peso == null ? '—' : q.peso) : q.peso_kg) + ' kg' + (q.u === 'lb' && q.peso != null ? ' (' + esc(q.peso) + ' lb)' : '') + (q.rir ? ' · RIR ' + esc(q.rir) : '') + '</div>' : '<div style="color:var(--red,#D93025)">❌ ' + (j + 1) + 'ª · sin registrar</div>' } }
+    var filasS = ''; if (!cal) { for (var j = 0; j < Math.max(np, ss.length); j++) { var q = ss[j]; filasS += q ? '<div>✅ ' + (j + 1) + 'ª · ' + (q.soloPeso ? '' : esc(q.reps == null ? '—' : q.reps) + ' reps × ') + esc(q.peso_kg == null ? (q.peso == null ? '—' : q.peso) : q.peso_kg) + ' kg' + (q.u === 'lb' && q.peso != null ? ' (' + esc(q.peso) + ' lb)' : '') + (q.rir ? ' · RIR ' + esc(q.rir) : '') + '</div>' : '<div style="color:var(--red,#D93025)">❌ ' + (j + 1) + 'ª · sin registrar</div>' } }
     filas += '<details class="tm-ej" open><summary><span class="tm-n">' + i + '</span><b>' + esc(z.n) + '</b>' + chip + (rr.comentario ? '<span class="tm-com" title="Comentó">💬</span>' : '') + '</summary>'
       + '<div class="tiny">' + esc((z.s || '') + ' series × ' + (z.t || '')) + (z.r ? ' · ' + esc(z.r) + ' de descanso' : '') + '</div>'
       + (z.o ? '<div class="tiny">' + esc(z.o) + '</div>' : '')
@@ -2744,7 +2749,7 @@ function apCalc(nip, APx) {
   var p = S.planes && S.planes[nip] ? plan(nip) : {}, R = (p && p.rutinas) || {};
   Object.keys(R).forEach(function (rid) {
     var r = R[rid] || {}; if (apTemporal(r)) return; var dn = apDia(r.dia)[0], occ = {};
-    var it = lista(r.e).filter(function (x) { return x && x.n && !x.b }).map(function (x) { return item(x.n, dn, occ) });
+    var it = lista(r.e).filter(function (x) { return x && x.n && !x.b && !/calentamiento/i.test(x.n) }).map(function (x) { return item(x.n, dn, occ) });   /* AP-DIAS-1221: el calentamiento no va en la aprobación */
     var rev = it.filter(function (x) { return x.k != null });
     dias.push({ id: rid, dia: apDia(r.dia), nom: r.n || '', it: it, n: rev.length, pct: apProm(rev.map(function (x) { return x.v })) });
   });
@@ -2845,11 +2850,11 @@ function apCard(nip, a) {
     /* AP-FOLD-1220 (Noé 15:52): cada día se pliega y despliega; se recuerda cómo lo dejaste */
     var _ak = (S.sel || '') + '|' + d.dia[1], _ab = (S.apAbiertos = S.apAbiertos || {})[_ak];
     h += '<details class="apd apdd" data-apdia="' + esc(_ak) + '"' + (_ab ? ' open' : '') + '><summary class="apdh"><b>' + esc(d.dia[1]) + (d.nom ? ' <span class="tiny">· ' + esc(d.nom) + '</span>' : '') + '</b>' + (d.n ? '<span class="p ' + pc(d.pct) + '">' + d.pct + '% · ' + d.n + ' ej.</span>' : '<span class="p p-g">no cuenta</span>') + '</summary>';
-    if (rev.length) h += '<div class="ap">' + rev.map(apIt).join('') + '</div>';
-    if (fuera.length && c.fuente !== 'ft') h += '<details class="apx"><summary>' + fuera.length + ' sin revisión (no cuentan en el %)</summary>' + fuera.map(function (x) { return '<div class="apxi"><span>' + esc(x.n) + '</span><button class="btn sm gh" data-aprev="' + esc(apClave(x.n)) + '">＋ Revisar</button></div>' }).join('') + '</details>';
+    /* AP-DIAS-1221 (Noé 21 dic): como en FitTrack Coach, todos los ejercicios del día en el orden de su rutina; los que están en revisión con su %, los demás solo con su nombre */
+    var _j = 0; h += '<div class="ap">' + d.it.map(function (x) { return x.k != null ? apIt(x, _j++) : '<div class="apxi apsr"><span>' + esc(x.n) + '</span><button class="btn sm gh" ' + (x.fueraK ? 'data-apagregar="' + esc(x.fueraK) + '"' : 'data-aprev="' + esc(apClave(x.n)) + '"') + ' title="Pasarlo a revisión">＋ Revisión</button></div>' }).join('') + '</div>';
     h += '</details>';
   });
-  if (c.huerf.length) h += '<div class="apd"><div class="apdh"><b>' + (c.fuente === 'simple' ? 'Ejercicios en revisión' : 'Fuera de su rutina vigente') + '</b><span class="p p-g">' + (c.fuente === 'simple' ? 'promedio simple' : 'no cuentan en el %') + '</span></div><div class="ap">' + c.huerf.map(apIt).join('') + '</div></div>';
+  if (c.huerf.length && c.fuente === 'simple') h += '<div class="apd"><div class="apdh"><b>' + (c.fuente === 'simple' ? 'Ejercicios en revisión' : 'Fuera de su rutina vigente') + '</b><span class="p p-g">' + (c.fuente === 'simple' ? 'promedio simple' : 'no cuentan en el %') + '</span></div><div class="ap">' + c.huerf.map(apIt).join('') + '</div></div>';
   if (!c.dias.length && !c.huerf.length) h += '<div class="muted small" style="margin-top:6px">Sin rutina vigente ni ejercicios en revisión.</div>';
   return h + '<button class="btn big" style="margin-top:12px" id="gAp">✅ Guardar aprobaciones y sincronizar</button></div>';
 }
@@ -4008,7 +4013,7 @@ function apHistViejo(nip) {   // el historial importado de FitTrack es de una re
     var c; try { c = _calc(nip, AP2) } finally { if (HH) C.aprobacionHist[nip] = HH }
     var fuera = [];
     c.dias.forEach(function (d) {
-      var out = []; d.it = d.it.filter(function (x) { if (x.n && F[apNorm(x.n)]) { out.push(x); return false } return true });
+      var out = []; d.it = d.it.map(function (x) { if (x.n && F[apNorm(x.n)]) { out.push(x); return { n: x.n, k: null, v: null, fueraK: F[apNorm(x.n)] } } return x });   /* AP-DIAS-1221: los quitados se quedan en su día, sin revisión */
       out.forEach(function (x) { fuera.push({ n: x.n, k: F[apNorm(x.n)], dia: d.dia[1] }) });
       if (out.length) { var rev = d.it.filter(function (x) { return x.k != null }); d.n = rev.length; d.pct = apProm(rev.map(function (x) { return x.v })) }
     });
@@ -4075,12 +4080,12 @@ function apSerieHTML(serie) {
   };
   var _card = apCard; apCard = function (nip, a) {
     var h = _card.apply(this, arguments), c = apCalc(nip), tot = 0, rev = 0;
-    c.dias.forEach(function (d) { d.it.forEach(function (x) { if (!x.cal) tot++; if (x.k != null) rev++ }) }); tot += c.fuera.filter(function (f) { return f.dia }).length;
-    var cab = (c.fuente === 'plan' || c.fuente === 'ft') ? '<div class="aprc">📹 En revisión: ' + rev + ' de ' + tot + ' ejercicios' + (c.fuera.length ? ' · ' + c.fuera.length + ' quitado' + (c.fuera.length === 1 ? '' : 's') : '') + (semRevActual(nip) ? ' · semana ' + semRevActual(nip) + ' de la revisión' : '') + '</div>' : '';
+    c.dias.forEach(function (d) { d.it.forEach(function (x) { if (!x.cal) tot++; if (x.k != null) rev++ }) });
+    var cab = (c.fuente === 'plan' || c.fuente === 'ft') ? '<div class="aprc">📹 En revisión: ' + rev + ' de ' + tot + ' ejercicios' + (semRevActual(nip) ? ' · semana ' + semRevActual(nip) + ' de la revisión' : '') + '</div>' : '';
     h = h.replace('<div class="tiny" style="margin:10px 0 2px">Toca cada ejercicio', cab + '<div class="tiny" style="margin:10px 0 2px">Toca cada ejercicio');
     var ser = apSerieSemanal(nip), ex = '';
     if (ser.length) ex += '<div class="apd"><div class="apdh"><b>Aprobación por semana</b><span class="tiny">por fórmula, con la semana de cada ejercicio</span></div>' + apSerieHTML(ser) + '</div>';
-    if (c.fuera.length) ex += '<details class="apx apfu" open><summary>' + c.fuera.length + ' quitado' + (c.fuera.length === 1 ? '' : 's') + ' de la revisión (no cuentan en el %)</summary>' + c.fuera.map(function (f) { return '<div class="apxi"><span>' + esc(f.n) + (f.dia ? ' · ' + esc(f.dia) : ' · no está en su rutina vigente') + '</span><button class="btn sm gh" data-apagregar="' + esc(f.k) + '">＋ Volver a revisión</button></div>' }).join('') + '</details>';
+    if (false && c.fuera.length) ex += '<details class="apx apfu" open><summary>' + c.fuera.length + ' quitado' + (c.fuera.length === 1 ? '' : 's') + ' de la revisión (no cuentan en el %)</summary>' + c.fuera.map(function (f) { return '<div class="apxi"><span>' + esc(f.n) + (f.dia ? ' · ' + esc(f.dia) : ' · no está en su rutina vigente') + '</span><button class="btn sm gh" data-apagregar="' + esc(f.k) + '">＋ Volver a revisión</button></div>' }).join('') + '</details>';
     return h.replace('<button class="btn big" style="margin-top:12px" id="gAp">', ex + '<button class="btn big" style="margin-top:12px" id="gAp">');
   };
   var _enl = enlazar; enlazar = function () {
@@ -11824,6 +11829,43 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   }
   try { var _c = apCard; apCard = function (nip, a) { return meter(_c.apply(this, arguments), nip, a); }; } catch (e) {}
   try { var _d = apCardDia; apCardDia = function (nip, a) { return meter(_d.apply(this, arguments), nip, a); }; } catch (e) {}
+})();
+</script>
+<script id="ev-general-1221">
+/* EV-GENERAL-1221 (Noé 21 dic): la evaluación del rendimiento es UNA y GENERAL, como en FitTrack Coach (9 barras → su % de rendimiento).
+   Sin semanas ni días en pantalla. Arranca con su última evaluación; al guardar se registra en la semana actual (mismo lugar de antes),
+   así su «Rend. %» del Manager y de la app del alumno toman siempre la más reciente, y el historial queda para el reporte. */
+(function () {
+  if (typeof fRend !== 'function') return;
+  function ultimaReg(nip) {
+    var ks = evSemanasCon(nip), best = null;
+    ks.forEach(function (L) { var W = evDiasSemana(nip, L); EV_DIAS.forEach(function (d) { var x = W[d]; if (x && evProm(x) != null) { var t = x.en || (L + 'T00:00:00') ; if (!best || String(t) >= String(best.t)) best = { L: L, d: d, v: x, t: t }; } }); });
+    return best;
+  }
+  var _f = fRend;
+  fRend = function (nip, a) {
+    var L = lunesDe(hoy()), ult = null;
+    try {
+      if (S.evSemNip !== nip) S.evBuf = null;
+      S.evSem = L; S.evSemNip = nip;
+      var W = evDiasSemana(nip, L), d = null; for (var j = EV_DIAS.length - 1; j >= 0; j--) if (W[EV_DIAS[j]]) { d = EV_DIAS[j]; break; }
+      ult = ultimaReg(nip);
+      if (!d && ult && !(S.evBuf && S.evBuf.nip === nip && S.evBuf.sem === L)) { var v = {}; VAR.forEach(function (k) { v[k] = +ult.v[k] || 0; }); S.evBuf = { nip: nip, sem: L, dia: 'Lunes', v: v, base: true }; }
+    } catch (e) {}
+    var h = _f.apply(this, arguments);
+    try {
+      h = h.replace(/<div class="evw">[\s\S]*?<\/button><\/div>/, '');
+      h = h.replace(/<div class="evult">[\s\S]*?<\/button><\/div>/, '');
+      h = h.replace(/<div class="card"><div class="cap">Rendimiento por semana<\/div><div class="evh">[\s\S]*?<\/div><\/div>/, '');
+      var fec = ult && ult.v && ult.v.en ? new Date(ult.v.en).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : (ult ? fc(ult.L) : null);
+      h = h.replace(/(<div class="cap">)Evaluación del rendimiento · [^<]*(<\/div>)/, '$1Evaluación del rendimiento (general)$2' + (fec ? '<div class="tiny" style="margin:-4px 0 8px">Última actualización: ' + esc(fec) + '. Mueve las barras y guarda para actualizarla.</div>' : ''));
+      h = h.replace(/— general de la semana<\/b>|— por entrenamiento<\/b>/, '— general</b>');
+      h = h.replace('<b>Promedio del entrenamiento</b>', '<b>Rendimiento general</b>');
+      h = h.replace(/<div class="row sp" style="margin-top:8px"><span class="small">Rendimiento de la semana<\/span><b id="ev2Sem">[^<]*<\/b><\/div>/, '');
+      h = h.replace(/Evaluar esta semana|Evaluar este día/g, 'Evaluar rendimiento');
+    } catch (e) {}
+    return h;
+  };
 })();
 </script>
 </body>
