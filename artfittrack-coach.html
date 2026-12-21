@@ -2170,7 +2170,7 @@ function graficaComp(M) {
   };
 })();
 /* ===== v11 · Tipo de revisión: «No aplica revisión» en vez de «Aprob. 0 %» y selector (Noé 15:52) ===== */
-var TIPOS_REV = [['ingreso', 'Revisión de nuevo ingreso', 'Videos de su rutina hasta aprobar cada ejercicio (0 / 50 / 100 %).'], ['rendimiento', 'Revisión de rendimiento', 'Su rutina se revisa para evaluar rendimiento y progreso.'], ['nivel', 'Revisión de nivel', 'Se revisa para subirlo de nivel.'], ['no_aplica', 'No aplica revisión', 'Sin videos ni aprobación este periodo (no se muestra «Aprob. 0 %»).']];
+var TIPOS_REV = [['ingreso', 'Revisión de nuevo ingreso', 'Videos de su rutina hasta aprobar cada ejercicio (0 / 50 / 100 %).'], ['rendimiento', 'Revisión de rendimiento', 'Su rutina se revisa para evaluar rendimiento y progreso.'], ['nivel', 'Revisión de nivel', 'Se revisa para subirlo de nivel.'], ['no_aplica', 'No aplica revisión', 'NO manda videos este periodo: en su app le sale que no tiene que enviar videos para revisión (sin «Aprob. 0 %»).']];
 ACT.tipoRev = function () {
   var nip = S.sel, a = S.A[nip] || {}, t = a.tipoRevision || 'no_aplica';
   modal('<h3>Tipo de revisión · ' + esc(nombre(nip)) + '</h3>' + TIPOS_REV.map(function (o) { return '<label class="aj-op" style="align-items:flex-start"><input type="radio" name="tRev" value="' + o[0] + '"' + (t === o[0] ? ' checked' : '') + '> <span><b>' + o[1] + '</b><div class="tiny">' + o[2] + '</div></span></label>' }).join('') + '<button class="btn pri" style="margin-top:12px" data-act="tipoRevOk">Guardar</button>', '520px');
@@ -11801,6 +11801,29 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
     if(b.hasAttribute('data-ingpanel')){ S.v='mpanel'; S.sel=null; pintar(); return; }
     var n=b.dataset.ingok, o={atendido:true,atendidoEn:new Date().toISOString()}; patch('aft/coach/ingresosVistos/'+n,o).then(function(){ S.C.ingresosVistos=S.C.ingresosVistos||{}; S.C.ingresosVistos[n]=Object.assign(S.C.ingresosVistos[n]||{},o); pinta(); }).catch(function(){ alert('No se pudo guardar. Intenta de nuevo.'); }); },true);
   setInterval(function(){ if((S.v==='manager'||S.v==='clientes')&&!S.sel){ INS=null; carga(); } }, 300000);
+})();
+</script>
+<script id="rev-sel-1221">
+/* REV-SEL-1221 (Noé 21 dic): lugar CLARO para cambiar la revisión de videos de cada alumno, arriba de «Aprobación de ejercicios».
+   Escribe aft/alumnos/<nip>.tipoRevision/revision (lo mismo que el chip ▾ del encabezado); la app del alumno lo toma de ahí. */
+(function () {
+  var CSS = '.revsel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:2px solid var(--teal,#14a39a);border-radius:12px;padding:10px 12px;margin:6px 0 12px;background:rgba(20,163,154,.07)}' +
+    '.revsel.na{border-color:#9aa5b1;background:rgba(154,165,177,.10)}.revsel .rst{flex:1;min-width:180px}.revsel .rst b{font-size:15px}.revsel .rst small{display:block;color:var(--tx3,#667);margin-top:2px}';
+  try { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
+  function bloque(nip, a) {
+    a = a || (S.A || {})[nip] || {}; var t = a.tipoRevision || 'no_aplica', na = t === 'no_aplica';
+    var nom = na ? 'No aplica revisión' : ((TIPOS_REV.filter(function (o) { return o[0] === t; })[0] || [])[1] || a.revision || t);
+    var que = na ? 'NO manda videos. En su app le sale que no tiene que enviar videos para revisión.' : 'SÍ manda videos de los ejercicios «En revisión». En su app ve cuáles tiene pendientes.';
+    return '<div class="revsel' + (na ? ' na' : '') + '" id="revSel"><span style="font-size:22px">🎥</span><div class="rst"><b>Revisión de videos: ' + esc(nom) + '</b><small>' + que + '</small></div>' +
+      '<button class="btn sm pri" data-act="tipoRev">Cambiar revisión</button></div>';
+  }
+  function meter(h, nip, a) {
+    if (typeof h !== 'string' || h.indexOf('id="revSel"') >= 0) return h;
+    var m = '<div class="cap">Aprobación de ejercicios</div>', i = h.indexOf(m);
+    return i < 0 ? h : h.slice(0, i + m.length) + bloque(nip, a) + h.slice(i + m.length);
+  }
+  try { var _c = apCard; apCard = function (nip, a) { return meter(_c.apply(this, arguments), nip, a); }; } catch (e) {}
+  try { var _d = apCardDia; apCardDia = function (nip, a) { return meter(_d.apply(this, arguments), nip, a); }; } catch (e) {}
 })();
 </script>
 </body>
