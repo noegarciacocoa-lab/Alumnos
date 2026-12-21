@@ -6513,6 +6513,7 @@ function chqEventos(v) {
   v.addEventListener('click', function (ev) {
     ev.stopPropagation();
     var b = ev.target.closest('button, [data-chqpaso]'); if (!b || !v.contains(b)) return; var d = b.dataset;
+    if (d.chqtab === 'reportes' && window.parent !== window) { try { parent.postMessage({ft: 'modo', m: 'chqv', origen: 'mi-plan'}, '*'); } catch (e) {} return; }   /* MIS-REP-1221 (Noé): «Mis reportes» abre directo todos sus reportes con las pestañas de abajo */
     if (d.chqtab) { CHQ.tab = d.chqtab; CHQ.paso = null; chqPintar(); return; }
     if (d.chqsub) { CHQ.sub = d.chqsub; chqPintar(); return; }
     if (d.chqfil) { CHQ.filtro = d.chqfil; chqPintar(); return; }
