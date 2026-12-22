@@ -13393,25 +13393,57 @@ function r240Hoja(){
   };
   function quitar(){ var _eraMud = !!window.__aftMud; _mpNip = null; window.__aftMud = null; window.__aftBatVivo = null; if (_eraMud) { try{ applyLang(); }catch(e){} } var b = document.getElementById('sw-mp'); if (b) b.style.display = 'none';
     var f = document.getElementById('mp-frame'); if (f) f.removeAttribute('src'); var d = _device(); if (d) d.classList.remove('modo-mp'); }
-  var _visto = null;
+  var _visto = null, _intMud = {}, _sinTapar = false, _ultSes = null;
+  /* SESION-MADRE-1222 (Noé 22 dic, caso Zayra): aviso en pantalla cuando no se pudo abrir su cuenta de ArtFitTrack (antes se quedaba callada) */
+  function _sesAviso(nip, r, err){
+    var id = 'aft-ses-aviso', b = document.getElementById(id);
+    if (!nip) { if (b) b.remove(); return; }
+    var en = (typeof currentLang !== 'undefined' && currentLang === 'en');
+    var cod = (r && r.motivo ? r.motivo : 'lectura') + (r && r.error ? ' · ' + String(r.error).slice(0, 60) : (err && (err.code || err.message) ? ' · ' + String(err.code || err.message).slice(0, 60) : ''));
+    if (!b) {
+      b = document.createElement('div'); b.id = id; b.setAttribute('role', 'alert');
+      b.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99999;background:#fde8e8;color:#8a1c1c;border:1px solid #f1a3a3;border-radius:12px;padding:12px 14px;font:14px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.18)';
+      document.body.appendChild(b);
+    }
+    b.innerHTML = '';
+    var p = document.createElement('div');
+    p.textContent = en ? '⚠️ Your ArtFitTrack account could not be opened on this phone, so your plan is not showing. Check your internet connection and tap «Retry». If the app is open in private browsing, open it in a normal tab.'
+                       : '⚠️ No se pudo abrir la cuenta de ArtFitTrack en este teléfono, por eso no aparece «Mi plan y registros». Revisa la conexión a internet y toca «Reintentar». Si la app está abierta en navegación privada, ábrela en una pestaña normal.';
+    var c = document.createElement('div'); c.style.cssText = 'font-size:11px;opacity:.75;margin-top:4px'; c.textContent = (en ? 'Code: ' : 'Código: ') + cod;
+    var k = document.createElement('button'); k.type = 'button'; k.textContent = en ? 'Retry' : 'Reintentar';
+    k.style.cssText = 'margin-top:8px;background:#8a1c1c;color:#fff;border:0;border-radius:999px;padding:8px 16px;font:600 14px system-ui,-apple-system,sans-serif';
+    k.onclick = function(){ k.disabled = true; k.textContent = en ? 'Retrying…' : 'Reintentando…'; _intMud[nip] = 0; try { if (window.AFTSES && AFTSES.ft) AFTSES.ft._en = null; } catch (e) {} if (currentAlumno === nip) { _sinTapar = true; _visto = null; } };
+    b.appendChild(p); b.appendChild(c); b.appendChild(k);
+  }
   setInterval(function(){
     var nip = (typeof currentAlumno !== 'undefined') ? currentAlumno : null;
     if (nip === _visto) return; _visto = nip;
-    if (!nip) { quitar(); var d0 = _device(); if (d0) d0.classList.remove('aft-chk'); return; }
+    if (!nip) { _sesAviso(null); quitar(); var d0 = _device(); if (d0) d0.classList.remove('aft-chk'); return; }
     /* BRINCO-1220: se tapa el contenido hasta saber si es mudado; si ya se sabía de antes (este teléfono), se abre Mi plan de inmediato */
-    var dv = _device(); if (dv) { dv.classList.add('aft-chk'); setTimeout(function(){ dv.classList.remove('aft-chk'); }, 4000); }
+    var dv = _device(); if (dv && !_sinTapar) { dv.classList.add('aft-chk'); setTimeout(function(){ dv.classList.remove('aft-chk'); }, 4000); } _sinTapar = false;
     var _ya = false; try { _ya = localStorage.getItem('aft_mud_' + nip) === '1'; } catch (e) {}
     if (_ya) { _mpNip = nip; window.__aftMud = nip; var b0 = document.getElementById('sw-mp'); if (b0) b0.style.display = ''; ftModo('mp'); if (dv) dv.classList.remove('aft-chk'); }
     try {
-      db.ref('aft/alumnos/' + nip).once('value').then(function(sn){
+      /* SESION-MADRE-1222: primero su sesión (la crea sola; antes solo se creaba al escribir el NIP) y luego se revisa si está en ArtFitTrack */
+      var _ses = (window.AFTSES && AFTSES.ft && !AFTSES.apagado) ? AFTSES.ft.entrar(nip).catch(function(e){ return {ok: false, motivo: 'error', error: String(e && (e.code || e.message) || e)}; })
+                                                              : Promise.resolve({ok: false, motivo: window.AFTSES ? 'apagado' : 'sin_sesion'});
+      _ses.then(function(r){ _ultSes = r; return db.ref('aft/alumnos/' + nip).once('value'); }).then(function(sn){
         var a = sn.val();
         if (currentAlumno !== nip) return;
+        _intMud[nip] = 0; _sesAviso(null);
         var dv2 = _device(); if (dv2) dv2.classList.remove('aft-chk');
         if (!a || a.estado !== 'activo') { try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
         try { localStorage.setItem('aft_mud_' + nip, '1'); } catch (e) {}
         _mpNip = nip; window.__aftMud = nip; try{ applyLang(); if (typeof _visible === 'function' && _visible('r278-overlay')) r278Canales(); }catch(e){} try{ if (a.tipoRevision && typeof window.__revAftSet === 'function') window.__revAftSet(nip, a.tipoRevision, a.revision); }catch(e){} try{ if (typeof _bv !== 'undefined' && _bv && _bv.mk && !_bv.terminado && document.getElementById('bv').classList.contains('on')) { _bv.P = _bv.mk(); _bv.i = Math.min(_bv.i, _bv.P.length - 1); bvRender(); } }catch(e){} var b = document.getElementById('sw-mp'); if (b) b.style.display = '';
         ftModo('mp');
-      }).catch(function(){});
+      }).catch(function(err){
+        /* SESION-MADRE-1222: no se queda callada: lo vuelve a intentar (5 s, 20 s, 1 min, 3 min) y, salvo que su NIP no esté en ArtFitTrack, avisa en pantalla */
+        if (currentAlumno !== nip) return;
+        var dv3 = _device(); if (dv3) dv3.classList.remove('aft-chk');
+        var r = _ultSes || {}, k = (_intMud[nip] = (_intMud[nip] || 0) + 1);
+        if (r.motivo !== 'nip') _sesAviso(nip, r, err);
+        if (k <= 4) setTimeout(function(){ if (currentAlumno === nip && _visto === nip) { _sinTapar = true; _visto = null; } }, [5000, 20000, 60000, 180000][k - 1]);
+      });
     } catch (e) {}
   }, 120);   /* ESPERA-1220 */
 })();
