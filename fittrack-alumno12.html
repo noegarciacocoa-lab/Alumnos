@@ -5328,7 +5328,7 @@ function _r374cant(a){ return _esc(a.texto||((a.cantidad||'')+' '+(a.unidad||'')
 function _r374simple(){
   var D=(_nPlan&&_nPlan.dieta)||{}, h='<h2>'+t('r374_simple_t')+'</h2><div class="r374-mut">'+_esc(D.nombre||'')+(D.kcal?' · ~'+D.kcal+' '+t('r374_kcal'):'')+'</div>'+_r374pb();
   _r374vals(D.comidas).forEach(function(c){
-    h+='<div class="r374-mh"><b>'+f357Th(c.receta||c.nombre)+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>';
+    h+='<div class="r374-mh"><b>'+(f357Th(c.receta||c.nombre)||(typeof aftAlz==='function'?aftAlz(c.alimentos,c.preparacion,'th'):''))+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>';
     var al=_r374vals(c.alimentos), ops=_r374vals(c.opciones);
     if(ops.length) h+='<div class="r374-op"><b>'+t('r374_op1')+(c.receta?' · '+_esc(c.receta):'')+'</b>';
     al.forEach(function(a){ h+='<div class="r374-sm"><span>'+_esc(a.nombre)+(a.casera?' <small style="color:#6b7280">('+_esc(a.casera)+')</small>':'')+'</span><span>'+_r374cant(a)+'</span></div>'; });
@@ -5348,12 +5348,12 @@ function _r374det(){
     +'<div class="r374-reg">'+t('r374_como')+'</div>';
   if(D.descripcion) h+='<div class="r374-hz"><b>'+t('r374_desc')+'</b>\n'+_esc(D.descripcion)+'</div>';
   _r374vals(D.comidas).forEach(function(c){
-    h+='<div class="r374-mh"><b>'+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>'+f357Foto(c.receta||c.nombre);
+    h+='<div class="r374-mh"><b>'+_esc(c.nombre)+'</b><span>'+(c.kcal?c.kcal+' '+t('r374_kcal'):'')+'</span></div>'+(f357Foto(c.receta||c.nombre)||(typeof aftAlz==='function'?aftAlz(c.alimentos,c.preparacion,'det'):''));
     var ops=_r374vals(c.opciones);
     if(ops.length) h+='<div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px">'+t('r374_op1')+(c.receta?' · '+_esc(c.receta):'')+'</div>';
     _r374vals(c.alimentos).forEach(function(a){ h+=_r374ali(a); });
     if(c.preparacion) h+='<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(c.preparacion)+'</div>';
-    ops.forEach(function(o,i){ h+='<div class="r374-op"><b>'+t('r374_op')+' '+(i+2)+' · '+_esc(o.nombre||'')+'</b>'+f357Foto(/^\s*opci[oó]n\s*\d+\s*$/i.test(o.nombre||'')||!o.nombre?(c.nombre||'')+' '+(o.nombre||'opcion'):o.nombre)+_r374vals(o.alimentos).map(_r374ali).join('')+(o.receta?'<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(o.receta)+'</div>':'')+'</div>'; });
+    ops.forEach(function(o,i){ h+='<div class="r374-op"><b>'+t('r374_op')+' '+(i+2)+' · '+_esc(o.nombre||'')+'</b>'+(f357Foto(/^\s*opci[oó]n\s*\d+\s*$/i.test(o.nombre||'')||!o.nombre?(c.nombre||'')+' '+(o.nombre||'opcion'):o.nombre)||(typeof aftAlz==='function'?aftAlz(o.alimentos,o.receta,'det'):''))+_r374vals(o.alimentos).map(_r374ali).join('')+(o.receta?'<div class="r374-rc"><b>'+t('r374_receta')+'</b>\n'+_esc(o.receta)+'</div>':'')+'</div>'; });
     if(c.nota) h+='<div class="r374-hz"><b>'+t('r374_nota')+'</b>\n'+_esc(c.nota)+'</div>';
   });
   return h+_r374pb();
@@ -10470,7 +10470,9 @@ function f1ConfPeriodo(C){
   };
 })();
 </script>
-<style id="fp357-css">.f357-foto{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:6px 0 6px;background:#eef2f3}.f357-th{width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-inline-end:8px;background:#eef2f3}@media print{.f357-foto{max-height:220px}}</style>
+<style id="fp357-css">.f357-foto{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:6px 0 6px;background:#eef2f3}.f357-th{width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-inline-end:8px;background:#eef2f3}@media print{.f357-foto{max-height:220px}}
+/* FOTOS-ALIM-1221: fotos de los alimentos principales (opción sin foto de platillo): misma esquina, fondo y ampliación que .f357-foto / .f357-th */
+.aft-alz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 6px}.aft-alzi{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#eef2f3;cursor:zoom-in}.f357-th.aft-alzt{margin-inline-end:4px;cursor:zoom-in}.f357-th.aft-alzt.u{margin-inline-end:8px}@media print{.aft-alz{max-width:380px}}</style>
 <script id="fp357-js">
 var _nFotos = null;
 function f357Slug(s){ s = String(s || '').toLowerCase(); try{ s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); }catch(e){}
@@ -13379,7 +13381,7 @@ function r240Hoja(){
           aprobaciones: aprob, aprobSemana: sem, notas: b.notas || [], aft: true
         });
         if (esReto){ x.aftReto = true; x.aftRetoTeam = /team/i.test((A.etiquetas || []).join(' ') + ' ' + (A.retoTipo || '')); }
-        if (/auto/i.test(String(A.mod || ''))) x.status = 'autogest'; else if (!x.status || x.status === 'autogest') x.status = 'activo';
+        if (/auto/i.test(String(A.mod || ''))) x.status = 'autogest'; else if (A.statusFT === 'graduado' && A.graduadoEn) x.status = 'graduado';   /* GRAD-SOLO-AFT-1221 (Noé 23:46): solo graduados en ArtFitTrack; las graduadas de FitTrack siguen como antes, sin celebración nueva */   /* APROB-VIG-1221: graduada en el Coach (aft/alumnos.statusFT) → 🎓 como en FitTrack */ else if (!x.status || x.status === 'autogest') x.status = 'activo';
         if (tr !== 'no_aplica' && Ap.pct != null) x.pctAprob = +Ap.pct; else delete x.pctAprob;
         if (hayFuera) x.enRevision = enRev; else delete x.enRevision;
         if (met){ x.metricas = met; if (R0.pct != null) x.pctRend = +R0.pct; }
@@ -13737,6 +13739,45 @@ var AFTN_PAIS={"+1": {"pais": "EE. UU.", "lineas": {"vitE": "• Vitamina E 400 
     if (r.tipo === 'foto') return '<img class="' + cls + ' aft-rfz" loading="lazy" decoding="async" src="' + _esc(r.src) + '" alt="' + _esc(nombre) + '" data-rfz="' + _esc(r.src) + '" style="cursor:zoom-in">';
     return '<span class="aft-rfv" data-yt="' + r.yt + '" role="button" style="position:relative;display:block;cursor:pointer"><img class="' + cls + '" loading="lazy" src="' + _esc(r.src) + '" alt="' + _esc(nombre) + '"><b style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);color:#fff;border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:20px">▶</b></span>'; }
   try { var _f0 = f357Foto; f357Foto = function(n){ return _f0.apply(this, arguments) || htmlRF(n, 'f357-foto'); }; var _t0 = f357Th; f357Th = function(n){ return _t0.apply(this, arguments) || htmlRF(n, 'f357-th'); }; } catch(e) {}
+  /* FOTOS-ALIM-1221 (Noé 21 dic, «como veas mejor»): opción SIN foto ni video de platillo → fotos de sus 3 alimentos de más kcal que estén en
+     biblioteca/alimentos_fotos.json (→ alimentos/al_<slug>.jpg), sin repetir foto: el mismo cálculo que Mi plan (aftAlimTop). Las kcal salen
+     del plan de aft (kcalTot de cada alimento), porque los alimentos de _nPlan no las traen; sin plan de aft, el orden del plan.
+     Sin ninguna foto, no se muestra nada (como antes). Tocar una foto la amplía igual que la de platillo (img[data-rfz]). */
+  var AL = null, KC = null;
+  function alRepinta(){ try { if (typeof E1 !== 'undefined') E1.nKey = ''; if (_modo === 'nut') renderNutricion(); var o = document.getElementById('r374-ov'); if (o && o.classList.contains('on')) r374Abrir(_r374tab); } catch(e) {} }
+  try { fetch('biblioteca/alimentos_fotos.json', {cache: 'default'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && j.fotos) { AL = j; alRepinta(); } }).catch(function(){}); } catch(e) {}
+  function alFoto(nombre){ if (!AL || !nombre) return null; var pn = AL.porNombre || {}, n0 = String(nombre), n1 = n0.replace(/\s*\(ejemplo;[^)]*\)/gi, '').replace(/[\s\-–]+$/, ''), L = n1 && n1 !== n0 ? [n0, n1] : [n0], k = null;
+    if (!AL._s) { AL._s = {}; Object.keys(pn).forEach(function(x){ var y = sb(x); if (!(y in AL._s)) AL._s[y] = pn[x]; }); }
+    for (var i = 0; i < L.length && !k; i++) k = pn[nb(L[i])] || AL._s[sb(L[i])];
+    var f = k && AL.fotos[k]; return f && f.f ? {k: k, src: f.f} : null; }
+  /* índice del plan de aft: kcal de cada alimento por opción (lista exacta de alimentos) y por alimento; y los recetaId de cada opción */
+  function alL(L){ return L.map(function(d){ return nb(d.nombre) + '|' + (+d.cantidad || 0) + '|' + (d.texto || ''); }).join(';'); }
+  function alKcIdx(P, pais){ if (!P || !P.dieta || !window.AFTN || !AFTN._alimento) return null; var M = {}, M2 = {}, U = {}, O = {}, I = {}, n = 0;
+    var mis = function(a, b){ var f = function(L){ return JSON.stringify(L.map(function(x){ return x ? [x.nombre, x.cant, x.u] : null; })); }; return f(a) === f(b); };
+    _r374vals(P.dieta.comidas).forEach(function(c){ if (!c) return; var OL = _r374vals(c.opciones), ca = _r374vals(c.alim), base = null;
+      OL.forEach(function(o, i){ if (!base && o && (o.esBase || (i === 0 && mis(_r374vals(o.alim), ca)))) base = o; });   /* la misma opción base que specDeAft */
+      if (!ca.length && OL.length) base = OL[0];
+      [{L: ca.length ? ca : _r374vals((base || {}).alim), ids: [c.recetaId, base && base.recetaId]}].concat(OL.filter(function(o){ return o && o !== base; }).map(function(o){ return {L: _r374vals(o.alim), ids: [o.recetaId]}; })).forEach(function(g){
+        var ds = [], ks = [];
+        g.L.forEach(function(x){ if (!x || !x.nombre) return; var d; try { d = AFTN._alimento({nombre: x.nombre, cant: x.cant, u: x.u}, pais); } catch(e) { return; }
+          var kc = +(x.kcalTot != null ? x.kcalTot : (x.energy || 0)) || 0, nm = nb(d.nombre), q = +d.cantidad || 0; M[nm + '|' + q + '|' + (d.texto || '')] = kc; if (!((nm + '|' + q) in M2)) M2[nm + '|' + q] = kc; n++; if (q > 0 && !(nm in U)) U[nm] = kc / q; ds.push(d); ks.push(kc); });
+        var k = alL(ds); if (!(k in O)) O[k] = ks; g.ids.forEach(function(id){ if (id) (I[k] = I[k] || []).push(id); }); }); });
+    return n ? {m: M, m2: M2, u: U, o: O, i: I} : null; }
+  function alKc(a){ if (!KC || !a) return 0; var nm = nb(a.nombre), q = +a.cantidad || 0, k = KC.m[nm + '|' + q + '|' + (a.texto || '')]; if (k == null) k = KC.m2[nm + '|' + q]; if (k == null && KC.u[nm] != null) k = KC.u[nm] * q; return +k || 0; }
+  window.aftAlz = function(alimentos, prep, modo){
+    if (!AL || ytId(prep)) return ''; var L = _r374vals(alimentos), k = KC ? alL(L) : '', ko = KC && KC.o[k], out = [], vis = {};
+    /* foto o video de platillo por recetaId (como Mi plan): el plan publicado no trae el recetaId, sale del plan de aft */
+    if (KC && KC.i[k] && RF && RF.fotos && KC.i[k].some(function(id){ var f = RF.fotos[id]; return f && (f.f || f.mini); })) return '';
+    L.map(function(a, i){ return {n: String((a && a.nombre) || '').trim(), kc: ko && ko.length === L.length ? +ko[i] || 0 : alKc(a), i: i}; }).sort(function(x, y){ return (y.kc - x.kc) || (x.i - y.i); })
+      .forEach(function(x){ if (out.length >= 3 || !x.n) return; var r = alFoto(x.n); if (r && !vis[r.k]) { vis[r.k] = 1; out.push({n: x.n, src: r.src}); } });
+    if (!out.length) return '';
+    var im = function(x, cls){ return '<img class="' + cls + '" loading="lazy" decoding="async" src="' + _esc(x.src) + '" alt="' + _esc(x.n) + '" data-rfz="' + _esc(x.src) + '" onerror="aftAlzErr(this)">'; };
+    if (modo === 'th') return out.map(function(x, i){ return im(x, 'f357-th aft-alzt' + (i === out.length - 1 ? ' u' : '')); }).join('');
+    return '<div class="aft-alz">' + out.map(function(x){ return im(x, 'aft-alzi'); }).join('') + '</div>'; };
+  /* si una foto no carga (p. ej. el índice se publicó antes que las imágenes), se quita sin dejar un ícono roto; sin ninguna, se quita la tira */
+  window.aftAlzErr = function(im){ try { var z = im.closest('.aft-alz'); im.remove(); if (z && !z.querySelector('img')) z.remove(); } catch(e) {} };
+  var _alNp = window.aftNutriPlan;
+  window.aftNutriPlan = function(nip){ KC = null; return _alNp.apply(this, arguments).then(function(a){ if (a && currentAlumno === nip) { try { KC = alKcIdx(a.P, a.pais || '+52'); } catch(e) { KC = null; } if (KC && AL) alRepinta(); } return a; }); };
   var YTX = {es: '¿No carga? Ábrelo en YouTube ›', en: 'Not loading? Open it on YouTube ›', pt: 'Não carrega? Abra no YouTube ›', it: 'Non si carica? Aprilo su YouTube ›', fr: 'Ça ne charge pas ? Ouvrez-le sur YouTube ›', de: 'Lädt nicht? Auf YouTube öffnen ›', ru: 'Не загружается? Откройте на YouTube ›', ar: 'لا يعمل؟ افتحه على YouTube ›', zh_tw: '載入不了？在 YouTube 開啟 ›', zh_cn: '加载不了？在 YouTube 打开 ›', pl: 'Nie ładuje się? Otwórz w YouTube ›'};
   var VV = {es: '▶ Ver video', en: '▶ Watch video', pt: '▶ Ver vídeo', it: '▶ Guarda il video', fr: '▶ Voir la vidéo', de: '▶ Video ansehen', ru: '▶ Смотреть видео', ar: '▶ شاهد الفيديو', zh_tw: '▶ 觀看影片', zh_cn: '▶ 观看视频', pl: '▶ Obejrzyj wideo'};
   function L(){ return (typeof currentLang !== 'undefined' && YTX[currentLang]) ? currentLang : 'es'; }

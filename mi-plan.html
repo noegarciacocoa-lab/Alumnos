@@ -1801,6 +1801,12 @@ body.chq-on #chqv{display:block}
 .avz-rect{min-width:0;font-size:14px;overflow-wrap:anywhere}.avz-rect p{white-space:pre-line;margin:4px 0 0}
 .avz-ind{margin:6px 0;font-size:14px}.avz-ind p{white-space:pre-line;margin:4px 0}
 body.aft-solo-alim .avz-rec{display:none!important}
+/* FOTOS-ALIM-1221: fotos de los alimentos principales de una opción sin foto de platillo (mismo tamaño y estilo que .avz-recf) */
+.aft-alz{display:grid;grid-template-columns:repeat(3,minmax(0,88px));gap:8px}
+.aft-alzf{border:0;padding:0;margin:0;background:var(--surface2,#E8EFF1);cursor:zoom-in;border-radius:10px;overflow:hidden;width:100%;aspect-ratio:1;min-height:0;min-width:0;display:block}
+.aft-alzf img{width:100%;height:100%;object-fit:cover;display:block}
+.aft-alz.sm{grid-template-columns:repeat(3,40px);gap:6px;margin:2px 0 8px}.aft-alz.sm .aft-alzf{border-radius:8px}
+body.aft-solo-alim .aft-alz{display:none!important}
 /* visor de fotos */
 #avz-visor{position:fixed;inset:0;z-index:99999;background:rgba(8,12,18,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
 #avz-visor[hidden]{display:none}
@@ -2559,10 +2565,13 @@ function aftBiblio(idioma, trato) {
   if (location.protocol === 'file:') return Promise.resolve(AFT_BIB); /* abierta como archivo local: sin biblioteca (nombres del plan) */
   var ej = aftBibFetch('biblioteca/ejercicios_' + cl + '.json').catch(function () { return cl === 'es' ? null : aftBibFetch('biblioteca/ejercicios_es.json').catch(function () { return null; }); });
   var rf = aftBibFetch('biblioteca/recetas_fotos.json').catch(function () { return null; });
-  return Promise.all([ej, rf]).then(function (R) {
+  /* FOTOS-ALIM-1221: fotos por alimento (biblioteca/alimentos_fotos.json → alimentos/al_<slug>.jpg); si no carga, todo sigue como antes */
+  var al = aftBibFetch('biblioteca/alimentos_fotos.json').catch(function () { return null; });
+  return Promise.all([ej, rf, al]).then(function (R) {
     var d = R[0];
     if (d && Array.isArray(d.e)) { AFT_BIB.d = d; AFT_BIB.clave = d.idioma || cl; AFT_BIB.rtl = !!d.rtl; AFT_BIB.ok = true; }
     if (R[1] && R[1].fotos) AFT_BIB.rec = R[1];
+    if (R[2] && R[2].fotos) AFT_BIB.alim = R[2];
     try { document.documentElement.setAttribute('data-bib', AFT_BIB.ok ? AFT_BIB.clave : 'no'); } catch (e) {}
     return AFT_BIB;
   }).catch(function () { return AFT_BIB; });
@@ -2590,6 +2599,41 @@ function aftRecetaFoto(id, nombre) {
   var k = id && R.fotos[id] ? id : (R.porNombre ? (R.porNombre[aftBibNorm(nombre)] || (aftBibIdx(R.porNombre) || {})[aftBibSuelta(nombre)]) : null); if (!k) return null;
   var f = R.fotos[k]; if (!f) return null;
   return f.f ? {src: f.f, w: f.w, h: f.h, tipo: 'foto'} : (f.mini ? {src: f.mini, tipo: 'video'} : null);
+}
+/* FOTOS-ALIM-1221 (Noé 21 dic, «como veas mejor»): una opción de dieta SIN foto ni video de platillo (por recetaId, por nombre o por el
+   YouTube de su preparación) muestra las fotos de sus 3 alimentos de más kcal (kcalTot) que estén en biblioteca/alimentos_fotos.json,
+   sin repetir foto. Es el mismo cálculo que la app madre (aftAlz). Si ningún alimento tiene foto, no se muestra nada (como antes). */
+function aftAlimFoto(nombre) {
+  var A = AFT_BIB.alim; if (!A || !A.fotos || !nombre) return null;
+  var pn = A.porNombre || {}, n0 = String(nombre), n1 = n0.replace(/\s*\(ejemplo;[^)]*\)/gi, '').replace(/[\s\-–]+$/, ''), L = n1 && n1 !== n0 ? [n0, n1] : [n0], k = null;
+  for (var i = 0; i < L.length && !k; i++) k = pn[aftBibNorm(L[i])] || (aftBibIdx(pn) || {})[aftBibSuelta(L[i])];
+  var f = k && A.fotos[k]; return f && f.f ? {k: k, src: f.f} : null;
+}
+/* lista = alimentos de la opción ([nombre, cant, u, kcal]) → hasta 3 {n, src}: de más a menos kcal (empate: orden del plan) */
+function aftAlimTop(lista) {
+  var out = [], vis = {};
+  (lista || []).map(function (a, i) { return {n: String((a && a[0]) || '').trim(), kc: +(a && a[3]) || 0, i: i}; })
+    .sort(function (x, y) { return (y.kc - x.kc) || (x.i - y.i); })
+    .forEach(function (x) { if (out.length >= 3 || !x.n) return; var r = aftAlimFoto(x.n); if (r && !vis[r.k]) { vis[r.k] = 1; out.push({n: x.n, src: r.src}); } });
+  return out;
+}
+function aftAlimFotosOp(op) {
+  if (!op || !AFT_BIB.alim) return [];
+  var yt = function (t) { return typeof aftYtId === 'function' ? aftYtId(t) : ''; };
+  if (aftRecetaFoto(op.recId, op.nomRec || op.nom) || yt(op.rec)) return [];
+  var pc = op.platC; if (pc && (aftRecetaFoto(pc.id, pc.nom) || (pc.nomC && aftRecetaFoto('', pc.nomC)) || yt(pc.rec))) return [];
+  return aftAlimTop(op.a);
+}
+/* tira de fotos (Detallada: 88 px como la foto de platillo; Simplificada: 40 px); tocar una la amplía en el mismo visor */
+function aftAlimFotosHTML(L, chica) {
+  var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+  var vf = typeof aT === 'function' ? aT('Ver foto') : 'Ver foto';
+  return '<div class="aft-alz' + (chica ? ' sm' : '') + '" data-noi18n>' + (L || []).map(function (x) {
+    return '<button type="button" class="aft-alzf" data-avzzoom="' + e(x.src) + '" data-avzcap="' + e(x.n) + '" aria-label="' + e(vf + ': ' + x.n) + '"><img loading="lazy" decoding="async" src="' + e(x.src) + '" alt="' + e(x.n) + '" onerror="aftAlimFotoErr(this)"></button>'; }).join('') + '</div>';
+}
+/* si una foto no carga (p. ej. el índice se publicó antes que las imágenes), se quita sin dejar un ícono roto; sin ninguna, se quita la tira */
+function aftAlimFotoErr(im) {
+  try { var b = im.closest('.aft-alzf'), z = im.closest('.aft-alz'); if (b) b.remove(); if (z && !z.querySelector('.aft-alzf')) { var p = z.parentNode; z.remove(); if (p && p.classList.contains('avz-rec') && !p.children.length) p.remove(); } } catch (e) {}
 }
 
 /* aft_formulas.js · FORMULAS-AFT-1219 (versión FX-1219-js) — cálculos de ArtFitTrack con fórmula fija, en tiempo real.
@@ -2622,8 +2666,8 @@ function aftRecetaFoto(id, nombre) {
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = 'FX-1219';            // misma versión de fórmula que el extractor (la salida de extraer() es idéntica)
-  var VERSION_JS = 'FX-1219-js.2';   // js.2: EXTRAS-1219 (entrenos extra suman)
+  var VERSION = 'FX-1221';            // misma versión de fórmula que el extractor (la salida de extraer() es idéntica)
+  var VERSION_JS = 'FX-1221-js.3';   // js.2: EXTRAS-1219 (entrenos extra suman) · js.3: DIETA-REGLAS-1221 (pre/intra en descanso, post = snack 2, comida libre)
 
   // ─────────────────────────────── constantes de las reglas de Noé (idénticas a aft_extraer_chequeo.py) ───────────────────
   var HORA_CORTE = 6;                 // 474: a tiempo hasta las 6:00 locales del día siguiente
@@ -2650,6 +2694,11 @@ function aftRecetaFoto(id, nombre) {
     ['viaje', /viaj/]
   ];
   var TAREA_UI = { pesas: 'hoy', cardio: 'car', pasos: 'pas', dieta: 'dieta' };
+  // DIETA-REGLAS-1221 (Noé 21 dic; regla 516 del 14 nov; 131-bis/405-bis; AUD-1204A). Iguales en aft_extraer_chequeo.py.
+  var PP_RE = /(?:^|[\s(\-_\/])(pre|post|intra)[\s\-_]*(?:entreno|entrenamiento|entrenam|entrene|workout|training|train)s?\b/;   // = motor/prepost.py
+  var PP_FRASE = /\b(antes|durante|despues) del? (?:entrenamiento|entreno|entrenar)\b/;   // «1hr antes del entrenamiento de pesas»
+  var EXCLUIR_PESAS = /automasaje|hipopresiv|drenaje/;   // 516: no son sesión de entrenamiento (= cumplimiento.EXCLUIR_PESAS)
+  var DESCANSO_CON_CARDIO = true;    // 516: un día con cardio programado NO es descanso (false = solo cuentan las pesas)
   var DOW = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'];
 
   // Nuevas (no están en el extractor; REGISTRO-ATRASADO-AVISO-1212). Provisionales hasta que Noé las confirme.
@@ -2938,6 +2987,57 @@ function aftRecetaFoto(id, nombre) {
     return T(m) ? Math.max(AGUA_MIN, m) : AGUA_MIN;
   }
 
+  // ─────────────────────────────── DIETA-REGLAS-1221: qué es cada comida en cada día ───────────────────────────────
+  // tipoComida: {tipo: 'pre'|'intra'|'post', de: 'pesas'|'cardio'|null} por el NOMBRE de la comida, o null. Los protocolos no son comida.
+  function tipoComida(nombre) {
+    var s = norm(pyStr(T(nombre) ? nombre : '').split(':')[0]);
+    if (!s || s.indexOf('protocolo') === 0) return null;
+    var m = PP_RE.exec(s), t = m ? m[1] : null;
+    if (!t) { var m2 = PP_FRASE.exec(s); if (m2) t = { antes: 'pre', durante: 'intra', despues: 'post' }[m2[1]]; }
+    if (!t) return null;
+    return { tipo: t, de: /aerobic|cardio/.test(s) ? 'cardio' : (/\bpesas\b/.test(s) ? 'pesas' : null) };
+  }
+  // diaEntreno: ¿el día tiene sesión de pesas (sin hipopresivos/automasaje/drenaje) o cardio en SU agenda? Al adelantar o
+  // intercambiar, «Mi plan» mueve la agenda (H3), así que el día real de la sesión es el que la tiene.
+  function diaEntreno(a, P) {
+    var pes = false;
+    if (T(g(a || {}, 'entreno'))) {
+      var rut = or(g(or(g(P || {}, 'rutinas'), {}), a.entreno), {});
+      pes = !EXCLUIR_PESAS.test(norm(or(g(esObj(rut) ? rut : {}, 'n'), '')));
+    }
+    if (T(lista(g(a || {}, 'entrenosExtra')))) pes = true;
+    var car = T(lista(g(a || {}, 'cardio')));
+    return { pesas: pes, cardio: car, descanso: !(pes || (DESCANSO_CON_CARDIO && car)) };
+  }
+  // reglasDieta: lo que la DESCRIPCIÓN del plan indica (= motor/dieta_dia.reglas + comida libre). Solo lo de findeSinPrePost
+  // entra en las fórmulas; «libre» lo usa la pantalla para saber qué día y qué comida es la libre.
+  var DIAS_TXT = [['domingo', 0], ['lunes', 1], ['martes', 2], ['miercoles', 3], ['jueves', 4], ['viernes', 5], ['sabado', 6]];
+  function reglasDieta(desc) {
+    var d = norm(desc).replace(/\s+/g, ' ');
+    var out = { findeSinPrePost: /(sabado y (el )?domingo|fin de semana)[^.*]{0,40}omit\w*[^.*]{0,15}pre[^.*]{0,15}post/.test(d), libre: null };
+    var frases = norm(desc).split(/[.\n*]/), L = null;
+    for (var i = 0; i < frases.length && !L; i++) {
+      var f = frases[i].replace(/\s+/g, ' ');
+      if (f.indexOf('comida libre') < 0 || !/\bre?e?mpla[zc]/.test(f)) continue;
+      var dias = [];
+      DIAS_TXT.forEach(function (x) { if (new RegExp('\\b' + x[0] + '\\b').test(f)) dias.push(x[1]); });
+      if (!dias.length && /fin de semana/.test(f)) dias = [6, 0];
+      var com = /\bla cena\b/.test(f) ? 'Cena' : (/\bel desayuno\b/.test(f) ? 'Desayuno' : (/\bla comida (?!libre)/.test(f) ? 'Comida' : null));
+      L = { dias: dias.length ? dias : [6, 0], diasSupuestos: !dias.length, comida: com,
+        porSemana: (/\b(una|1) (sola )?comida libre (a|por|cada) (la )?semana|solo uno de los dos dias|\buna sola\b/.test(d) && !/sabado y (el )?domingo/.test(f)) ? 1 : null };
+    }
+    out.libre = L;
+    return out;
+  }
+  // reglaComida: 'normal' | 'omitida' (no se pide: no cuenta como falla ni baja nada) | 'snack2' (post en descanso = segundo snack, cuenta normal)
+  function reglaComida(tc, de, rg, f) {
+    if (!tc) return 'normal';
+    if (rg && rg.findeSinPrePost && diaSem(f) >= 5) return 'omitida';   // AUD-1204A: «el sábado y domingo omite el pre y post entreno»
+    var con = tc.de === 'pesas' ? de.pesas : (tc.de === 'cardio' ? de.cardio : !de.descanso);
+    if (con) return 'normal';
+    return tc.tipo === 'post' ? 'snack2' : 'omitida';
+  }
+
   // ─────────────────────────────── dieta: espejo de kcalReg de «Mi plan» ───────────────────────────────
   function alimento(x) {
     if (esObj(x)) return { nombre: N(or(g(x, 'nombre'), g(x, 'n'))), kcal: num(gd(x, 'kcalTot', gd(x, 'energy', 0))) };
@@ -2960,10 +3060,11 @@ function aftRecetaFoto(id, nombre) {
       return pySum((o.length ? o : [[]])[0].map(function (a) { return a.kcal; }));
     }));
   }
-  function dietaDia(Dt, r, ui) {
+  // cx (DIETA-REGLAS-1221) = {de: diaEntreno, rg: reglasDieta, f: fecha}; sin cx todas las comidas cuentan (como antes).
+  function dietaDia(Dt, r, ui, cx) {
     var com = or(g(r || {}, 'comidas'), {});
     var uic = or(g(or(g(ui, 'dieta'), {}), 'c'), {});
-    var kc = 0.0, tot = 0, hechas = 0, completas = 0;
+    var kc = 0.0, tot = 0, hechas = 0, completas = 0, omitidas = 0, fuera = 0.0, regOmit = false;
     var por = [], otras = [], libres = [];
     lista(g(Dt || {}, 'comidas')).forEach(function (c, i) {
       var ops = opciones(c);
@@ -2976,7 +3077,8 @@ function aftRecetaFoto(id, nombre) {
         op = ops[ix];
       } catch (e) { op = ops.length ? ops[0] : []; }
       if (!op.length && !alguno(ops, function (o) { return o.length > 0; })) return;
-      tot += 1;
+      var tc = tipoComida(g(c, 'nombre'));
+      var regla = cx ? reglaComida(tc, cx.de, cx.rg, cx.f) : 'normal';
       var marc = {};
       lista(g(rr, 'marcados')).forEach(function (z) { marc[pyStr(z)] = 1; });
       var okj = [];
@@ -2993,11 +3095,25 @@ function aftRecetaFoto(id, nombre) {
         k += or(num(g(ot, 'kcal')), OTRA_KCAL);
         otras.push({ comida: nom, texto: or(g(ot, 't'), ''), kcal: or(num(g(ot, 'kcal')), OTRA_KCAL) });
       }
-      if (libre) libres.push({ comida: nom, texto: rr.libreTxt });
+      if (libre) {
+        libres.push({ comida: nom, texto: rr.libreTxt });
+        // la comida libre REEMPLAZA a su comida: cuenta como hecha y completa, y su energía es la de esa comida del plan
+        // (o la que traiga libreKcal), no la de lo que haya quedado marcado
+        k = T(num(g(rr, 'libreKcal'))) ? num(g(rr, 'libreKcal')) : pySum(op.map(function (a) { return a.kcal; }));
+      }
       var hecha = T(okj) || T(ot) || libre || T(g(rr, 'listo'));
       var completa = (T(op) && okj.length >= op.length && !T(ot)) || libre;
-      hechas += hecha ? 1 : 0;
-      completas += completa ? 1 : 0;
+      // 'omitida' (pre/intra en descanso): no se pide; si la registró COMPLETA sí cuenta (516: «entonces sí cuenta»); si no, ni falla ni baja
+      var cuenta = regla !== 'omitida' || !!completa;
+      if (cuenta) {
+        tot += 1;
+        hechas += hecha ? 1 : 0;
+        completas += completa ? 1 : 0;
+      } else {
+        omitidas += 1;
+        fuera += pySum((ops.length ? ops[0] : []).map(function (a) { return a.kcal; }));
+        if (hecha) regOmit = true;
+      }
       kc += k;
       var horas = {}, hs = g(rr, 'horas');
       if (esObj(hs)) Object.keys(hs).forEach(function (q) { horas[q] = hs[q]; });
@@ -3005,7 +3121,7 @@ function aftRecetaFoto(id, nombre) {
       try { opn = pyInt(or(g(rr, 'opcion'), 0)); } catch (e) { opn = 0; }
       por.push({ comida: nom, opcion: opn, marcados: okj.length, alimentos: op.length,
         kcalPlan: rnd(pySum(op.map(function (a) { return a.kcal; }))), kcal: rnd(k), hecha: !!hecha, completa: !!completa,
-        otra: T(ot), libre: libre, horas: horas });
+        otra: T(ot), libre: libre, horas: horas, tipo: tc ? tc.tipo : null, regla: regla, cuenta: cuenta });
     });
     var ex = lista(g(r || {}, 'extras')).filter(T);
     var exk = pySum(ex.filter(esObj).map(function (x) { return num(g(x, 'kcal')); }));
@@ -3023,7 +3139,8 @@ function aftRecetaFoto(id, nombre) {
     var sinAgua = agua === null || agua === '';
     return { comidas: tot, hechas: hechas, completas: completas, kcalComidas: rnd(kc), kcalExtras: rnd(exk),
       kcalReg: rnd(kc + exk), porComida: por, otras: otras, libres: libres, extras: exl,
-      agua: sinAgua ? null : num(agua), registrada: !!(hechas || ex.length || !sinAgua) };
+      agua: sinAgua ? null : num(agua), registrada: !!(hechas || regOmit || ex.length || !sinAgua),
+      descanso: cx ? !!cx.de.descanso : null, omitidas: omitidas, _fuera: fuera };
   }
 
   // ─────────────────────────────── pesas ───────────────────────────────
@@ -3218,8 +3335,10 @@ function aftRecetaFoto(id, nombre) {
       if (T(g(a, 'dieta'))) {
         var Dt = or(g(P, 'dieta'), {});
         var rd = or(g(R, 'dieta'), {});
-        die = dietaDia(Dt, rd, ui);
-        die.kcalPlan = rnd(kcalPlan(Dt));
+        die = dietaDia(Dt, rd, ui, { de: diaEntreno(a, P), rg: reglasDieta(g(Dt, 'desc')), f: f });   // DIETA-REGLAS-1221
+        die.kcalPlan = rnd(kcalPlan(Dt) - die._fuera);   // sin el pre/intra que ese día no se pide
+        die.kcalPlanOmitidas = rnd(die._fuera);
+        delete die._fuera;
         die.metaAgua = metaAgua(P);
         var xd = tarea('dieta', 'dieta', rd, die.registrada, { completa: die.comidas > 0 && die.completas >= die.comidas }, false);
         if (die.registrada) regs.push(tareas[tareas.length - 1]);
@@ -3436,7 +3555,8 @@ function aftRecetaFoto(id, nombre) {
       comidas: com, comidasCompletas: cmp, pctComidas: pct(cmp, com), kcalPlan: kp, kcalReg: kr,
       consumo: pct(kr, kp), kcalExtras: S(function (d) { return d.dieta.kcalExtras; }),
       extras: S(function (d) { return d.dieta.extras.length; }), otras: S(function (d) { return d.dieta.otras.length; }),
-      libres: S(function (d) { return d.dieta.libres.length; }), aTiempo: tdi('a_tiempo'), atrasadas: tdi('atrasada') };
+      libres: S(function (d) { return d.dieta.libres.length; }), aTiempo: tdi('a_tiempo'), atrasadas: tdi('atrasada'),
+      omitidasDescanso: S(function (d) { return d.dieta.omitidas || 0; }) };   // DIETA-REGLAS-1221: pre/intra no pedidos (no cuentan)
     di.apego = pct(S(function (d) { return Math.min(d.dieta.kcalComidas, d.dieta.kcalPlan); }), kp);
     // agua
     var ag = [];
@@ -4004,10 +4124,12 @@ function aftRecetaFoto(id, nombre) {
     atrasadosDelDia: atrasadosDelDia, avisoMasivoAlMomento: avisoMasivoAlMomento, repartidos: repartidos, confiabilidad: confiabilidad,
     ranking: ranking, filaRanking: filaRanking, clasifica: clasifica, ponClasificacion: ponClasificacion,
     metaPasos: metaPasos, metaAgua: metaAgua, motivoCat: motivoCat, hoyEnZona: hoyEnZona,
+    tipoComida: tipoComida, diaEntreno: diaEntreno, reglasDieta: reglasDieta, reglaComida: reglaComida, dietaDia: dietaDia, kcalPlan: kcalPlan,
     util: { rnd: rnd, pct: pct, pyRound: pyRound, pySum: pySum, num: num, norm: norm, lunes: lunes, diaEfectivo: diaEfectivo, Reloj: Reloj },
     CONST: { HORA_CORTE: HORA_CORTE, VENTANA_MASIVO_MIN: VENTANA_MASIVO_MIN, PESO_GASTO: PESO_GASTO, AGUA_MIN: AGUA_MIN, OTRA_KCAL: OTRA_KCAL,
       UMBRAL_PESAS: UMBRAL_PESAS, UMBRAL: UMBRAL, PUNTOS: PUNTOS, AVISO_ATRASADOS_DIA: AVISO_ATRASADOS_DIA,
-      REPARTIDO_MIN_DIA: REPARTIDO_MIN_DIA, REPARTIDO_DIAS_SEMANA: REPARTIDO_DIAS_SEMANA, RANKING_VARAS: RANKING_VARAS }
+      REPARTIDO_MIN_DIA: REPARTIDO_MIN_DIA, REPARTIDO_DIAS_SEMANA: REPARTIDO_DIAS_SEMANA, DESCANSO_CON_CARDIO: DESCANSO_CON_CARDIO,
+      RANKING_VARAS: RANKING_VARAS }
   };
 });
 
@@ -4309,11 +4431,16 @@ function aftDieta(d) {
   var kc = function (a) { return +((a && (a.kcalTot != null ? a.kcalTot : (a.energy || 0))) || 0); };
   return {n: d.nombre || 'Mi dieta', desc: d.desc || '', obj: {energy: +((d.target || {}).kcal || 0), protein: +((d.target || {}).p || 0), carbs: +((d.target || {}).c || 0), fat: +((d.target || {}).g || 0)},
     c: d.comidas.map(function (c) {
-      var ops = (c.opciones && c.opciones.length) ? c.opciones : [{alim: c.alim}];
+      var ops = (c.opciones && c.opciones.length) ? c.opciones : [{alim: c.alim, _sola: 1}];
+      /* FOTOS-ALIM-1221: opción base (igual que specDeAft de la madre: la marcada esBase o la primera con los mismos alimentos que la comida) */
+      var _ln = function (L) { return JSON.stringify((Array.isArray(L) ? L : []).map(function (x) { return x ? [x.nombre, x.cant, x.u] : null; })); }, _base = null;
+      ops.forEach(function (o, i) { if (!_base && o && (o._sola || o.esBase || (i === 0 && _ln(o.alim) === _ln(c.alim)))) _base = o; });
+      if (!(Array.isArray(c.alim) && c.alim.length) && ops.length) _base = ops[0];
       return {n: c.nombre || '', d: c.nota || '', o: ops.map(function (o) {
         var al = (o.alim || o.a || o || []);
         /* BIBLIO-I18N-1219: se conservan nombre y preparación de la receta (antes se perdían) para mostrarlos con su foto */
-        return {a: (Array.isArray(al) ? al : []).map(function (x) { return Array.isArray(x) ? x : [x.nombre, x.cant, x.u || '', kc(x)]; }), r: [], nom: o.nombre || '', nomRec: o.nombreReceta || '', rec: o.receta || '', recId: o.recetaId || ''};
+        /* FOTOS-ALIM-1221: platC = platillo de la comida para la opción base (solo para saber si ya tiene foto o video, como la madre: receta de la comida o, si no hay, su nombre; no se pinta) */
+        return {a: (Array.isArray(al) ? al : []).map(function (x) { return Array.isArray(x) ? x : [x.nombre, x.cant, x.u || '', kc(x)]; }), r: [], nom: o.nombre || '', nomRec: o.nombreReceta || '', rec: o.receta || '', recId: o.recetaId || '', platC: o === _base ? {nom: c.nombreReceta || '', id: c.recetaId || '', rec: c.preparacion || c.receta || '', nomC: (c.nombreReceta || o.nombreReceta) ? '' : (c.nombre || '')} : null};
       })};
     })};
 }
@@ -4422,8 +4549,18 @@ function aftCardio(k) {
    Sin ninguna de las dos, ese alumno no tiene comida libre. Devuelve el nombre de la comida libre o null. */
 function aftLibre(k) { if (!AFT.listo) return null; if (k >= 1000) k = aftRealK(k); var f = AFT.fechas[k], a = AFT.agenda[f] || {};
   if (a.libre) return typeof a.libre === 'object' ? (a.libre.comida || 'Cena') : (typeof a.libre === 'string' ? a.libre : 'Cena'); if (a.cenaLibre) return 'Cena';
-  var L = (((AFT.plan || {}).dieta) || {}).libres; if (!Array.isArray(L) || !f) return null; var dn = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'][new Date(f + 'T12:00:00').getDay()];
+  var L = (((AFT.plan || {}).dieta) || {}).libres; if (!f) return null; if (Array.isArray(L)) { var dn = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'][new Date(f + 'T12:00:00').getDay()];
   var x = L.filter(function (o) { return o && String(o.dia || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3) === dn; })[0]; return x ? (x.comida || 'Cena') : null; }
+  return aftLibreDesc(f); }
+/* DIETA-REGLAS-1221 (Noé 21 dic): la comida libre se registra EN LUGAR de su comida y cuenta como cumplida. Ningún plan trae dieta.libres:
+   el día y la comida salen de la descripción («El sábado y domingo remplaza la cena por una comida libre»), con AFTF.reglasDieta
+   (misma lectura que el Coach). «Una a la semana (sábado o domingo)» = un solo lugar, el último día (se puede adelantar con «Usar mi comida libre aquí»). */
+function aftLibreDesc(f) {
+  if (!f || !window.AFTF || !AFTF.reglasDieta) return null;
+  var R = AFTF.reglasDieta((((AFT.plan || {}).dieta) || {}).desc).libre; if (!R || !R.dias || !R.dias.length) return null;
+  var w = new Date(f + 'T12:00:00').getDay(), ds = R.dias.slice();
+  if (R.porSemana === 1 && ds.length > 1) ds = [ds.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); }).pop()];
+  return ds.indexOf(w) >= 0 ? (R.comida || 'Cena') : null; }
 /* Día de la agenda → datos que la maqueta espera en DIAS[k] */
 function aftDia(k) {
   var f = AFT.fechas[k], a = AFT.agenda[f] || {}, w = new Date(f + 'T12:00:00').getDay();
@@ -5039,19 +5176,52 @@ const fmtQ=a=>{const q=+a[1],m=a[2];const qq=Number.isInteger(q)?q:(q===.5?'½':
 function dS(){const k='dieta'+dia;return st[k]=st[k]||{c:{},agua:'',extras:[],simple:false}}
 const itOk=(r,n)=>{const it=(r&&r.it)||{};const m=Object.values(it).filter(x=>x&&x.ok).length;return [m,n]};
 function comidasNoSupl(){return DIETA.c.map((c,i)=>({c,i})).filter(({c})=>!/protocolo t[oó]pico/i.test(c.n))}
+/* DIETA-REGLAS-1221 (Noé 21 dic; regla 516 del 14 nov): las reglas de la dieta con la MISMA fórmula que el chequeo (AFTF.reglaComida):
+   · día de descanso (sin pesas ni cardio en su agenda): el pre-entreno (y el intra) NO se piden: no cuentan como falla ni bajan nada;
+     si aun así lo registra completo (porque sí entrenó) cuenta; · día de descanso: el post-entreno es su «Snack 2» y cuenta normal;
+   · «el sábado y domingo omite el pre y post entreno» (descripción de su dieta): ese fin de semana no se pide ninguno;
+   · comida libre: se registra en lugar de su comida y cuenta como hecha (con la energía de esa comida del plan). */
+function mpReglas(k){if(k==null)k=dia;if(!(window.AFT&&AFT.listo&&window.AFTF&&AFTF.reglaComida)||k>=1000)return null;const f=AFT.fechas[k];if(!f)return null;
+  const a=AFT.agenda[f]||{},P=(a.plan&&AFT.planes&&AFT.planes[a.plan])||AFT.plan||{},de=AFTF.diaEntreno(a,P),rg=AFTF.reglasDieta(((AFT.plan||{}).dieta||{}).desc);
+  const t=DIETA.c.map(c=>AFTF.tipoComida(c.n));return {de,rg,f,t,r:t.map(x=>AFTF.reglaComida(x,de,rg,f))}}
+function mpCompleta(r,c){if(!r)return false;if(r.libreTxt)return true;const op=opOk(c.o,r),[mm,nn]=itOk(r,op.a.length);return !r.otra&&nn>0&&mm>=nn}
+/* comida que ese día no se pide y no cuenta (omitida y no registrada completa) */
+function mpFuera(R,D,i){return !!(R&&R.r[i]==='omitida'&&!mpCompleta(D.c[i]||{},DIETA.c[i]))}
+/* meta del día (kcal y macros) sin lo que ese día no se pide; igual que kcalPlan del chequeo (opción 1 de esa comida) */
+function mpObj(k,D){const o=Object.assign({},DIETA.obj),R=mpReglas(k);if(!R)return o;DIETA.c.forEach((c,i)=>{if(!mpFuera(R,D,i))return;const op=c.o[0]||{a:[]},m=macOp(op);o.energy-=kcalA(op);o.protein-=m[0];o.carbs-=m[1];o.fat-=m[2]});['energy','protein','carbs','fat'].forEach(x=>{if(!(o[x]>0))o[x]=0});return o}
+function mpIdxComida(nom){const n=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim(),x=n(nom);if(!x)return -1;let i=DIETA.c.findIndex(c=>n(c.n)===x);
+  if(i<0)i=DIETA.c.findIndex(c=>new RegExp('(^| )'+x+'( |$)').test(n(c.n))&&!(window.AFTF&&AFTF.tipoComida&&AFTF.tipoComida(c.n))&&!/libre/.test(n(c.n)));return i}
+function mpOmitHTML(c,i,tc,R){const fin=!!(R&&R.rg&&R.rg.findeSinPrePost&&[0,6].includes(new Date(R.f+'T12:00:00').getDay())),ti=tc&&tc.tipo;
+  const tit=fin?aT(ti==='post'?'Fin de semana: tu plan omite el post-entreno':ti==='intra'?'Fin de semana: tu plan omite el intra-entreno':'Fin de semana: tu plan omite el pre-entreno'):aT(ti==='intra'?'Hoy es descanso: omite el intra-entreno':'Hoy es descanso: omite el pre-entreno');
+  return `<div class="card comida omit"><div class="ch"><b>${esc(c.n)}</b><small>🌴 ${aT('no se registra hoy')}</small></div><div class="aviso">🌴 <b>${tit}</b><br><small>${aT('No lo registres: no cuenta como falla ni baja tu cumplimiento.')}</small></div><button type="button" class="ef sm" data-omitreg="${i}">${aT('Hoy sí entrené: registrarlo')}</button></div>`}
+/* textos nuevos en los 11 idiomas de AFT_TX (sin pisar los que ya existan) */
+(function(){const X={"Hoy es descanso: omite el pre-entreno":{es_usted:"Hoy es descanso: omita el pre-entreno",en:"Rest day: skip the pre-workout",pt:"Hoje é dia de descanso: pule o pré-treino",it:"Oggi è giorno di riposo: salta il pre-allenamento",fr:"Aujourd'hui c'est repos : saute le pré-entraînement",de:"Heute ist Ruhetag: Lass das Pre-Workout weg",ru:"Сегодня день отдыха: пропусти предтренировочный приём пищи",ar:"اليوم يوم راحة: تخطَّ وجبة ما قبل التمرين",zh_tw:"今天是休息日：略過訓練前餐",zh_cn:"今天是休息日：跳过训练前餐",pl:"Dziś dzień odpoczynku: pomiń posiłek przedtreningowy"},
+"Hoy es descanso: omite el intra-entreno":{es_usted:"Hoy es descanso: omita el intra-entreno",en:"Rest day: skip the intra-workout",pt:"Hoje é dia de descanso: pule o intra-treino",it:"Oggi è giorno di riposo: salta l'intra-allenamento",fr:"Aujourd'hui c'est repos : saute l'intra-entraînement",de:"Heute ist Ruhetag: Lass das Intra-Workout weg",ru:"Сегодня день отдыха: пропусти приём во время тренировки",ar:"اليوم يوم راحة: تخطَّ وجبة أثناء التمرين",zh_tw:"今天是休息日：略過訓練中補給",zh_cn:"今天是休息日：跳过训练中补给",pl:"Dziś dzień odpoczynku: pomiń posiłek śródtreningowy"},
+"Fin de semana: tu plan omite el pre-entreno":{es_usted:"Fin de semana: su plan omite el pre-entreno",en:"Weekend: your plan skips the pre-workout",pt:"Fim de semana: seu plano pula o pré-treino",it:"Fine settimana: il tuo piano salta il pre-allenamento",fr:"Week-end : ton plan saute le pré-entraînement",de:"Wochenende: Dein Plan lässt das Pre-Workout weg",ru:"Выходные: в твоём плане нет предтренировочного приёма пищи",ar:"عطلة نهاية الأسبوع: خطتك تتخطى وجبة ما قبل التمرين",zh_tw:"週末：你的計畫略過訓練前餐",zh_cn:"周末：你的计划跳过训练前餐",pl:"Weekend: twój plan pomija posiłek przedtreningowy"},
+"Fin de semana: tu plan omite el intra-entreno":{es_usted:"Fin de semana: su plan omite el intra-entreno",en:"Weekend: your plan skips the intra-workout",pt:"Fim de semana: seu plano pula o intra-treino",it:"Fine settimana: il tuo piano salta l'intra-allenamento",fr:"Week-end : ton plan saute l'intra-entraînement",de:"Wochenende: Dein Plan lässt das Intra-Workout weg",ru:"Выходные: в твоём плане нет приёма во время тренировки",ar:"عطلة نهاية الأسبوع: خطتك تتخطى وجبة أثناء التمرين",zh_tw:"週末：你的計畫略過訓練中補給",zh_cn:"周末：你的计划跳过训练中补给",pl:"Weekend: twój plan pomija posiłek śródtreningowy"},
+"Fin de semana: tu plan omite el post-entreno":{es_usted:"Fin de semana: su plan omite el post-entreno",en:"Weekend: your plan skips the post-workout",pt:"Fim de semana: seu plano pula o pós-treino",it:"Fine settimana: il tuo piano salta il post-allenamento",fr:"Week-end : ton plan saute le post-entraînement",de:"Wochenende: Dein Plan lässt das Post-Workout weg",ru:"Выходные: в твоём плане нет послетренировочного приёма пищи",ar:"عطلة نهاية الأسبوع: خطتك تتخطى وجبة ما بعد التمرين",zh_tw:"週末：你的計畫略過訓練後餐",zh_cn:"周末：你的计划跳过训练后餐",pl:"Weekend: twój plan pomija posiłek potreningowy"},
+"No lo registres: no cuenta como falla ni baja tu cumplimiento.":{es_usted:"No lo registre: no cuenta como falla ni baja su cumplimiento.",en:"Don't log it: it doesn't count as a miss and doesn't lower your compliance.",pt:"Não registre: não conta como falha nem baixa seu cumprimento.",it:"Non registrarlo: non conta come mancanza e non abbassa la tua aderenza.",fr:"Ne l'enregistre pas : ça ne compte pas comme un manquement et ne baisse pas ton suivi.",de:"Trag es nicht ein: Es zählt nicht als Fehler und senkt deine Erfüllung nicht.",ru:"Не отмечай его: это не считается пропуском и не снижает твоё выполнение.",ar:"لا تسجّلها: لا تُحتسب تقصيرًا ولا تُخفض نسبة التزامك.",zh_tw:"不用紀錄：不算未完成，也不會降低你的達成率。",zh_cn:"不用记录：不算未完成，也不会降低你的完成率。",pl:"Nie zapisuj go: nie liczy się jako niewykonanie i nie obniża twojej realizacji."},
+"Hoy sí entrené: registrarlo":{es_usted:"Hoy sí entrené: registrarlo",en:"I did train today: log it",pt:"Hoje eu treinei: registrar",it:"Oggi mi sono allenato: registralo",fr:"Je me suis entraîné aujourd'hui : l'enregistrer",de:"Ich habe heute trainiert: eintragen",ru:"Сегодня я тренировался: отметить",ar:"تدرّبت اليوم: سجّلها",zh_tw:"我今天有訓練：紀錄",zh_cn:"我今天有训练：记录",pl:"Dziś trenowałem: zapisz"},
+"no se registra hoy":{es_usted:"no se registra hoy",en:"not logged today",pt:"não se registra hoje",it:"oggi non si registra",fr:"pas d'enregistrement aujourd'hui",de:"heute nicht eintragen",ru:"сегодня не отмечается",ar:"لا تُسجَّل اليوم",zh_tw:"今天不用紀錄",zh_cn:"今天不用记录",pl:"dziś się nie zapisuje"},
+"Snack 2 (post-entreno en descanso)":{es_usted:"Snack 2 (post-entreno en descanso)",en:"Snack 2 (post-workout on rest day)",pt:"Lanche 2 (pós-treino no descanso)",it:"Spuntino 2 (post-allenamento nel giorno di riposo)",fr:"Collation 2 (post-entraînement en jour de repos)",de:"Snack 2 (Post-Workout am Ruhetag)",ru:"Перекус 2 (послетренировочный в день отдыха)",ar:"وجبة خفيفة 2 (ما بعد التمرين في يوم الراحة)",zh_tw:"點心 2（休息日的訓練後餐）",zh_cn:"点心 2（休息日的训练后餐）",pl:"Przekąska 2 (potreningowy w dniu odpoczynku)"},
+"Hoy es descanso: regístralo como tu segundo snack.":{es_usted:"Hoy es descanso: regístrelo como su segundo snack.",en:"Rest day: log it as your second snack.",pt:"Hoje é dia de descanso: registre como seu segundo lanche.",it:"Oggi è giorno di riposo: registralo come secondo spuntino.",fr:"Aujourd'hui c'est repos : enregistre-le comme ta deuxième collation.",de:"Heute ist Ruhetag: Trag es als deinen zweiten Snack ein.",ru:"Сегодня день отдыха: отметь его как второй перекус.",ar:"اليوم يوم راحة: سجّلها كوجبتك الخفيفة الثانية.",zh_tw:"今天是休息日：把它紀錄為你的第二份點心。",zh_cn:"今天是休息日：把它记录为你的第二份点心。",pl:"Dziś dzień odpoczynku: zapisz to jako drugą przekąskę."},
+"Hoy no se pide: solo cuenta si la registras completa.":{es_usted:"Hoy no se pide: solo cuenta si la registra completa.",en:"Not required today: it only counts if you log all of it.",pt:"Hoje não é exigido: só conta se você registrar completo.",it:"Oggi non è richiesto: conta solo se lo registri completo.",fr:"Pas demandé aujourd'hui : ça ne compte que si tu l'enregistres en entier.",de:"Heute nicht verlangt: Es zählt nur, wenn du es vollständig einträgst.",ru:"Сегодня не требуется: засчитывается, только если отметишь полностью.",ar:"غير مطلوبة اليوم: لا تُحتسب إلا إذا سجّلتها كاملة.",zh_tw:"今天不要求：只有完整紀錄才會計入。",zh_cn:"今天不要求：只有完整记录才会计入。",pl:"Dziś niewymagane: liczy się tylko, jeśli zapiszesz całość."},
+"Hoy comí lo de mi plan (sin comida libre)":{es_usted:"Hoy comí lo de mi plan (sin comida libre)",en:"I ate my plan meal today (no free meal)",pt:"Hoje comi o do meu plano (sem refeição livre)",it:"Oggi ho mangiato il pasto del piano (senza pasto libero)",fr:"Aujourd'hui j'ai mangé mon repas du plan (sans repas libre)",de:"Heute habe ich mein Planessen gegessen (ohne freie Mahlzeit)",ru:"Сегодня я ел по плану (без свободного приёма пищи)",ar:"تناولت وجبة خطتي اليوم (بدون وجبة حرة)",zh_tw:"今天我吃了計畫裡的餐（不用自由餐）",zh_cn:"今天我吃了计划里的餐（不用自由餐）",pl:"Dziś zjadłem posiłek z planu (bez wolnego posiłku)"},
+"Puedes cambiarlas a otra comida o adelantarlas a otro día.":{es_usted:"Puede cambiarlas a otra comida o adelantarlas a otro día.",en:"You can move them to another meal or to an earlier day.",pt:"Você pode trocá-las para outra refeição ou antecipá-las para outro dia.",it:"Puoi spostarli a un altro pasto o anticiparli a un altro giorno.",fr:"Tu peux les déplacer vers un autre repas ou les avancer à un autre jour.",de:"Du kannst sie auf eine andere Mahlzeit legen oder auf einen früheren Tag vorziehen.",ru:"Можно перенести их на другой приём пищи или на более ранний день.",ar:"يمكنك نقلها إلى وجبة أخرى أو تقديمها إلى يوم آخر.",zh_tw:"你可以把它們換到另一餐，或提前到另一天。",zh_cn:"你可以把它们换到另一餐，或提前到另一天。",pl:"Możesz przenieść je na inny posiłek albo na wcześniejszy dzień."}};
+  try{if(typeof AFT_TX!=='undefined')Object.keys(X).forEach(k=>Object.keys(X[k]).forEach(L=>{const T=AFT_TX[L];if(T&&!Object.prototype.hasOwnProperty.call(T,k))T[k]=X[k][L]}))}catch(e){}})();
 const macA=a=>{const m=MAC[a[0]]||[0,0,0],q=+a[1]||0;return m.map(v=>v*q)};
 const macOp=o=>o.a.reduce((s,a)=>{const m=macA(a);return s.map((v,t)=>v+m[t])},[0,0,0]);
 /* OP-FIX-1221 (Karen): una opción guardada que ya no existe en el plan actual (días viejos con otro plan) cae en la opción 1 en vez de tronar la pantalla */
 function opOk(o,r){return o[(r&&r.op)||0]||o[0]||{a:[],r:[]}}
-function macReg(){const D=dS();let t=[0,0,0];DIETA.c.forEach((c,i)=>{const r=D.c[i]||{},op=opOk(c.o,r);if(r.otra)return;op.a.forEach((a,j)=>{const x=(r.it||{})[j];if(x&&x.ok){const m=macA(a);t=t.map((v,q)=>v+m[q])}})});return t.map(Math.round)}
-function kcalReg(){const D=dS();let k=0;DIETA.c.forEach((c,i)=>{const r=D.c[i]||{},op=opOk(c.o,r);if(r.otra){k+=r.otra.kcal;return}op.a.forEach((a,j)=>{const x=(r.it||{})[j];if(x&&x.ok)k+=(+a[3]||0)})});D.extras.forEach(x=>k+=+x.kcal||0);return Math.round(k)}
+function macReg(){const D=dS();let t=[0,0,0];DIETA.c.forEach((c,i)=>{const r=D.c[i]||{},op=opOk(c.o,r);if(r.libreTxt){const m=macOp(op);t=t.map((v,q)=>v+m[q]);return}if(r.otra)return;op.a.forEach((a,j)=>{const x=(r.it||{})[j];if(x&&x.ok){const m=macA(a);t=t.map((v,q)=>v+m[q])}})});return t.map(Math.round)}
+function kcalReg(){const D=dS();let k=0;DIETA.c.forEach((c,i)=>{const r=D.c[i]||{},op=opOk(c.o,r);if(r.libreTxt){k+=kcalA(op);return}if(r.otra){k+=r.otra.kcal;return}op.a.forEach((a,j)=>{const x=(r.it||{})[j];if(x&&x.ok)k+=(+a[3]||0)})});D.extras.forEach(x=>k+=+x.kcal||0);return Math.round(k)}
 const JUST=['Enfermedad','Viaje'];
 function puntos(k){const d=DIAS[k],t=tareasDe(k),nh=(st['dia'+k]||{}).nohice;return t.map(x=>`<i style="background:${x.est[0]==='ok'?'var(--green)':x.est[0]==='par'?'var(--amber)':nh&&JUST.includes(nh.m)?'#6C8EF5':d.cu==='pas'?'var(--red)':'#B9CDD3'}"></i>`).join('')}
 const hora=t=>{if(!t)return'';const d=new Date(t);return d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+d.toTimeString().slice(0,5)};
 /* DIA-FIX-1221 (Karen): si algo truena al revisar otro día, el día en pantalla se restaura (antes se quedaba en ese día y lo que marcaba se guardaba en otra fecha) */
 function tareasDe(k){const sv0=dia;try{return tareasDe0(k)}finally{dia=sv0}}
-function tareasDe0(k){const d=DIAS[k],sv=dia;dia=k;const D=dS(),cs=comidasNoSupl(),out=[];
-  const hechas=cs.filter(({c,i})=>{const r=D.c[i];return r&&r.listo}).length;
+function tareasDe0(k){const d=DIAS[k],sv=dia;dia=k;const D=dS(),RG=mpReglas(k),cs=comidasNoSupl().filter(({i})=>!mpFuera(RG,D,i)),out=[];   /* DIETA-REGLAS-1221 */
+  const hechas=cs.filter(({c,i})=>{const r=D.c[i];return r&&(r.listo||r.libreTxt)}).length;
   if(d.r!=null){const R=rutDe(k),nEj=R.e.filter(x=>!x.b).length;let q=0,okE=0;R.e.forEach(e=>{if(e.b)return;const id=k+'_'+(q++),S=st[id]||{};if(S.hecho||Object.keys(S).some(x=>/^\d/.test(x)&&S[x].ok))okE++});
     out.push({ic:'🏋️',t:esc(R.n.split('|')[0]),s:nEj+' ejercicios · '+((st['dia'+k]||{}).fin?'terminado · '+okE+' de '+nEj+' registrados':(st['dia'+k]||{}).ini?'en curso':'toca para abrir'),est:(okE>=nEj||(st['dia'+k]||{}).fin)?['ok','Hecho']:okE?['par',okE+'/'+nEj]:['pen','Pendiente'],acc:`data-ir="hoy" data-k="${k}"`})}
   /* ENTRENOS-EXTRA-1219: entrenos extra del día como una tarea más (se abren y registran igual; día virtual vk) */
@@ -5061,7 +5231,7 @@ function tareasDe0(k){const d=DIAS[k],sv=dia;dia=k;const D=dS(),cs=comidasNoSupl
   if(d.desc)out.push({ic:'🧘',t:'Descanso activo',s:'movilidad o caminata ligera',est:(st['desc'+k]?['ok','Hecho']:['pen','Pendiente']),acc:`data-descok="${k}"`});
   if(d.car){const c=(st.cardio||{})[k]||{};const cAuto=st.reloj&&k===HOY&&!c.ok;out.push({ic:'🏃',t:aftCardio(k).t,s:c.ok?(c.min||'?')+' min · '+(c.lpm||'?')+' lpm · '+(c.kcal||'?')+' kcal'+(c.manual?' · ✍️ a mano':''):cAuto?'⌚ De tu reloj: 21 min · 128 lpm · 186 kcal':aftCardio(k).s,est:(c.ok||cAuto)?['ok','Hecho']:['pen','Pendiente'],acc:`data-car="${k}"`,extra:c.abre?`<div class="mini-f">${relojBox(1)}${st.reloj&&k===HOY?'<div class="aviso ok">⌚ Ya quedó registrado solo con tu reloj: 21 min · 128 lpm promedio · 186 kcal · zona 2 el 78 % del tiempo. Si algo no cuadra, corrígelo abajo: cuenta lo que escribas a mano y tu coach ve los dos datos.</div>':''}<div class="grid3"><label>Minutos<input class="big" inputmode="numeric" data-cf="min" value="${esc(c.min||(st.reloj&&k===HOY?'21':''))}"></label><label>Lpm prom.<input class="big" inputmode="numeric" data-cf="lpm" value="${esc(c.lpm||(st.reloj&&k===HOY?'128':''))}"></label><label>Kcal<input class="big" inputmode="numeric" data-cf="kcal" value="${esc(c.kcal||(st.reloj&&k===HOY?'186':''))}"></label></div><label class="ef sm fotob">📸 Subir foto o captura de tu reloj o máquina (opcional)<input type="file" accept="image/*" hidden data-carfoto="${k}"></label>${c.foto?'<div class="lb2">✓ Foto agregada</div>':''}<button type="button" class="aplicar" data-carok="${k}">Guardar cardio</button></div>`:''})}
   const rl=st.reloj,pas=(st.pasos||{})[k]||(rl&&k===HOY?6420:'');if(aftPasosMeta(k)>0)out.push({ic:'👣',t:'Pasos · meta '+aftPasosMeta(k).toLocaleString('es-MX'),s:pas?Number(pas).toLocaleString('es-MX')+' pasos'+(rl&&k===HOY?((st.pasos||{})[k]?' · ✍️ corregido a mano (reloj: 6,420)':' · ⌚ de tu reloj'):''):'escribe tus pasos del día',est:pas>=aftPasosMeta(k)?['ok','Meta']:pas?['par',Math.round(pas*100/aftPasosMeta(k))+' %']:['pen','Pendiente'],acc:`data-pas="${k}"`,extra:(+st.pasAbre===k)?`<div class="mini-f">${relojBox()}<div class="lb2">${rl?'¿Tu reloj no los contó todos (por ejemplo, no lo traías puesto)? Corrígelos a mano: cuenta lo que escribas y tu coach ve los dos datos.':'O escríbelos a mano:'}</div><div class="grid2"><input class="big" inputmode="numeric" id="pasIn" placeholder="Ej. 7200" value="${esc((st.pasos||{})[k]||'')}"><button type="button" class="aplicar" data-pasok="${k}">Guardar pasos</button></div></div>`:''});
-  out.push({ic:'🥗',t:d.libre?'Dieta · día de comida libre':'Dieta · '+Math.round(DIETA.obj.energy)+' kcal',s:hechas+' de '+cs.length+' comidas · '+kcalReg()+' kcal',est:hechas>=cs.length?['ok','Completa']:hechas?['par',hechas+'/'+cs.length]:['pen','Pendiente'],acc:`data-ir="dieta" data-k="${k}"`});
+  out.push({ic:'🥗',t:d.libre?'Dieta · día de comida libre':'Dieta · '+Math.round(mpObj(k,D).energy)+' kcal',s:hechas+' de '+cs.length+' comidas · '+kcalReg()+' kcal',est:hechas>=cs.length?['ok','Completa']:hechas?['par',hechas+'/'+cs.length]:['pen','Pendiente'],acc:`data-ir="dieta" data-k="${k}"`});
   out.push({ic:'💧',t:'Agua · meta '+aftAguaMeta()+' litros',s:D.agua?D.agua+' L registrados':'escribe los litros exactos',est:+D.agua>=aftAguaMeta()?['ok','Meta']:D.agua?['par',D.agua+' L']:['pen','Pendiente'],agua:true});
   /* PROG-CHQ-1219: tareas del chequeo según la programación (agenda.tareas): formulario el día que toca; peso y medidas + fotos el día del chequeo (y ahí también pago, confirmar y el formulario si sigue pendiente). Sin programación: las 5 el día del chequeo, como antes. Estado real: st.chqReg lo llena chqSincHoy desde aft/chequeos */
   {const ks=chqtKeys(d);if(ks.length)CHQT.filter(x=>ks.includes(x[3])).forEach(([ic,t,s,key])=>{const r=(st.chqReg||{})[key];out.push({ic,t:aT(t),s:r?aT('registrado el {x}',{x:aFecha(new Date(r),{day:'numeric',month:'short'})+' '+new Date(r).toTimeString().slice(0,5)}):chqtSub(d,key,s),est:r?['ok',aT('Hecho')]:['pen',aT('Pendiente')],acc:'data-chqt="'+t+'"'})})}
@@ -5087,26 +5257,33 @@ function renderInicio(){const T=tareasDe(HOY),hr=new Date().getHours(),sal=hr<12
   ${(window.AFT&&AFT.listo&&typeof fxResumenHTML==='function')?fxResumenHTML():`<div class="card"><div class="sect">Resumen semanal</div><div class="sem3"><button type="button" data-irsec="ent|Mapa de volumen de tu semana"><b>86 %</b><small>series</small><i>ver mapa ›</i></button><button type="button" data-irsec="ent|Tonelaje de tu semana"><b>9.4 t</b><small>tonelaje</small><i>ver ›</i></button><button type="button" data-irsec="bat|Tu batería de balance energético"><b>🔋 78</b><small>batería</small><i>ver ›</i></button></div>
   <div class="aviso">📅 Viernes: formulario de la semana · Sábado 19: tu chequeo (fotos, peso y medidas en «Mis chequeos»).</div></div>`}`}
 function prevBan(k,ent){const sd=st['dia'+k]||{};if(ent&&sd.ade)return'';const pue=ent&&mismaSemana(k)&&k<1000;return`<div class="aviso" style="border:1.5px solid #9BD3DB;background:#E9F7F9">👀 <b>${aT('Vista previa')}</b> · ${aT('se registra el')} ${esc(DIAS[k].t)}. ${ent?(pue?aT('Si quieres hacerlo antes, adelántalo:'):aT('Solo se pueden adelantar entrenamientos de la misma semana.')):aT('La dieta se registra el mismo día.')}${pue?`<br><button type="button" class="fin" data-adeprev="${k}" style="margin-top:8px">⏩ ${aT('Adelantar este entrenamiento')}</button>`:''}</div>`}
-function renderDieta(){const D=dS(),simple=D.simple,obj=DIETA.obj,reg=kcalReg(),pct=Math.min(100,Math.round(100*reg/obj.energy));
+function renderDieta(){const D=dS(),simple=D.simple,obj=mpObj(dia,D),reg=kcalReg(),pct=Math.min(100,Math.round(100*reg/obj.energy));
   const mr0=macReg();let h=`<button type="button" class="aft-volver" data-volver><b>‹</b> ${aT('Regresar')}<small>${esc(DIAS[dia].t)}</small></button>${DIAS[dia].cu==='fut'?prevBan(dia,false):''}<div class="dstk"><span>🍽️ <b>${reg}</b> / ${Math.round(obj.energy)} kcal</span><span>P <b>${mr0[0]}</b> · C <b>${mr0[1]}</b> · G <b>${mr0[2]}</b></span><i style="width:${pct}%"></i></div><div class="card dcab"><div class="dh"><b>Hoy · meta ${Math.round(obj.energy)} kcal</b><span class="chip">${reg} de ${Math.round(obj.energy)} kcal</span></div><div class="dbar"><i style="width:${pct}%"></i></div>${(()=>{const mr=macReg();return`<div class="macb">${[['Proteína',mr[0],obj.protein,'#E2724F'],['Carbohidratos',mr[1],obj.carbs,'#E9B200'],['Grasas',mr[2],obj.fat,'#6C8EF5']].map(([n,v,m,c])=>`<div><small>${n}</small><div class="mb"><i style="width:${Math.min(100,Math.round(100*v/m))}%;background:${c}"></i></div><small><b>${v}</b> / ${Math.round(m)} g</small></div>`).join('')}</div>`})()}<p class="demo" style="margin:4px 0 0">La barra se llena con lo que vas marcando (los suplementos no tienen calorías).</p>
    <button type="button" class="ef supbtn" data-super>🛒 Mi lista del súper <small>para 7 días · pesos en crudo</small></button><div class="tog" role="group" aria-label="Vista de la dieta"><button type="button" data-simple="0" aria-pressed="${!simple}">📋 Detallada</button><button type="button" data-simple="1" aria-pressed="${simple}">⚡ Simplificada</button></div><p class="demo" style="margin:2px 0 6px">${simple?'⚡ Simplificada: solo la lista para palomear rápido. Lo que marques aquí también aparece en Detallada.':'📋 Detallada: cantidades, calorías y macros por alimento, receta en video, opciones e indicaciones. Lo que marques aquí también aparece en Simplificada.'}</p>
    <div class="pista">✓ Toca el círculo de cada alimento que comiste y al final de cada comida toca «Listo».</div><details class="ddesc"><summary>📖 Indicaciones de tu coach para este plan</summary><p>${esc(DIETA.desc)}</p><button type="button" class="ef sm" data-leida>Entendido</button></details></div>`;
-  const LI=libreInfo();if(LI.permitidas)h+=`<div class="aviso">🍕 <b>Comidas libres esta semana: ${LI.permitidas}</b> (sábado y domingo en la cena). Puedes cambiarlas a otra comida o adelantarlas a otro día.<ul class="libl">${LI.slots.map(s=>{const m=LI.mov[s];return`<li>${LI.nom(s)}: ${m?`<b>se usará el ${esc(DIAS[m.k].t.split(' ·')[0])} en ${esc(DIETA.c[m.i].n)}</b>`:s<HOY?'usada':'en su día'}</li>`}).join('')}</ul></div>`;
-  DIETA.c.forEach((c,i)=>{const r=D.c[i]||{},op=opOk(c.o,r),princ=/^(desayuno|comida|cena)$/i.test(c.n.trim()),kc=kcalA(op),esLibre=LI.idx===i;
+  const LI=libreInfo(),RGd=mpReglas(dia),LR=(window.AFT&&AFT.listo&&window.AFTF&&AFTF.reglasDieta)?AFTF.reglasDieta(((AFT.plan||{}).dieta||{}).desc).libre:null,LRe=!LR||(LR.comida==='Cena'&&LR.dias.length===2&&!LR.porSemana);if(LI.permitidas)h+=`<div class="aviso">🍕 <b>Comidas libres esta semana: ${LI.permitidas}</b>${LRe?' (sábado y domingo en la cena). Puedes cambiarlas a otra comida o adelantarlas a otro día.':' '+aT('Puedes cambiarlas a otra comida o adelantarlas a otro día.')}<ul class="libl">${LI.slots.map(s=>{const m=LI.mov[s];return`<li>${LI.nom(s)}: ${m?`<b>se usará el ${esc(DIAS[m.k].t.split(' ·')[0])} en ${esc(DIETA.c[m.i].n)}</b>`:s<HOY?'usada':'en su día'}</li>`}).join('')}</ul></div>`;
+  DIETA.c.forEach((c,i)=>{const r=D.c[i]||{},op=opOk(c.o,r),princ=/^(desayuno|comida|cena)$/i.test(c.n.trim()),kc=kcalA(op);let esLibre=LI.idx===i;
+    /* DIETA-REGLAS-1221: pre/intra que hoy no se pide → aviso sin registro (si ya marcó algo, o toca «Hoy sí entrené», se ve normal); post en descanso = Snack 2 */
+    if(esLibre&&!r.libreTxt&&(r.libNo||itOk(r,op.a.length)[0]>0||r.otra))esLibre=false;   /* comida libre no usada: ya registró lo de su plan o eligió no usarla */
+    const rgl=RGd?RGd.r[i]:'normal',tcm=RGd?RGd.t[i]:null;if(rgl==='omitida'&&!esLibre&&!r.omitReg&&!(itOk(r,op.a.length)[0]>0||r.listo||r.otra)){h+=mpOmitHTML(c,i,tcm,RGd);return}
     const [mm,nn]=itOk(r,op.a.length),toda=mm>=nn;
     /* LISTO-1220 (Noé 06:47): «Listo» solo cuenta con al menos un alimento marcado (o comí otra cosa / comida libre). Un «Listo» viejo sin nada marcado se ve pendiente (no se borra). */
     const lok=!!(r.listo&&(mm>0||r.otra||r.libreTxt)),lpend=!!(r.listo&&!lok),rV=lok?r:Object.assign({},r,{listo:null});
-    h+=`<div class="card comida${lok?' hecha':''}${lpend?' lpend':''}${r.otra?' falla':''}"><div class="ch"><b>${esc(c.n)}</b><small>${esLibre?'🍕 comida libre':r.otra?'❌ comí otra cosa':(mm?mm+' de '+nn+' · ':'')+(kc?(()=>{const m=macOp(op).map(Math.round);return Math.round(kc)+' kcal · P '+m[0]+' · C '+m[1]+' · G '+m[2]})():'')}</small>${lok?`<span class="te ok">✓ ${aT('Listo')}${typeof r.listo==='string'&&/^\d{1,2}:\d\d$/.test(r.listo)?' · '+esc(r.listo):''}</span>`:lpend?`<span class="te pend">⚠️ ${aT('Sin alimentos marcados')}</span>`:''}</div>`;
-    if(esLibre){h+=`<div class="libre">${r.libreTxt?`<div class="aviso ok">🍕 Registrada: <b>${esc(r.libreTxt)}</b></div>`:`<p class="cdesc">Hoy esta comida es tu <b>comida libre</b>: registra qué comiste con foto o descripción.</p><div class="grid2"><input class="big" id="libTxt${i}" placeholder="Ej. 2 rebanadas de pizza y refresco"><button type="button" class="aplicar" data-libtxt="${i}">📸 Guardar</button></div>`}${LI.canje!=null&&LI.mov[LI.canje].i===i?`<button type="button" class="ef sm" data-libcancel="${LI.canje}">Ya no la usaré aquí (regresa a ${esc(LI.nom(+LI.canje))})</button>`:''}</div>`;h+=listoBtn(i,r);h+='</div>';return}
+    h+=`<div class="card comida${lok?' hecha':''}${lpend?' lpend':''}${r.otra?' falla':''}"><div class="ch"><b>${rgl==='snack2'&&!esLibre?'🥤 '+aT('Snack 2 (post-entreno en descanso)'):esc(c.n)}</b><small>${rgl==='snack2'&&!esLibre?esc(c.n)+' · ':''}${esLibre?'🍕 comida libre':r.otra?'❌ comí otra cosa':(mm?mm+' de '+nn+' · ':'')+(kc?(()=>{const m=macOp(op).map(Math.round);return Math.round(kc)+' kcal · P '+m[0]+' · C '+m[1]+' · G '+m[2]})():'')}</small>${lok?`<span class="te ok">✓ ${aT('Listo')}${typeof r.listo==='string'&&/^\d{1,2}:\d\d$/.test(r.listo)?' · '+esc(r.listo):''}</span>`:lpend?`<span class="te pend">⚠️ ${aT('Sin alimentos marcados')}</span>`:''}</div>`;
+    if(rgl==='snack2'&&!esLibre)h+=`<div class="aviso">🌴 ${aT('Hoy es descanso: regístralo como tu segundo snack.')}</div>`;else if(rgl==='omitida'&&!esLibre)h+=`<div class="aviso">🌴 ${aT('Hoy no se pide: solo cuenta si la registras completa.')}</div>`;
+    if(esLibre){h+=`<div class="libre">${r.libreTxt?`<div class="aviso ok">🍕 Registrada: <b>${esc(r.libreTxt)}</b></div>`:`<p class="cdesc">Hoy esta comida es tu <b>comida libre</b>: registra qué comiste con foto o descripción.</p><div class="grid2"><input class="big" id="libTxt${i}" placeholder="Ej. 2 rebanadas de pizza y refresco"><button type="button" class="aplicar" data-libtxt="${i}">📸 Guardar</button></div>`}${LI.canje!=null&&LI.mov[LI.canje].i===i?`<button type="button" class="ef sm" data-libcancel="${LI.canje}">Ya no la usaré aquí (regresa a ${esc(LI.nom(+LI.canje))})</button>`:''}</div>`;if(!r.libreTxt)h+=`<button type="button" class="ef sm" data-libno="${i}">${aT('Hoy comí lo de mi plan (sin comida libre)')}</button>`;h+=listoBtn(i,r);h+='</div>';return}
     if(r.otra){h+=`<div class="aviso roja2">❌ <b>No cumplido</b> · comí otra cosa: ${esc(r.otra.t)} (${r.otra.kcal==null?aT('kcal por calcular'):'≈'+Math.round(r.otra.kcal)+' kcal'}). Cuenta como falla en tu cumplimiento, pero ayuda a tu monitoreo de energía. <button type="button" class="ef sm" data-otrax="${i}">Corregir</button></div>`;h+=listoBtn(i,r)+'</div>';return}
     if(c.o.length>1)h+=`<div class="opsel">${c.o.map((o,q)=>`<button type="button" class="ef sm${(c.o[r.op||0]?(r.op||0):0)===q?' onb':''}" data-op="${i}|${q}">Opción ${q+1}${o.nom?' · '+esc(o.nom):''}</button>`).join('')}</div>`;
     if(c.d&&!simple)h+=`<details class="cnota"><summary>📖 Indicaciones, preparación y para qué sirve</summary><p>${esc(c.d)}</p></details>`;
     /* BIBLIO-I18N-1219: receta de la opción (nombre y preparación del plan) con su foto si existe */
+    /* FOTOS-ALIM-1221: sin foto ni video de platillo → fotos de sus 3 alimentos principales (Detallada: en el lugar de la foto; Simplificada: tira chica) */
+    const ALZ=aftAlimFotosOp(op);
     if(!simple&&(op.rec||op.nomRec)){/* RECVID-1220: la foto generada abre en grande; si solo hay portada de YouTube (o el video viene en la preparación), el ▶ reproduce el video */
       const RF=aftRecetaFoto(op.recId,op.nomRec||op.nom),VID=aftYtId(op.rec)||(RF&&RF.tipo==='video'?aftYtId(RF.src):''),NR=op.nomRec||op.nom||aT('Receta');
       const fb=RF&&RF.tipo==='foto'?`<button type="button" class="avz-recf" data-avzzoom="${esc(RF.src)}" data-avzcap="${esc(NR)}" aria-label="${aT('Ver foto')}: ${esc(NR)}"><img loading="lazy" src="${esc(RF.src)}" alt="${esc(NR)}"></button>`
-        :VID?`<button type="button" class="avz-recf vid" data-yt="${esc(VID)}"${/\/shorts\//.test(op.rec||'')?'':' data-ytf="h"'} aria-label="${aT('Ver video')}: ${esc(NR)}"><img loading="lazy" src="${esc(RF&&RF.src||'https://img.youtube.com/vi/'+VID+'/hqdefault.jpg')}" alt="${esc(NR)}"></button>`:'';
+        :VID?`<button type="button" class="avz-recf vid" data-yt="${esc(VID)}"${/\/shorts\//.test(op.rec||'')?'':' data-ytf="h"'} aria-label="${aT('Ver video')}: ${esc(NR)}"><img loading="lazy" src="${esc(RF&&RF.src||'https://img.youtube.com/vi/'+VID+'/hqdefault.jpg')}" alt="${esc(NR)}"></button>`:ALZ.length?aftAlimFotosHTML(ALZ,false):'';
       h+=`<div class="avz-rec">${fb}<div class="avz-rect"><b>🍳 ${esc(NR)}</b>${RF&&RF.tipo==='foto'&&VID?`<button type="button" class="avz-recvb" data-yt="${esc(VID)}"${/\/shorts\//.test(op.rec||'')?'':' data-ytf="h"'}>▶ ${aT('Ver video')}</button>`:''}${op.rec?`<details><summary>${aT('Preparación')}</summary><p>${aftYtLinks(esc(op.rec))}</p></details>`:''}</div></div>`}
+    else if(ALZ.length)h+=simple?aftAlimFotosHTML(ALZ,true):`<div class="avz-rec">${aftAlimFotosHTML(ALZ,false)}</div>`;
     h+=`<ul class="alis${simple?' simp':''}">${op.a.map((a,j)=>{const x=(r.it||{})[j]||{};return`<li class="${x.ok?'on':''}"><button type="button" class="chk${x.ok?' on':''}" data-ai="${i}|${j}" aria-label="Comí ${esc(a[0])}">${x.ok?'✓':''}</button><span>${esc(a[0])}${!simple&&SUPL.test(a[0])?' <i class="sp">suplemento</i>':''}${!simple?(()=>{const m=macA(a).map(v=>Math.round(v*10)/10),ln=SUPLINK[a[0].trim()];return(+a[3]?`<small class="amac">${Math.round(+a[3])} kcal · P ${m[0]} · C ${m[1]} · G ${m[2]}</small>`:'')+(ln?`<a class="suplnk" href="${esc(ln)}" target="_blank" rel="noopener">${/artfit-sistema/.test(ln)?'🛒 Ver en nuestra tienda de suplementos':'🖼️ Ver ejemplo del producto'}</a>`:'')})():''}</span>${simple?'':`<b>${esc(fmtQ(a))}</b>`}</li>`}).join('')}</ul>`;
     if(op.r.length&&!simple&&kc>0)h+=`<div class="rec">${op.r.map(x=>x.v?`<button type="button" class="recv" data-yt="${esc(x.v)}"><span class="rth" style="background-image:url(https://img.youtube.com/vi/${esc(x.v)}/mqdefault.jpg)"><b>▶</b></span><span><b>🍳 ${esc(x.n)}</b><small>Ver la receta en video${x.vn?' · ejemplo: '+esc(x.vn):''}</small></span></button>`:`<span>🍳 ${esc(x.n)}</span>`).join('')}</div>`;
     if(princ&&!simple){h+=`<div class="cact">${LI.puedeAqui(i)?`<button type="button" class="ef sm" data-libre="${i}">🍕 Usar mi comida libre aquí</button>`:''}<button type="button" class="ef sm" data-otra="${i}">🍽️ Comí otra cosa</button></div>`;
@@ -5169,7 +5346,9 @@ document.addEventListener('click',ev=>{let b=ev.target.closest('button');const l
   else if(d.listotodo){const i=d.listotodo,r=D.c[i]=D.c[i]||{},op=opOk(DIETA.c[i].o,r),hr=new Date().toTimeString().slice(0,5);r.it=r.it||{};op.a.forEach((a,j)=>{const x=r.it[j]=r.it[j]||{};x.ok=true;x.hora=x.hora||hr});
     if(!r.listo)r.listo=hr;(st.bit=st.bit||[]).push({h:hora(Date.now()),tipo:'🥗 Comida registrada',t:DIETA.c[i].n+' · '+aT('todo lo del plan')});const hj=document.getElementById('avz-hojab');if(hj)hj.hidden=true;vista=volverA||'inicio';document.querySelector('.content').scrollTo(0,0)}
   else if(d.listo){const r=D.c[d.listo]=D.c[d.listo]||{};if(!r.listo){r.listo=new Date().toTimeString().slice(0,5);(st.bit=st.bit||[]).push({h:hora(Date.now()),tipo:'🥗 Comida registrada',t:DIETA.c[d.listo].n+(r.otra?' · comí otra cosa':'')})}vista=volverA||'inicio';document.querySelector('.content').scrollTo(0,0)}
-  else if(d.libtxt){const r=D.c[d.libtxt]=D.c[d.libtxt]||{};r.libreTxt=(document.getElementById('libTxt'+d.libtxt)||{}).value||'Comida libre (foto)';(st.bit=st.bit||[]).push({h:'Hoy',tipo:'🍕 Comida libre',t:DIETA.c[d.libtxt].n+' · '+r.libreTxt})}
+  else if(d.omitreg!=null&&d.omitreg!==''){const r=D.c[d.omitreg]=D.c[d.omitreg]||{};r.omitReg=true}
+  else if(d.libno!=null&&d.libno!==''){const r=D.c[d.libno]=D.c[d.libno]||{};r.libNo=true}
+  else if(d.libtxt){const r=D.c[d.libtxt]=D.c[d.libtxt]||{};r.libreTxt=(document.getElementById('libTxt'+d.libtxt)||{}).value||'Comida libre (foto)';if(!r.listo)r.listo=new Date().toTimeString().slice(0,5);/* DIETA-REGLAS-1221: la comida libre registrada cuenta como hecha */(st.bit=st.bit||[]).push({h:'Hoy',tipo:'🍕 Comida libre',t:DIETA.c[d.libtxt].n+' · '+r.libreTxt})}
   else if(d.extra!==undefined){/* H5 (auditoría 1219): sin kcal inventadas (antes 150 fijas): kcal = null hasta que Claude las calcule; foto a Storage + evento */
     const t=document.getElementById('exTxt').value.trim(),F=EXF;if(!t&&!F)return;/* EXDUP-1220: el mismo extra 2 veces en menos de 20 s es doble toque → no se repite */{const u=D.extras[D.extras.length-1];if(u&&!F&&(u.t||'')===t&&Date.now()-Date.parse(u.en||0)<20000){document.getElementById('exTxt').value='';avzToast(aT('✅ «{t}» ya está agregado. Si comiste otra porción, escribe «2 porciones».',{t}));return}}const ts=Date.now(),x={id:'x'+ts,t,kcal:null,estado:'pendiente_kcal',en:new Date(ts).toISOString()},kD=dia;if(F)x.foto={subiendo:true};D.extras.push(x);EXF=null;
     (st.bit=st.bit||[]).push({h:hora(ts),tipo:'➕ Extra',t:(t||'(foto)')+(F?' · con foto':'')+' · kcal por calcular'});if(window.AFT&&AFT.listo)extraSubir(x,F,kD);avzToast(aT('✅ Agregado: «{t}». En unos segundos verás aquí sus calorías.',{t:t||aT('foto')}))}
@@ -5297,13 +5476,13 @@ function atrasadosSemana(){return Object.keys(st).filter(x=>/^dia\d+$/.test(x)&&
 
 function relojBox(car){if(window.AFT&&AFT.listo)return''; /* RETO-VIVO-1220: aún no se puede vincular el reloj: en la app real no se ofrece */return st.reloj?`<div class="reloj on">⌚ <b>Reloj vinculado</b> · ${car?'tu cardio':'tus pasos'} se ${car?'llenan':'llenan'} solos <button type="button" class="lnk3" data-reloj="0">desvincular</button></div>`:`<div class="reloj"><button type="button" class="ef sm" data-reloj="1">⌚ Vincular mi reloj inteligente</button><small>Apple Salud (iPhone) o Health Connect (Android): Apple Watch, Garmin, Samsung, Huawei, Xiaomi, Fitbit… ${car?'Tu cardio (tiempo, frecuencia cardiaca y calorías)':'Tus pasos'} se registran solos.</small></div>`}
 function listoBtn(i,r){return `<button type="button" class="listo${r.listo?' ya':''}" data-listo="${i}">${r.listo?'✓ Registrada · volver a mi plan':'✓ Listo, terminé esta comida'}</button>`}
-function libreInfo(){const real=window.AFT&&AFT.listo,d=DIAS[kReal(dia)],w=d.dt.getDay(),lunes=kReal(dia)-((w+6)%7),nomL=(real&&aftLibre(kReal(dia)))||'cena',ciL=DIETA.c.findIndex(c=>c.n.trim().toLowerCase()===String(nomL).toLowerCase()),cena=ciL>=0?ciL:DIETA.c.findIndex(c=>/^cena$/i.test(c.n.trim())),esLD=k=>real?!!aftLibre(k):[0,6].includes(DIAS[k].dt.getDay()); /* H10: según el plan de cada alumno */
+function libreInfo(){const real=window.AFT&&AFT.listo,d=DIAS[kReal(dia)],w=d.dt.getDay(),lunes=kReal(dia)-((w+6)%7),nomL=(real&&aftLibre(kReal(dia)))||'cena',ciL=mpIdxComida(nomL),cena=ciL>=0?ciL:mpIdxComida('cena'),esLD=k=>real?!!aftLibre(k):[0,6].includes(DIAS[k].dt.getDay()); /* H10: según el plan de cada alumno */
   const mov=st.libMov=st.libMov||{};const slots=[];for(let k=lunes;k<lunes+7;k++)if(DIAS[k]&&esLD(k))slots.push(k);
   const usoDe=k=>{for(const s of slots){const m=mov[s];if(m&&m.k===k)return m.i}return esLD(k)&&!mov[k]?cena:null};
   const libres=slots.filter(s=>!mov[s]&&s>=dia);
   const usadas=slots.filter(s=>(mov[s]&&mov[s].k<=HOY)||(!mov[s]&&s<=HOY)).length;
   const idx=usoDe(dia),hoyDia=esLD(dia);
-  const nom=s=>DIAS[s].t.split(' ·')[0]+' · cena';
+  const nom=s=>DIAS[s].t.split(' ·')[0]+' · '+String((real&&aftLibre(s))||'cena').toLowerCase();
   return{permitidas:slots.length,usadas,slots,libres,mov,idx,hoyDia,nom,canje:Object.keys(mov).find(s=>mov[s].k===dia),puedeAqui:i=>idx!==i&&libres.length>0}}
 
 /* calculadora — v23: barra o máquina (paso a paso), pila de placas (foto o manual), Mi RM */
@@ -7241,14 +7420,33 @@ if(rlReal())AFT.aprobDe=n=>rlEstado(n); /* consulta (pruebas y Coach embebido) *
 function rlTipo(t){t=String(t||'');return /ingreso/i.test(t)?'ingreso':/rendimiento/i.test(t)?'rendimiento':/nivel/i.test(t)?'nivel':null}
 const RL_TIPO={ingreso:aTk('📋 Revisión de rutina de nuevo ingreso'),rendimiento:aTk('📋 Revisión de rutina para evaluación de rendimiento'),nivel:aTk('📋 Revisión de rutina por subida de nivel')};
 const RL_E=p=>p>=100?{ic:'✅',t:aT('Aprobado'),c:'var(--green,#1f9e62)'}:p>=50?{ic:'⏳',t:aT('En progreso'),c:'#E8920A'}:{ic:'❌',t:aT('Pendiente'),c:'#D93A2F'};
+/* APROB-VIG-1221 (Noé 21 dic, Anahí Silva 1749): graduada en el Coach (aft/alumnos/<nip>.statusFT 'graduado') y sin revisión activa → en lugar del
+   aviso de revisión sale «🎓 ¡Felicidades, eres Graduada!» (ícono 🎓 aparte) (sin ejercicios pendientes), en Hoy y en Entreno. Con revisión activa (p. ej. rendimiento) no cambia nada. */
+function rlGrad(){const a=(window.AFT&&AFT.alumno)||{};return rlReal()&&a.statusFT==='graduado'&&!!a.graduadoEn&&!rlAprob()}   /* GRAD-SOLO-AFT-1221 (Noé 23:46): solo a quien se graduó en ArtFitTrack (graduadoEn); a las graduadas de FitTrack no les aparece */
+function rlGradHTML(){if(!rlGrad())return'';const a=AFT.alumno||{},g=String(a.sexo||(a.perfil||{}).genero||'').toLowerCase(),t=/^(f|muj)/.test(g)?aT('¡Felicidades, eres Graduada!'):/^(m|h)/.test(g)?aT('¡Felicidades, eres Graduado!'):aT('¡Felicidades, eres Graduado(a)!'),f=a.graduadoEn?aFecha(String(a.graduadoEn),{day:'numeric',month:'long',year:'numeric'}):'';
+  try{if(!document.getElementById('rlgrad-css')){const s=document.createElement('style');s.id='rlgrad-css';s.textContent='.f352b.f352grad{background:linear-gradient(135deg,#185FA5,#378ADD);box-shadow:0 4px 14px rgba(24,95,165,.28);cursor:default}';document.head.appendChild(s)}}catch(e){}
+  return`<div class="f352b f352grad" role="status"${aDir()}><span class="f352ic">🎓</span><span class="f352tx"><b>${t}</b><small>${aT('Tu entrenamiento ya fue aprobado: no tienes ejercicios pendientes ni tienes que enviar videos para revisión.')}${f?' · '+aT('Graduación: {f}',{f}):''}</small></span></div>`}
+(function(){if(typeof AFT_TX!=='object'||!AFT_TX)return;const K1='¡Felicidades, eres Graduada!',K2='¡Felicidades, eres Graduado!',K3='¡Felicidades, eres Graduado(a)!',K4='Tu entrenamiento ya fue aprobado: no tienes ejercicios pendientes ni tienes que enviar videos para revisión.',K5='Graduación: {f}';
+  const X={es_usted:[K1.replace('eres','usted es'),K2.replace('eres','usted es'),K3.replace('eres','usted es'),'Su entrenamiento ya fue aprobado: no tiene ejercicios pendientes ni tiene que enviar videos para revisión.',K5],
+    en:["Congratulations, you're a Graduate!","Congratulations, you're a Graduate!","Congratulations, you're a Graduate!",'Your training has been approved: you have no pending exercises and no longer need to send videos for review.','Graduated: {f}'],
+    pt:['Parabéns, você está formada!','Parabéns, você está formado!','Parabéns, você está formado(a)!','Seu treino já foi aprovado: você não tem exercícios pendentes nem precisa enviar vídeos para revisão.','Formatura: {f}'],
+    it:['Congratulazioni, sei Diplomata!','Congratulazioni, sei Diplomato!','Congratulazioni, sei Diplomato/a!','Il tuo allenamento è stato approvato: non hai esercizi in sospeso e non devi più inviare video per la revisione.','Diploma: {f}'],
+    fr:['Félicitations, tu es Diplômée !','Félicitations, tu es Diplômé !','Félicitations, tu es Diplômé(e) !',"Ton entraînement a été validé : tu n'as aucun exercice en attente et tu n'as plus à envoyer de vidéos pour révision.",'Diplôme : {f}'],
+    de:['Glückwunsch, du bist Absolventin!','Glückwunsch, du bist Absolvent!','Glückwunsch, du bist Absolvent(in)!','Dein Training wurde freigegeben: Du hast keine offenen Übungen und musst keine Videos mehr zur Prüfung schicken.','Abschluss: {f}'],
+    ru:['Поздравляем, ты выпускница!','Поздравляем, ты выпускник!','Поздравляем, ты выпускник!','Твоя тренировка одобрена: у тебя нет упражнений на проверке, и больше не нужно отправлять видео.','Выпуск: {f}'],
+    ar:['تهانينا، أنتِ متخرّجة!','تهانينا، أنت متخرّج!','تهانينا، أنت متخرّج!','تمت الموافقة على تدريبك: لا توجد لديك تمارين معلّقة ولم تعد بحاجة إلى إرسال مقاطع فيديو للمراجعة.','التخرّج: {f}'],
+    zh_tw:['恭喜，您畢業了！','恭喜，您畢業了！','恭喜，您畢業了！','您的訓練已通過：沒有待審的動作，也不需要再傳影片審核。','畢業日期：{f}'],
+    zh_cn:['恭喜，您毕业了！','恭喜，您毕业了！','恭喜，您毕业了！','您的训练已通过：没有待审的动作，也不需要再发视频审核。','毕业日期：{f}'],
+    pl:['Gratulacje, jesteś Absolwentką!','Gratulacje, jesteś Absolwentem!','Gratulacje, jesteś Absolwentem/Absolwentką!','Twój trening został zatwierdzony: nie masz zaległych ćwiczeń i nie musisz już wysyłać filmów do oceny.','Ukończenie: {f}']};
+  Object.keys(X).forEach(L=>{const T=AFT_TX[L];if(!T)return;[K1,K2,K3,K4,K5].forEach((k,i)=>{if(!Object.prototype.hasOwnProperty.call(T,k))T[k]=X[L][i]})})})();
 if(rlReal()){
   revActiva=function(){return !esAG()&&vista==='hoy'};
-  revBanner=function(){const A=rlAprob();if(!A)return'';const L=rlEjsPlan();let t=L.length;if(!t)return'';const ps=L.map(n=>rlEstado(n).p);let a=ps.filter(p=>p>=100).length,pc=Math.round(ps.reduce((s,p)=>s+p,0)/t);
+  revBanner=function(){const A=rlAprob();if(!A)return rlGradHTML();const L=rlEjsPlan();let t=L.length;if(!t)return'';const ps=L.map(n=>rlEstado(n).p);let a=ps.filter(p=>p>=100).length,pc=Math.round(ps.reduce((s,p)=>s+p,0)/t);
     if(+A.total>0){/* APROB-CNT-1221: enRevision es cuántos ejercicios entran a revisión (no los pendientes); los aprobados se cuentan en porEjercicio */const pe=Object.values(A.porEjercicio||{}).filter(x=>x&&!x.fuera);t=pe.length||(+A.enRevision)||t;a=Math.min(t,pe.filter(x=>+x.pct>=100).length);if(A.pct!=null)pc=Math.round(+A.pct)}const n=t-a,ti=rlTipo(A.tipoRevision);
     return`<button type="button" class="f352b" data-revver${aDir()}><span class="f352ic">🎥</span><span class="f352tx"><span class="f352chip">${ti?aT(RL_TIPO[ti]):'📋 '+esc(A.tipoRevision)}</span><b>${n===0?aT('✅ Toda tu rutina está aprobada'):n===1?aT('1 ejercicio en revisión: envía tu video'):aT('{n} ejercicios en revisión: envía tu video',{n})}</b><small>${aT('{a} de {t} aprobados · {p} % · Toca para ver cuáles',{a,t,p:pc})}</small><i class="f352bar"><i style="width:${pc}%"></i></i></span><span class="f352ar">›</span></button>`};
   revPost=function(){Object.keys(REV_EJ).forEach(k=>delete REV_EJ[k]);if(!revActiva())return;const L=document.getElementById('lista');if(!L)return;
     let i=0;(rutDe(dia).e||[]).forEach(e=>{if(e.b)return;if(!/calentamiento/i.test(e.n||'')){const r=rlEstado(e.n);if(r)REV_EJ[i]=r}i++});
-    if(rlAprob()&&!L.querySelector('.f352b')){const cab=L.querySelector('.wcab');cab&&cab.insertAdjacentHTML('afterend',revBanner())}
+    if((rlAprob()||rlGrad())&&!L.querySelector('.f352b')){const cab=L.querySelector('.wcab');cab&&cab.insertAdjacentHTML('afterend',revBanner())}
     L.querySelectorAll('article.ej[data-ej]').forEach(a=>{const k=+a.dataset.ej.split('_')[1],r=REV_EJ[k];if(!r)return;const E=RL_E(r.p),est=a.querySelector('.ejh .est');
       if(est&&!est.dataset.rev&&!est.classList.contains('ok')&&!est.classList.contains('par')){est.dataset.rev=1;est.innerHTML=`<span class="revb" style="background:${E.c}">${r.sin>2?'⚠️':E.ic} ${E.t}</span>`}
       const body=a.querySelector('.ejb');if(body&&!body.querySelector('.revx')){
@@ -7259,7 +7457,7 @@ if(rlReal()){
 /* ---------- 3) «Aprende a entrenar» y el paso a paso real ---------- */
 const RL_CAP=[aTk('🔥 Calentamiento'),aTk('🎯 Focos de entrenamiento'),aTk('📈 Progresiones y regresiones'),aTk('🧠 Conceptos básicos'),aTk('⏱️ Descansos'),aTk('🏃 Cardio para quemar grasa'),aTk('💡 Consejos finales')];
 const RL_SEG=[aTk('📋 Condiciones del seguimiento'),aTk('🔄 Cómo evoluciona la adaptación'),aTk('🎛️ Variables que evalúo'),aTk('🏅 Listas del equipo')];
-if(rlReal()){giEntreno=function(){return`<h3 class="agpt">🏋️ ${aT('Entreno')}</h3>${rlAprob()?revBanner():''}
+if(rlReal()){giEntreno=function(){return`<h3 class="agpt">🏋️ ${aT('Entreno')}</h3>${rlAprob()||rlGrad()?revBanner():''}
   <div class="card"${aDir()}><div class="sect">📚 ${aT('Aprende a entrenar')}</div><p class="tiny">${aT('Empieza por el paso a paso: así sabes cómo reviso tu entrenamiento.')}</p>
   <button type="button" class="pasobtn" data-paso>👣 <span><b>${aT('Paso a paso de la adaptación')}</b><small>${aT('Cómo funciona la revisión de tu entrenamiento · 6 pasos')}</small></span><i>›</i></button>
   <div class="agcap">${RL_CAP.map(c=>`<span>${aT(c)}</span>`).join('')}</div>
