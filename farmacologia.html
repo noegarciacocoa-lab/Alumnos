@@ -455,6 +455,8 @@ function showTab(name,el){
   document.getElementById('fab-save').style.display=name==='efectos'?'block':'none';
 }
 const GL=g=>({definicion:'Definición muscular',volumen:'Volumen',rendimiento:'Rendimiento deportivo',recomposicion:'Recomposición corporal'}[g]||g);
+/* FARMA-SEMANA-1221: ¿la etiqueta de un bloque («Semanas 1-12», «Semanas 13 (reducción 1)», «Semana 18 (…)») cubre la semana wk? Solo cuenta el número o rango del inicio. */
+function wkCubre(label,wk){const m=/^\D*?(\d+)(?:\s*(?:-|–|a|al)\s*(\d+))?/i.exec(String(label||''));if(!m)return false;const a=+m[1],b=m[2]?+m[2]:a;return wk>=a&&wk<=b;}
 function getCurrentWeek(cy){
   if(!cy||!cy.startDate)return null;
   const start=parseLocalDate(cy.startDate),now=new Date();
@@ -689,11 +691,17 @@ function renderCiclo(){
     const extra=!hasSubDoseContent&&w.inst
       ?`<div style="font-size:12px;color:var(--muted);line-height:1.6;white-space:pre-line">${w.inst}</div>`
       :'';
-    return`<div class="week-block">
+    const esAct=wi&&!wi.finished&&wkCubre(w.label,wi.wk);   // FARMA-SEMANA-1221
+    return`<div class="week-block"${esAct?' id="wk-actual" style="border:2px solid var(--teal);box-shadow:0 0 0 3px rgba(10,191,188,.15)"':''}>
+      ${esAct?`<div style="font-size:10px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">📍 Tu semana actual (${wi.wk})</div>`:''}
       <div class="wlbl">${w.label}</div>
       ${subRows}${extra}
     </div>`;
   }).join('');
+  /* FARMA-SEMANA-1221 (Noé 21 dic, Joel en la semana 15 «no me sale nada»): si ninguna semana del ciclo cubre la semana actual, se avisa
+     en lugar de dejarla en blanco. El contenido del ciclo lo define solo el coach. */
+  const sinSemana=wi&&!wi.finished&&(cy.weekRanges||[]).length&&!(cy.weekRanges||[]).some(w=>wkCubre(w.label,wi.wk));
+  const avisoSemana=sinSemana?`<div class="card" style="background:rgba(245,200,66,.07);border-color:rgba(245,200,66,.35)"><div style="font-size:13px;font-weight:700;color:var(--warning);margin-bottom:4px">⚠️ Semana ${wi.wk}: tu coach aún no carga las indicaciones de esta semana</div><div style="font-size:12px;color:var(--muted);line-height:1.5">Escríbele a tu coach antes de continuar para que te confirme qué hacer esta semana.</div></div>`:'';
   const supList=migrateSupplements(cy);
   const suplRows=supList.map(s=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid rgba(10,191,188,.05)"><span style="font-size:12px;color:var(--text)">• ${s.name}</span>${s.dose?`<span style="font-size:11px;color:var(--muted);white-space:nowrap">${s.dose}</span>`:''}</div>`).join('');
   const cotItems=(cy.cotizacion||[]).map(migrateCotItem);
@@ -714,7 +722,7 @@ function renderCiclo(){
   }).join('');
   body.innerHTML=wiBanner+
     (subs?`<div class="card"><div class="card-title">⚗️ SUSTANCIAS</div>${subs}</div>`:'')+
-    (weeks?`<div class="card"><div class="card-title">📅 SEMANAS</div>${weeks}</div>`:'')+
+    avisoSemana+(weeks?`<div class="card"><div class="card-title">📅 SEMANAS</div>${weeks}</div>`:'')+
     (suplRows?`<div class="card"><div class="card-title">💊 SUPLEMENTOS</div>${suplRows}</div>`:'')+
     (cotRows?`<div class="card"><div class="card-title">💰 COTIZACIÓN</div>${cotRows}<div style="text-align:right;font-family:'JetBrains Mono';color:var(--teal);font-weight:600;font-size:14px;margin-top:9px">Total: $${cotTotal.toLocaleString()}</div>${hasPharmacyItems?`<div style="margin-top:8px;font-size:11px;color:var(--muted);text-align:right">El total solo incluye lo que se compra con tu coach.</div>`:''}<div style="margin-top:14px;padding:12px 14px;background:rgba(10,191,188,.04);border:1px solid rgba(10,191,188,.2);border-radius:10px"><div style="font-size:11px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">IMPORTANTE — COTIZACIÓN</div><div style="font-size:12px;color:var(--muted);line-height:1.7">Esta es la cotización de lo que <strong style="color:var(--text)">tu coach sí te puede vender</strong> — conoce la eficacia y pureza de estas sustancias y tienen las pruebas de calidad necesarias, de grado farmacéutico. <strong style="color:var(--text)">Estas debes adquirirlas conmigo.</strong> ${hasPharmacyItems?'Lo marcado como <strong style="color:var(--warning)">🏥 EN FARMACIA</strong> yo no te lo puedo proporcionar — debes comprarlo tú por tu cuenta en una farmacia.':''}</div></div><div style="margin-top:10px;padding:12px 14px;background:rgba(245,200,66,.04);border:1px solid rgba(245,200,66,.2);border-radius:10px"><div style="font-size:11px;font-weight:700;color:var(--warning);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">🌎 ENVÍOS</div><div style="font-size:12px;color:var(--muted);line-height:1.7">Por el momento <strong style="color:var(--text)">no puedo surtir a países del extranjero</strong>, a excepción de <strong style="color:var(--text)">Estados Unidos</strong>. Si te encuentras fuera de México, consúltame antes sobre las marcas que vayas a utilizar e infórmame de su procedencia.</div></div></div></div>`:'')+
     (cy.notes?`<div class="card" style="border-color:rgba(245,200,66,.2);background:rgba(245,200,66,.03)"><div class="card-title" style="color:var(--warning)">📝 NOTAS DEL COACH</div><div style="font-size:13px;color:var(--muted);line-height:1.7">${cy.notes}</div></div>`:'');

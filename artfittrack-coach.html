@@ -3725,14 +3725,16 @@ ACT.chqComp = function (el) {
   var TXT = {
     rebote: '⚠️ Rebotó el cobro', cancelacion_programada: '🛑 Canceló su suscripción (al final del periodo)', cancelacion_revertida: '↩️ Reactivó su suscripción',
     suscripcion_cancelada: '⛔ Suscripción terminada (darle de baja en su chequeo)', ingreso_pagado: '✅ Ingreso pagado con Stripe', pago: '✅ Pago recibido',
-    pago_fallido: '⚠️ Pago diferido fallido', pago_sin_identificar: '❓ Pago sin NIP (revisar en Stripe)'
+    pago_fallido: '⚠️ Pago diferido fallido', pago_sin_identificar: '❓ Pago sin NIP (revisar en Stripe)',
+    intento_fallido: '❌ Intentó pagar y no pudo'   /* INTENTOS-1221 (Noé 21 dic: «me interesa en Manager ver si alguien intenta ingresar»): los registra el vigía de cobros desde Stripe */
   };
   // Lista de avisos sin leer (fetch pasa por aft_auth → lleva la sesión)
   window.coachAvisosPago = function () {
     return fetch(DB + 'aft/coach/avisos_pago.json').then(function (r) { return r.json(); }).then(function (v) {   // pocos avisos: se filtra aquí (sin índice)
       return Object.keys(v || {}).filter(function (k) { return v[k] && !v[k].leido; }).map(function (k) { var a = v[k]; a.id = k; a.texto = (TXT[a.tipo] || a.tipo) + (a.nip ? ' · NIP ' + a.nip : '') +
-        (a.monto ? ' · $' + a.monto + ' MXN' : '') + (a.prueba ? ' · (prueba)' : ''); return a; })
-        .sort(function (x, y) { return String(y.en).localeCompare(String(x.en)); });
+        (a.monto ? ' · $' + a.monto + ' MXN' : '') + (a.prueba ? ' · (prueba)' : '') +
+        (a.nombre ? ' · ' + a.nombre + (a.pais ? ' (' + a.pais + ')' : '') : '') + (a.concepto ? ' · ' + a.concepto : '') + (a.fecha ? ' · ' + a.fecha : '') + (a.motivo ? ' · ' + a.motivo : '') + (a.correo ? ' · ' + a.correo : ''); return a; })
+        .sort(function (x, y) { return String(y.en || y.detectadoEn || y.fecha || '').localeCompare(String(x.en || x.detectadoEn || x.fecha || '')); });
     });
   };
   window.coachAvisoLeido = function (id) {
