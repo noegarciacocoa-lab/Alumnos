@@ -4797,12 +4797,12 @@ function render(){document.body.classList.remove('rs-foco');
     if(pag&&id!==pag)return;
     const abierto=uno?id===pag:S.ab;
     html+=`<article class="ej ${estado==='ok'?'hecho':''}" data-ej="${id}"><button type="button" class="ejh" ${uno?`data-pag="${abierto?'':id}"`:`data-ab="${id}"`} aria-expanded="${!!abierto}">
-      <span class="num">${kk+1}</span><span class="mini" style="background-image:url(https://img.youtube.com/vi/${esc(e.y)}/mqdefault.jpg)"><b>▶</b></span>
+      <span class="num">${kk+1}</span><span class="mini" style="background-image:url(https://img.youtube.com/vi/${esc(typeof aftYV==='function'?aftYV(e.y):e.y)}/mqdefault.jpg)"><b>▶</b></span>
       <span class="ejt"><b>${aftEjNomHTML(e,esc)}</b><small>${cal?'Calentamiento y movilidad · solo marca realizado':n+' × '+esc(e.t)+(r?' · descanso '+(r>=60?(r/60)+' min':r+' s'):'')}</small></span>
       <span class="est ${estado}">${estado==='ok'?'✓':estado==='par'?hechas+'/'+tot:cal?'':kk===2?'⚠️ revisión':prog(e,kk)}</span><span class="car">${abierto?'▴':'▾'}</span></button>${!abierto&&!cal&&estado!=='ok'&&!(sd&&sd.fin)?`<button type="button" class="ejreg" ${uno?`data-pag="${id}"`:`data-ab="${id}"`}>✍️ ${aT('Registrar series')} · ${hechas} ${aT('de')} ${tot}</button>`:''}`;/* REG-SERIES-1221 (Noé): botón visible para abrir y registrar */
     if(abierto){
       const pr=propuesta(e,kk),op=oportunidad(e,kk),H=hist(e,kk),h0=H[0],kk2=low(e.n).trim(),c2=CLS[kk2];
-      html+=`<div class="ejb"><div class="hz"><a class="vidm" href="#" data-yt="${esc(e.y)}" style="background-image:url(https://img.youtube.com/vi/${esc(e.y)}/mqdefault.jpg)"><b>▶</b></a><div class="icos">${cal?'':`<button type="button" data-hist="${id}" aria-label="Historial">📈</button>`}${!cal&&/barra|pila/.test(q.tipo||'')?`<button type="button" class="ic-calc" data-calc="${id}|${P.segs?'0_0':'0'}" aria-label="Calculadora de pesos">${CALC_SVG}<small>Calcular peso</small></button>`:''}${c2?`<button type="button" data-mapa="${esc(kk2)}" aria-label="Músculos"><img src="${MAPA[kk2]}" alt=""></button>`:''}</div></div>`;
+      html+=`<div class="ejb"><div class="hz"><a class="vidm" href="#" data-yt="${esc(typeof aftYV==='function'?aftYV(e.y):e.y)}" style="background-image:url(https://img.youtube.com/vi/${esc(typeof aftYV==='function'?aftYV(e.y):e.y)}/mqdefault.jpg)"><b>▶</b></a><div class="icos">${cal?'':`<button type="button" data-hist="${id}" aria-label="Historial">📈</button>`}${!cal&&/barra|pila/.test(q.tipo||'')?`<button type="button" class="ic-calc" data-calc="${id}|${P.segs?'0_0':'0'}" aria-label="Calculadora de pesos">${CALC_SVG}<small>Calcular peso</small></button>`:''}${c2?`<button type="button" data-mapa="${esc(kk2)}" aria-label="Músculos"><img src="${MAPA[kk2]}" alt=""></button>`:''}</div></div>`;
       if(cal){html+=`<div class="objl">Objetivo</div><div class="lin">🤸 Calentamiento y movilidad antes de tus series</div>${e.o?`<div class="lin">ⓘ ${esc(e.o)}</div>`:''}`;if(!live){html+='</div></article>';return}html+=`<button type="button" class="realizado${S.hecho?' on':''}" data-cal="${id}">${S.hecho?'✓ Realizado':'Marcar como realizado'}</button>${coment(id,e)}</div></article>`;return}
       html+=`${(()=>{const B=aftEj(e);return B&&B.ind?`<details class="avz-ind"><summary>📖 ${aT('Indicaciones')}</summary><p${AFT_BIB.rtl?' dir="rtl"':''}>${esc(B.ind)}</p></details>`:''})()}<div class="objl">Objetivo</div><div class="lin">🏳️ ${n} series × ${esc(e.t)}</div>${q.tipo==='manc'?`<div class="lin manc">🏋️ ${esc(q.msg)}</div>`:''}${r?`<div class="lin">⏱️ ${r}" de descanso <button class="info" type="button" data-info aria-label="Por qué respetar el descanso">i</button></div>`:''}<div class="lin">💪 Esfuerzo indicado: <b>${modo==='rir'?'RIR 1–2':'RPE 8–9'}</b> <button class="info" type="button" data-rir aria-label="Qué es RIR y RPE">i</button></div>`;
       if(e.o)html+=`<details class="lin"><summary>ⓘ ${esc(e.o.split('\n')[0].slice(0,60))}${e.o.length>60||e.o.includes('\n')?'… <u>ver más</u>':''}</summary><div class="nota">${esc(e.o)}</div></details>`;
@@ -5015,7 +5015,7 @@ function guardado(R,sd){let k=0,h=cabG(sd);
   ${sd.com?`<div class="lin">✍️ ${esc(sd.com)}</div>`:''}<button type="button" class="ef" data-verres>📊 Ver resumen y mapa de volumen</button></div>`;
   h+='<div class="glista">';
   R.e.forEach(e=>{if(e.b)return;const id=dia+'_'+(k++),S=st[id]||{},cal=/calentamiento/.test(low(e.n)),F=filasEj(id,e),hechas=F.filter(([,v])=>v.ok).length,ok=cal?S.hecho:hechas>=F.length;
-    h+=`<div class="grow"><span class="mini" style="background-image:url(https://img.youtube.com/vi/${esc(e.y)}/mqdefault.jpg)"></span><span class="gn"><b>${aftEjNomHTML(e,esc)}</b><small>${cal?'Calentamiento':F.length+' series | '+esc(e.t)}</small></span><span class="te ${ok?'ok':hechas?'par':'no'}">${ok?'✓':hechas?hechas+'/'+F.length:'—'}</span></div>`});
+    h+=`<div class="grow"><span class="mini" style="background-image:url(https://img.youtube.com/vi/${esc(typeof aftYV==='function'?aftYV(e.y):e.y)}/mqdefault.jpg)"></span><span class="gn"><b>${aftEjNomHTML(e,esc)}</b><small>${cal?'Calentamiento':F.length+' series | '+esc(e.t)}</small></span><span class="te ${ok?'ok':hechas?'par':'no'}">${ok?'✓':hechas?hechas+'/'+F.length:'—'}</span></div>`});
   h+=`</div><div class="gfix"><button type="button" class="aplicar" data-editar="">✏️ Editar resultados</button></div>`;return h}
 function editor(R,sd){let k=0,h=`<div class="aviso edhint" id="edhint">✍️ <b>${aT('Aquí abajo están tus ejercicios')}</b>: ${aT('escribe las repeticiones y el peso de cada serie (se palomea sola) y al final toca «💾 Guardar resultados».')}<button type="button" class="aplicar" data-edbaja style="display:block;width:100%;margin-top:8px">⬇️ ${aT('Ir a mis ejercicios')}</button></div><div class="card gcab"><h3 class="gtit">Valora tu esfuerzo</h3><div class="caras2">${[1,2,3,4,5].map(n=>`<button type="button" class="cara2" data-edcara="${n}" aria-pressed="${(sd.caraEd??sd.cara)===n}"><span>${CARAS[n].split(' ')[0]}</span><small>${CARAS[n].split(' ').slice(1).join(' ')}</small></button>`).join('')}</div>
   <div class="gval"><div><small>Fecha programada</small><b>${esc(DIAS[dia].t.split(' ·')[0])}</b></div><div><small>Duración</small><b>⏱️ ${fmt((sd.fin-sd.ini)/1000)}</b></div></div>
@@ -5453,7 +5453,7 @@ function entrenoAG(){try{agDiasReal()}catch(e){console.error(e)}const sel=st.agS
   R.e.forEach(e=>{if(e.b){h+=`<h2 class="blq">${/calenta/i.test(e.b)?'Calentamiento y movilidad':esc(e.b)}</h2>`;return}
     const k=i++,cal=/calentamiento/.test(low(e.n)),ab=(st.agAb||{})[x.n+'_'+k],n=Math.max(1,parseInt(e.s)||1),r=parseInt(e.r)||0,H=hist(e,k)[0];
     h+=`<article class="ej agx${ab?' ab':''}"><button type="button" class="ejh" data-agab="${x.n}_${k}" aria-expanded="${!!ab}"><span class="num">${k+1}</span><span class="ejt"><b>${aftEjNomHTML(e,esc)}</b><small>${cal?'realiza el calentamiento del video':n+' × '+esc(e.t)+(r?' · descanso '+(r>=60?(r/60)+' min':r+' s'):'')}</small></span><span class="car">${ab?'▴':'▾'}</span></button>`;
-    if(ab)h+=`<div class="agbody"><button type="button" class="recv" data-yt="${esc(e.y)}"><span class="rth"><b>▶</b></span><span><b>Ver el video del ejercicio</b><small>Técnica y cómo hacerlo</small></span></button>${e.o?`<p class="agind">📌 <b>Indicación de tu coach:</b> ${esc(e.o)}</p>`:''}${cal?'':`<p class="agult">📈 Tu última vez: <b>${H.kg?H.kg+' kg × ':''}${H.sets.map(s=>s.reps).join(', ')}</b> <small>(${H.f})</small></p>`}</div>`;
+    if(ab)h+=`<div class="agbody"><button type="button" class="recv" data-yt="${esc(typeof aftYV==='function'?aftYV(e.y):e.y)}"><span class="rth"><b>▶</b></span><span><b>Ver el video del ejercicio</b><small>Técnica y cómo hacerlo</small></span></button>${e.o?`<p class="agind">📌 <b>Indicación de tu coach:</b> ${esc(e.o)}</p>`:''}${cal?'':`<p class="agult">📈 Tu última vez: <b>${H.kg?H.kg+' kg × ':''}${H.sets.map(s=>s.reps).join(', ')}</b> <small>(${H.f})</small></p>`}</div>`;
     h+='</article>'});
   h+=`<div class="card"><div class="sect">🗓️ Mis entrenamientos registrados</div>${agHist().map(z=>z.demo?`<div class="aghi"><b>${z.f}</b><span>Día ${z.n} · ${agNomR(AG_DIAS[z.n-1].r)}</span><small>⏱️ ${z.dur}</small></div>`:`<div class="aghi"><b>${esc(DIAS[z.k].t.split(' ·')[0])}</b><span>Día ${z.n||'?'} · ${agNomR(AG_DIAS[(z.n||1)-1].r)}</span><small>⏱️ ${fmt((z.fin-z.ini)/1000)}</small></div>`).join('')}<p class="tiny">Es tu historial: no es una agenda y nadie te pide cumplir fechas.</p></div>`;
   document.getElementById('v_sem').innerHTML=h}
@@ -5974,7 +5974,7 @@ function chqCargar(forzar) {
       tipo: pg.tipo || a.pagoTipo || pr.pagoTipo || '', sinCobro: !!(/^reto_/.test(chqTipoFecha()) || (a.chequeo || {}).tipo === 'ingreso' || pg.sinCobro || a.sinCobro || pr.sinCobro || (a.chequeo || {}).sinCobro || (a.chequeo || {}).tipo === 'inicio_reto')};   /* RETO-INICIO-1219: el inicio del reto no lleva pago (ya pagó su inscripción) */
     if (chqRetoT()) { var fR = chqFecha(); if (fR && fR !== CHQ.fecha) CHQ.fecha = fR; }   /* RETO-TEAM-1220: con lo ya confirmado, pasa a la siguiente fecha */
     CHQ.doc = CHQ.fecha ? (CHQ.todos[CHQ.fecha] || {}) : null; if (CHQ.fecha) CHQ.todos[CHQ.fecha] = CHQ.doc;
-    CHQ.cargado = true; chqSincHoy(); return CHQ;
+    CHQ.cargado = true; chqSincHoy(); try { chqPACargar(); } catch (e) {} return CHQ;
   });
   return CHQ.prom;
 }
@@ -6037,7 +6037,7 @@ function chqMedFaltan() { var M = (CHQ.doc || {}).medidas || {}, u = M.unidad ||
 function chqFotosFaltan() { var F = (CHQ.doc || {}).fotos || {}; return CHQ_POSES.filter(function (p) { return !(F[p[0]] || {}).ok; }); }
 function chqVideoOk() { var v = ((CHQ.doc || {}).videos || {}).reto || {}; return !!(v.ok || (v.enlace && String(v.enlace).trim())); }
 function chqCompleto() { var mf = chqMedFaltan(), F = chqForm();
-  return {pago: chqPagoOk(), form: F ? chqFaltan(F) === 0 : true, medidas: mf.campos === 0 && mf.antes === 0, fotos: chqFotosFaltan().length === 0 && (!chqVideoReq() || chqVideoOk())}; }
+  return {pago: chqPagoOk(), form: F ? chqFaltan(F) === 0 : true, medidas: mf.campos === 0 && mf.antes === 0, fotos: chqFotosFaltan().length === 0 && (!chqVideoReq() || chqVideoOk()), plan: typeof chqPAOk === 'function' ? chqPAOk() : true}; }
 
 /* ───────── conversión de unidades ───────── */
 function chqAMetrico(m, x, u) { if (u !== 'lb_in') return x; if (m[2] === 'peso') return x / 2.20462; if (m[2] === 'cm') return x * 2.54; return x; }
@@ -6127,18 +6127,19 @@ function chqEnviar() {
   if (!CHQ.fecha) return '<div class="chq-card"><h3>Sin chequeo programado</h3><p class="chq-mu">Cuando tu coach programe tu siguiente chequeo, aquí lo llenas y lo envías.</p></div>';
   var m = chqMod();
   if (m === 'pre') return '<div class="chq-card"><h3>Tu plan no lleva chequeos</h3><p class="chq-mu">Los planes prediseñados no incluyen chequeos ni seguimiento.</p></div>';
-  if (CHQ.paso) return '<button type="button" class="chq-volver aft-volver" data-chq="volver" data-noi18n><b>‹</b> ' + aT('Regresar') + '</button>' + ({datos: chqPDatos, pago: chqPPago, form: chqPForm, medidas: chqPMed, fotos: chqPFotos}[CHQ.paso] || chqPPago)();
+  if (CHQ.paso) return '<button type="button" class="chq-volver aft-volver" data-chq="volver" data-noi18n><b>‹</b> ' + aT('Regresar') + '</button>' + ({datos: chqPDatos, pago: chqPPago, form: chqPForm, medidas: chqPMed, fotos: chqPFotos, plan: chqPPlan}[CHQ.paso] || chqPPago)();
   var c = chqCompleto(), n = [c.pago, c.form, c.medidas, c.fotos].filter(Boolean).length, ed = chqEditable(), F = chqForm(), fal = F ? chqFaltan(F) : 0, mf = chqMedFaltan(), ff = chqFotosFaltan(), d = CHQ.doc, P = d.pago || {}, M = d.medidas || {};
   var dpend = chqDatosPend(), ed0 = ed; if (dpend) ed = false;   /* DATOS-RETO-1221: primero sus datos */
+  var PA = chqPA(), T = PA ? 5 : 4; if (PA && c.plan) n++;   /* CHQ-PLANACC-1221 */
   var paso = function (ok, k, i, t, s) { return '<button type="button" class="chq-paso" data-chqpaso="' + k + '"' + (ed || chqConfirmado() ? '' : ' disabled') + '><i class="' + (ok ? 'ok' : (n && !ok ? 'now' : 'no')) + '">' + (ok ? '✓' : i) + '</i><span class="t"><b>' + t + '</b><span>' + s + '</span></span><span class="go">›</span></button>'; };
   var sPago = (CHQ.precio || {}).sinCobro ? 'Sin cobro' : P.estado === 'autorizado' ? 'Pago autorizado por Noé ✓' : (P.cobro || {}).estado === 'rechazado' && !c.pago ? '⚠️ Tu pago no se aplicó' : P.tipo === 'transferencia' && P.comprobante ? 'Comprobante enviado · Noé lo autoriza' : P.estado === 'continuo' ? 'Continúas con tu suscripción · se cobra automático' : chqPagoTipo() === 'suscripcion' ? 'Confirma que continúas' : 'Sube tu comprobante de transferencia';
   var sForm = !F ? 'Tu chequeo no lleva formulario' : fal ? (fal === 1 ? 'Te falta 1 pregunta obligatoria' : 'Te faltan ' + fal + ' preguntas obligatorias') : 'Completo ✓';
   var sMed = c.medidas ? 'Registrado ' + chqHora(M.en || d.actualizado) + ' · ' + (M.unidad === 'lb_in' ? 'lb · in' : 'kg · cm') : (mf.campos + mf.antes < chqMedVis().length + 4 ? 'Faltan ' + (mf.campos ? mf.campos + ' medida' + (mf.campos === 1 ? '' : 's') : '') + (mf.campos && mf.antes ? ' y ' : '') + (mf.antes ? 'confirmar cómo te mediste' : '') : 'En ayunas · kg · cm o lb · in');
   var sFot = !ff.length ? '4 de 4 ✓' + (chqVideoReq() ? (chqVideoOk() ? ' · video ✓' : ' · falta tu video') : '') : ff.length === 4 ? 'Frente, perfil derecho, perfil izquierdo y espalda' : 'Faltan ' + ff.map(function (p) { return p[1].toLowerCase(); }).join(', ').replace(/, ([^,]*)$/, ' y $1');
-  var h = chqHero() + '<div class="chq-card"><div class="chq-row"><h3>Tu chequeo · ' + chqE(chqFmt(CHQ.fecha, {day: 'numeric', month: 'short'})) + '</h3><span class="chq-pill ' + (n === 4 ? 'ok' : 'am') + '">' + n + ' de 4</span></div><div class="chq-bar"><i style="width:' + n * 25 + '%"></i></div>' +
-    (dpend ? '<button type="button" class="chq-paso" data-chqpaso="datos"><i class="now">★</i><span class="t"><b>Primero: tus datos</b><span>Nombre, fecha de nacimiento, PAR-Q y aviso de privacidad · se activan los demás pasos</span></span><span class="go">›</span></button>' : '') + paso(c.pago, 'pago', 1, 'Pago', sPago) + paso(c.form, 'form', 2, 'Formulario del chequeo', sForm) + paso(c.medidas, 'medidas', 3, 'Peso y medidas', sMed) + paso(c.fotos, 'fotos', 4, 'Fotos' + (chqVideoReq() ? ' y video' : ''), sFot);
+  var h = chqHero() + '<div class="chq-card"><div class="chq-row"><h3>Tu chequeo · ' + chqE(chqFmt(CHQ.fecha, {day: 'numeric', month: 'short'})) + '</h3><span class="chq-pill ' + (n === T ? 'ok' : 'am') + '">' + n + ' de ' + T + '</span></div><div class="chq-bar"><i style="width:' + Math.round(n * 100 / T) + '%"></i></div>' +
+    (dpend ? '<button type="button" class="chq-paso" data-chqpaso="datos"><i class="now">★</i><span class="t"><b>Primero: tus datos</b><span>Nombre, fecha de nacimiento, PAR-Q y aviso de privacidad · se activan los demás pasos</span></span><span class="go">›</span></button>' : '') + paso(c.pago, 'pago', 1, 'Pago', sPago) + paso(c.form, 'form', 2, 'Formulario del chequeo', sForm) + paso(c.medidas, 'medidas', 3, 'Peso y medidas', sMed) + paso(c.fotos, 'fotos', 4, 'Fotos' + (chqVideoReq() ? ' y video' : ''), sFot) + (PA ? paso(c.plan, 'plan', 5, 'Tu plan de acción', chqPAEstado(PA)) : '');
   if (chqConfirmado()) h += (d.estado === 'reportado' && !chqVencido() ? '<button type="button" class="chq-big ghost" data-chq="reabrir">Corregir algo (reabrir mi chequeo)</button><p class="chq-mu c">Puedes corregir hasta las 10:00 a. m. del ' + chqE(chqFmt(CHQ.fecha, {day: 'numeric', month: 'long'})) + '; después vuelve a confirmarlo.</p>' : '');
-  else if (ed) h += '<button type="button" class="chq-big' + (n === 4 ? ' on' : ' off') + '" data-chq="confirmar"' + (n === 4 ? '' : ' disabled aria-disabled="true"') + '>Confirmar mi chequeo</button><p class="chq-mu c">' + (n === 4 ? 'Al confirmar, a Noé le llega tu chequeo. Tu reporte y tu feedback llegan aquí, a «Mis chequeos».' : (chqIngreso() ? '🔒 Se activa cuando tienes completos tu formulario, tu peso y medidas y tus 4 fotos.' : chqInicioReto() ? '🔒 Se activa solo cuando tienes los pasos completos. Envíalo a más tardar el ' + chqE(chqFmt(CHQ.fecha)) + ' a las 10:00 a. m. (CDMX); si te atrasas, todavía lo recibo hasta el ' + chqE(chqFmt(chqTardioISO())) + '.' : '🔒 Se activa solo cuando tienes los 4 pasos completos. Sin confirmar a las 10:00 a. m. (CDMX), tu chequeo se declina.')) + '</p>';
+  else if (ed) h += '<button type="button" class="chq-big' + (n === T ? ' on' : ' off') + '" data-chq="confirmar"' + (n === T ? '' : ' disabled aria-disabled="true"') + '>Confirmar mi chequeo</button><p class="chq-mu c">' + (n === T ? 'Al confirmar, a Noé le llega tu chequeo. Tu reporte y tu feedback llegan aquí, a «Mis chequeos».' : (chqIngreso() ? '🔒 Se activa cuando tienes completos tu formulario, tu peso y medidas y tus 4 fotos.' : chqInicioReto() ? '🔒 Se activa solo cuando tienes los pasos completos. Envíalo a más tardar el ' + chqE(chqFmt(CHQ.fecha)) + ' a las 10:00 a. m. (CDMX); si te atrasas, todavía lo recibo hasta el ' + chqE(chqFmt(chqTardioISO())) + '.' : PA ? '🔒 Se activa solo cuando tienes todos los pasos completos, incluido tu plan de acción. Sin confirmar a las 10:00 a. m. (CDMX), tu chequeo se declina.' : '🔒 Se activa solo cuando tienes los 4 pasos completos. Sin confirmar a las 10:00 a. m. (CDMX), tu chequeo se declina.')) + '</p>';
   h += '<div class="chq-est" id="chqEst">' + CHQ.est + '</div></div>';
   h += '<button type="button" class="chq-card chq-link" data-chq="indicaciones"><b>📋 Para que tus datos sean 100 % confiables</b><span>Toca para ver las 5 indicaciones ›</span></button>';
   if (ed || d.solicitud) h += chqSolicitudCard();
@@ -6532,6 +6533,7 @@ function chqSubirVideo(file, slot) {
 function chqConfirmar() {
   if (chqDatosPend()) { chqToast('Primero completa tus datos'); return; }
   var c = chqCompleto(); if (!(c.pago && c.form && c.medidas && c.fotos)) { chqToast('Te falta completar algún paso'); return; }
+  if (!c.plan) { chqToast('Te falta responder tu plan de acción'); return; }   /* CHQ-PLANACC-1221 */
   if (!chqEditable()) { chqToast('Tu chequeo ya no se puede confirmar'); return; }
   var ts = new Date().toISOString(), d = CHQ.doc, M = d.medidas || {}, o = {estado: 'reportado', confirmadoEn: ts, completo: {pago: true, formulario: true, medidas: true, fotos: true},
     'formulario/clave': (chqForm() || {}).clave || null, 'formulario/completo': true, 'formulario/faltan': 0};
@@ -6545,9 +6547,62 @@ function chqConfirmar() {
 }
 
 /* ───────── eventos ───────── */
+/* ───────── CHQ-PLANACC-1221 (Noé 21 dic: «es bien importante que en los pasos de chequeo se consulta el plan de acción»).
+   Antes de confirmar su chequeo, el alumno ve los puntos del plan de acción de su chequeo anterior (fittrack_chequeos/<nip>/items/<id>.planAccion,
+   con lo que respondió en fittrack_planes/<nip>/<id>) y dice por cada uno si lo cumplió (sí / a medias / no) y cómo.
+   Se guarda en aft/chequeos/<nip>/<fecha>/planAccion = {origen, hasta, puntos:{<pid>:{txt, compromiso, cumplio, como, en}}}.
+   Solo en chequeos normales (no ingreso, no inicio de reto, no prediseñados) y si el plan de acción es de antes de esta fecha. ───────── */
+function chqPAElegible() { return !!CHQ.fecha && !chqIngreso() && !chqInicioReto() && chqMod() !== 'pre'; }
+function chqPACargar() {
+  var nip = AFT.nip, f = CHQ.fecha; CHQ.pa = null; if (!chqPAElegible()) return Promise.resolve(null);
+  return aftGet('fittrack_chequeos/planAccion/' + nip).catch(function () { return null; }).then(function (st) {
+    var cand = [];
+    if (st && st.reporte != null) cand.push('c' + String(st.reporte).padStart(2, '0'));
+    return fetch(AFT_DB + 'fittrack_chequeos/' + nip + '/items.json?shallow=true', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (sh) {
+      Object.keys(sh || {}).sort().reverse().forEach(function (k) { if (cand.indexOf(k) < 0) cand.push(k); });
+      var i = 0;
+      function sig() { if (i >= cand.length || i > 6) return Promise.resolve(null); var id = cand[i++];
+        return aftGet('fittrack_chequeos/' + nip + '/items/' + id + '/planAccion').catch(function () { return null; }).then(function (pa) {
+          if (pa && Array.isArray(pa.puntos) && pa.puntos.length && (!pa.hasta || String(pa.hasta).slice(0, 10) < f)) return {id: id, pa: pa};
+          return sig(); }); }
+      return sig();
+    });
+  }).then(function (r) {
+    if (!r || CHQ.fecha !== f) return null;
+    return aftGet('fittrack_planes/' + nip + '/' + r.id).catch(function () { return null; }).then(function (pl) {
+      var R = (pl && Array.isArray(pl.respuestas)) ? pl.respuestas : [];
+      CHQ.pa = {id: r.id, hasta: r.pa.hasta || null, porque: r.pa.porque || '', puntos: r.pa.puntos.map(function (p, k) {
+        var rr = R.filter(function (x) { return x && x.punto === p.txt; })[0] || R[k] || {};
+        return {id: p.id || ('p' + (k + 1)), txt: p.txt || '', comp: rr.texto || ''}; })};
+      if (CHQ.abierto) chqPintar(); return CHQ.pa;
+    });
+  }).catch(function (e) { console.warn('plan de acción', e); return null; });
+}
+function chqPA() { return chqPAElegible() && CHQ.pa && CHQ.pa.puntos && CHQ.pa.puntos.length ? CHQ.pa : null; }
+function chqPAResp(pid) { return ((((CHQ.doc || {}).planAccion || {}).puntos) || {})[pid] || {}; }
+function chqPAOk() { var P = chqPA(); if (!P) return true; return P.puntos.every(function (p) { var r = chqPAResp(p.id); return /^(si|medias|no)$/.test(r.cumplio || '') && String(r.como || '').trim().length >= 3; }); }
+function chqPAEstado(P) { var n = P.puntos.filter(function (p) { var r = chqPAResp(p.id); return /^(si|medias|no)$/.test(r.cumplio || '') && String(r.como || '').trim().length >= 3; }).length;
+  return n === P.puntos.length ? 'Completo ✓' : 'Respondiste ' + n + ' de ' + P.puntos.length + ' puntos'; }
+function chqPAGuardar(pid, k, v) { var P = chqPA(); if (!P) return; var p = P.puntos.filter(function (x) { return x.id === pid; })[0]; if (!p) return;
+  var o = {'planAccion/origen': P.id, 'planAccion/hasta': P.hasta}, b = 'planAccion/puntos/' + pid + '/';
+  o[b + 'txt'] = p.txt; o[b + 'compromiso'] = p.comp || null; o[b + k] = v; o[b + 'en'] = new Date().toISOString();
+  return chqGuardar(o); }
+function chqPPlan() {
+  var P = chqPA(); if (!P) return '<div class="chq-card"><h3>🎯 Tu plan de acción</h3><p class="chq-mu">No hay plan de acción de tu chequeo anterior.</p></div>';
+  var ed = chqEditable();
+  return '<div class="chq-card"><h3>🎯 Tu plan de acción</h3><p class="chq-mu">En tu chequeo anterior te comprometiste a esto. Dime si lo cumpliste y cómo te fue en cada punto.</p>' +
+    P.puntos.map(function (p, i) { var r = chqPAResp(p.id), op = function (v, t) { return '<button type="button" class="chq-op' + (r.cumplio === v ? ' on' : '') + '" data-chqpa="' + chqE(p.id) + '|' + v + '"' + (ed ? '' : ' disabled') + '>' + t + '</button>'; };
+      return '<div class="chq-pq"><p><b>' + (i + 1) + '.</b> <span data-noi18n>' + chqE(p.txt) + '</span></p>' +
+        (p.comp ? '<p class="chq-mu"><span>Lo que dijiste:</span> <span data-noi18n>«' + chqE(p.comp) + '»</span></p>' : '') +
+        '<div class="chq-ops">' + op('si', 'Sí') + op('medias', 'A medias') + op('no', 'No') + '</div>' +
+        '<textarea class="chq-in" rows="2" data-chqpac="' + chqE(p.id) + '" placeholder="¿Cómo lo hiciste? Si no, ¿qué te faltó?"' + (ed ? '' : ' disabled') + '>' + chqE(r.como || '') + '</textarea></div>'; }).join('') +
+    '<button type="button" class="chq-big on" data-chq="volver">Listo</button></div>';
+}
+
 function chqEventos(v) {
   /* los clics y capturas de «Mis chequeos» no llegan a los manejadores de la maqueta (usan data-v, data-c, etc.) */
   ['input', 'change'].forEach(function (t) { v.addEventListener(t, function (ev) { ev.stopPropagation(); }); });
+  v.addEventListener('change', function (ev) { var t = ev.target; if (t && t.dataset && t.dataset.chqpac && chqEditable()) { chqPAGuardar(t.dataset.chqpac, 'como', String(t.value || '').trim().slice(0, 1500)); } });   /* CHQ-PLANACC-1221 */
   v.addEventListener('click', function (ev) {
     ev.stopPropagation();
     var b = ev.target.closest('button, [data-chqpaso]'); if (!b || !v.contains(b)) return; var d = b.dataset;
@@ -6559,6 +6614,7 @@ function chqEventos(v) {
     if (d.chqver) { chqVerFecha(d.chqver); return; }
     if (d.chqpaso) { CHQ.paso = d.chqpaso; if ((d.chqpaso === 'medidas' || d.chqpaso === 'fotos') && !CHQ.doc.indicacionesVistas && chqEditable()) setTimeout(chqIndicaciones, 50); chqPintar(); var c = document.querySelector('.content'); if (c) c.scrollTo(0, 0); return; }
     if (d.chqsec != null && d.chqsec !== undefined && b.hasAttribute('data-chqsec')) { var F = chqForm(), s = +d.chqsec; CHQ.qi = F.q.findIndex(function (q) { return q.s === s; }); chqPintar(); return; }
+    if (d.chqpa) { if (!chqEditable()) return; var pp = d.chqpa.split('|'), ta = v.querySelector('textarea[data-chqpac="' + pp[0] + '"]'); if (ta && String(ta.value || '').trim() !== String(chqPAResp(pp[0]).como || '')) chqPAGuardar(pp[0], 'como', String(ta.value || '').trim().slice(0, 1500)); chqPAGuardar(pp[0], 'cumplio', pp[1]); chqPintar(); return; }   /* CHQ-PLANACC-1221 */
     if (d.chqpose) { CHQ.fotoSel = d.chqpose; chqPintar(); return; }
     if (d.chqcmppose) { CHQ.cmpPose = d.chqcmppose; chqPintar(); return; }
     if (d.chqayuda) { CHQ.ayuda[d.chqayuda] = !CHQ.ayuda[d.chqayuda]; chqPintar(); return; }
@@ -6739,6 +6795,55 @@ function chqI18nIniciar() {
   ['chqv', 'r240-chip'].forEach(function (id) { var e = document.getElementById(id); if (e) chqI18nAplicar(e); });
 }
 if (document.body) chqI18nIniciar(); else document.addEventListener('DOMContentLoaded', chqI18nIniciar);
+/* CHQ-USTED-1221 (Noé, pendiente del jueves 24 dic): textos del registro de nuevo ingreso / datos de la cuenta / chequeo de inicio
+   que salían en tú a los alumnos de usted. Se agregan a la variante es_usted del traductor de «Mis chequeos» (parte_chq_i18n.js,
+   que es generado: por eso va aparte). Solo cambia lo que se ve; lo que se guarda sigue igual. */
+(function () {
+  if (typeof CHQ_I18N_V === 'undefined' || !CHQ_I18N_V.es_usted || typeof CHQ_I18N === 'undefined') return;
+  var L = CHQ_I18N.es_usted; if (!L) return;
+  var D = {
+    'Tu registro de nuevo ingreso': 'Su registro de nuevo ingreso',
+    '🔒 Se activa cuando tienes completos tu formulario, tu peso y medidas y tus 4 fotos.': '🔒 Se activa cuando tiene completos su formulario, su peso y medidas y sus 4 fotos.',
+    '👤 Tus datos': '👤 Sus datos',
+    'Antes de tu chequeo de inicio, completa los datos de tu cuenta. Solo se piden una vez.': 'Antes de su chequeo de inicio, complete los datos de su cuenta. Solo se piden una vez.',
+    '¿Cómo prefieres que te hable? *': '¿Cómo prefiere que le hable? *',
+    'Tu estatura la registras en el paso «Peso y medidas».': 'Su estatura la registra en el paso «Peso y medidas».',
+    'Marcaste un «Sí»: Noé lo revisa antes de armar tu plan.': 'Marcó un «Sí»: Noé lo revisa antes de armar su plan.',
+    'ArtFit (Noé García Ibarra) usa tus datos, incluidos los de salud, peso, medidas y fotografías, para diseñar y dar seguimiento a tu programa y para cobrarlo. Puedes ejercer tus derechos o retirar tu consentimiento en noegarciacocoa@gmail.com.':
+      'ArtFit (Noé García Ibarra) usa sus datos, incluidos los de salud, peso, medidas y fotografías, para diseñar y dar seguimiento a su programa y para cobrarlo. Puede ejercer sus derechos o retirar su consentimiento en noegarciacocoa@gmail.com.',
+    '¿Qué lunes deseas comenzar?': '¿Qué lunes desea comenzar?',
+    'tu nombre completo': 'su nombre completo', 'tu fecha de nacimiento': 'su fecha de nacimiento', 'tu sexo': 'su sexo',
+    'cómo prefieres que te hable': 'cómo prefiere que le hable',
+    /* CHQ-PLANACC-1221: paso «Tu plan de acción» */
+    'Tu plan de acción': 'Su plan de acción', '🎯 Tu plan de acción': '🎯 Su plan de acción',
+    'No hay plan de acción de tu chequeo anterior.': 'No hay plan de acción de su chequeo anterior.',
+    'En tu chequeo anterior te comprometiste a esto. Dime si lo cumpliste y cómo te fue en cada punto.': 'En su chequeo anterior se comprometió a esto. Dígame si lo cumplió y cómo le fue en cada punto.',
+    'Lo que dijiste:': 'Lo que dijo:',
+    '¿Cómo lo hiciste? Si no, ¿qué te faltó?': '¿Cómo lo hizo? Si no, ¿qué le faltó?',
+    'Te falta responder tu plan de acción': 'Le falta responder su plan de acción',
+    '🔒 Se activa solo cuando tienes todos los pasos completos, incluido tu plan de acción. Sin confirmar a las 10:00 a. m. (CDMX), tu chequeo se declina.':
+      '🔒 Se activa solo cuando tiene todos los pasos completos, incluido su plan de acción. Sin confirmar a las 10:00 a. m. (CDMX), su chequeo se declina.'
+  };
+  var RE = [
+    ['^Llena tu formulario de registro, tu peso y tus medidas y tus 4 fotos\\. Con eso hago tu evaluación inicial y armo tu plan\\. De preferencia antes del (.+)\\.$',
+     'Llene su formulario de registro, su peso y sus medidas y sus 4 fotos. Con eso hago su evaluación inicial y armo su plan. De preferencia antes del $1.'],
+    ['^🔒 Se activa solo cuando tienes los pasos completos\\. Envíalo a más tardar el (.+?) a las 10:00 a\\. m\\. \\(CDMX\\); si te atrasas, todavía lo recibo hasta el (.+)\\.$',
+     '🔒 Se activa solo cuando tiene los pasos completos. Envíelo a más tardar el $1 a las 10:00 a. m. (CDMX); si se atrasa, todavía lo recibo hasta el $2.'],
+    ['^(\\d+)\\. ¿Un médico te ha dicho que tienes un problema del corazón\\?$', '$1. ¿Un médico le ha dicho que tiene un problema del corazón?'],
+    ['^(\\d+)\\. ¿Sientes dolor en el pecho al hacer actividad física\\?$', '$1. ¿Siente dolor en el pecho al hacer actividad física?'],
+    ['^(\\d+)\\. ¿Te has mareado o desmayado en el último mes\\?$', '$1. ¿Se ha mareado o desmayado en el último mes?'],
+    ['^(\\d+)\\. ¿Tienes un problema de huesos o articulaciones que empeore con el ejercicio\\?$', '$1. ¿Tiene un problema de huesos o articulaciones que empeore con el ejercicio?'],
+    ['^(\\d+)\\. ¿Tomas medicamento para la presión o el corazón\\?$', '$1. ¿Toma medicamento para la presión o el corazón?'],
+    ['^(\\d+)\\. ¿Conoces otra razón para no hacer ejercicio\\?$', '$1. ¿Conoce otra razón para no hacer ejercicio?'],
+    ['^(\\d+)\\. ¿Estás embarazada o en los primeros 6 meses después del parto\\?$', '$1. ¿Está embarazada o en los primeros 6 meses después del parto?'],
+    ['^Falta: (.+)$', 'Falta: §§1'],
+    ['^Respondiste (\\d+) de (\\d+) puntos$', 'Respondió $1 de $2 puntos']
+  ];
+  Object.keys(D).forEach(function (k) { L.d[k] = D[k]; });
+  RE.forEach(function (r) { L.re.push(r); });
+  try { delete _chqI18nRe.es_usted; } catch (e) {}
+})();
+
 
 /* ===== AVISOS-1219 · Centro de avisos de «Mi plan» + 4 ideas del 12 dic + entrenos extra + estatura + visor de fotos =====
    Vive dentro de aftArrancar (ve st, DIAS, HOY, render, vista…). Prefijo avz/AVZ en todo (no reutiliza chq*).
@@ -7634,6 +7739,11 @@ function aftLbTxt(kg) { var loc = (document.documentElement.lang || 'es-MX'); if
 function aftKgTxt(kg) { try { return Math.round(kg).toLocaleString('es-MX') + ' kg'; } catch (e) { return Math.round(kg) + ' kg'; } }
 function aftTonPri(kg, fmt) { if (kg == null || isNaN(kg)) return fmt(kg); return aftUPref() === 'lb' ? aftLbTxt(kg) : aftKgTxt(kg); }
 function aftTonSec(kg, fmt) { if (kg == null || isNaN(kg)) return ''; return aftUPref() === 'lb' ? aftKgTxt(kg) : aftLbTxt(kg); }
+</script>
+<script id="yt-id-1221">
+/* YT-ID-1221 (Noé 21 dic: «hay videos que no tienen funcional el enlace»): el video de un ejercicio (e.y) puede venir como id o como enlace
+   (watch?v=, youtu.be, shorts/, embed/); la portada y el visor usan siempre el id. */
+function aftYV(y){y=String(y||'').trim();if(/^[\w-]{11}$/.test(y))return y;var m=/(?:[?&]v=|shorts\/|embed\/|live\/|youtu\.be\/|\/vi\/)([\w-]{11})/.exec(y);return m?m[1]:y}
 </script>
 <script id="dia-auto-1221">
 /* DIA-AUTO-1221: si la app se quedó abierta y cambia el día (medianoche), se recarga sola para que
