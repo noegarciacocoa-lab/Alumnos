@@ -30,7 +30,7 @@
   var fetch0 = window.fetch.bind(window);
   window.fetch = function (u, o) {
     var s = String(u && u.url || u);
-    if (s.indexOf('firebaseio.com') < 0) return fetch0(u, o);
+    if (s.indexOf('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/') !== 0) return fetch0(u, o);   /* AFT-SESION-1222: el token del coach solo va a SU base */
     return token().then(function (t) { if (!t) return fetch0(u, o); var x = new URL(s); x.searchParams.set('auth', t); return fetch0(x.toString(), o); });
   };
   window.aftSesion = {email: function () { return S && S.email; }, salir: function () { guarda(null); location.reload(); }, token: token};   // token: STRIPE-FN-1219 (coach_pagos.js)

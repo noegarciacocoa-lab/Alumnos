@@ -493,7 +493,7 @@ body.en-cel,body.en-cel *{scrollbar-width:none}body.en-cel ::-webkit-scrollbar{d
   var fetch0 = window.fetch.bind(window);
   window.fetch = function (u, o) {
     var s = String(u && u.url || u);
-    if (s.indexOf('firebaseio.com') < 0) return fetch0(u, o);
+    if (s.indexOf('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/') !== 0) return fetch0(u, o);   /* AFT-SESION-1222: el token del coach solo va a SU base */
     return token().then(function (t) { if (!t) return fetch0(u, o); var x = new URL(s); x.searchParams.set('auth', t); return fetch0(x.toString(), o); });
   };
   window.aftSesion = {email: function () { return S && S.email; }, salir: function () { guarda(null); location.reload(); }, token: token};   // token: STRIPE-FN-1219 (coach_pagos.js)
@@ -7412,7 +7412,7 @@ var _rt=null;
 function _pedirRender(){ clearTimeout(_rt); _rt=setTimeout(function(){ try{ refrescar(); }catch(e){ console.error('[FARMA]',e); } },60); }
 function _escuchar(){
   if(!fdb) return;
-  [['students',function(v){C.students=_arr(v);}],['cycles',function(v){C.cycles=_porAlumno(v,true);}],['effects',function(v){C.effects=_porAlumno(v,false);}],
+  [['students',function(v){C.students=_arr(v); LISTO.students=true; _sincNip();}],['alumnos_nip',function(v){ _nipIdx=(v&&typeof v==='object')?v:{}; _sincNip(); }],['cycles',function(v){C.cycles=_porAlumno(v,true);}],['effects',function(v){C.effects=_porAlumno(v,false);}],
    ['fxlog',function(v){C.fxlog=_porAlumno(v,true);}],['customfx',function(v){C.customfx=_porAlumno(v,true);}],['analytics',function(v){C.analytics=_porAlumno(v,true);}],
    ['coachNotif',function(v){C.notif=(v&&typeof v==='object')?v:{}; C.notifExiste=(v!=null);}],
    ['proceso',function(v){C.proceso=(v&&typeof v==='object'&&!Array.isArray(v))?v:{};}]].forEach(function(n){
@@ -8918,6 +8918,44 @@ window.FA={
   _estado:function(){ return {C:C,ED:ED,V:V,EF:EF,AN:AN,LISTO:LISTO}; }, _semana:getWeekInfo, _archivar:autoArchivarTerminados, _notif:revisarNotificaciones
 };
 
+// ══ SEGURIDAD-1222: sesión del Coach en la base de farmacología ══
+// La base farmacologia-1ecc0 ya no abre sin sesión. El Coach entra con la cuenta de correo de Noé, que también existe en ese
+// proyecto (Noé la crea una vez, con el MISMO correo y contraseña). Si el navegador tiene guardada la contraseña del Coach, entra
+// solo; si no, la pide aquí una vez. La sesión queda en este navegador (la app no guarda la contraseña).
+function faSesionCoach(){
+  var au; try{ au=fapp.auth(); }catch(e){ console.error('[FARMA] sin módulo de sesión',e); return Promise.resolve(null); }
+  var correo=(window.aftSesion&&aftSesion.email&&aftSesion.email())||'';
+  return new Promise(function(ok){ var off=au.onAuthStateChanged(function(u){ off(); ok(u); }); }).then(function(u){
+    if(u&&u.email&&!u.isAnonymous&&(!correo||u.email===correo)) return u;
+    // ¿la base sigue abierta (reglas nuevas aún sin publicar)? Entonces no se pide nada y todo sigue como hoy.
+    return fetch('https://farmacologia-1ecc0-default-rtdb.firebaseio.com/.json?shallow=true',{cache:'no-store'}).then(function(r){ return r.status; },function(){ return 0; }).then(function(st){
+      if(st!==401&&st!==403) return null;
+      return faPideClave(au,correo);
+    });
+  });
+}
+function faPideClave(au,correo){
+    return new Promise(function(listo){
+      function intenta(em,pw,err){ return au.signInWithEmailAndPassword(em,pw).then(function(c){ listo(c.user); return true; },function(e){ if(err) err.textContent='No se pudo entrar a farmacología ('+((e&&e.code)||'error')+'). Revisa la contraseña.'; return false; }); }
+      var p=Promise.resolve(false);
+      try{ if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.get) p=navigator.credentials.get({password:true,mediation:'optional'}).then(function(c){ return c&&c.password?intenta(c.id,c.password,null):false; }).catch(function(){ return false; }); }catch(x){}
+      p.then(function(hecho){ if(hecho) return;
+        var d=document.createElement('div'); d.id='fa-auth';
+        d.innerHTML='<style>#fa-auth{position:fixed;inset:0;z-index:99998;background:rgba(15,45,51,.85);display:grid;place-items:center;padding:16px;font-family:Inter,system-ui,sans-serif}#fa-auth form{background:#fff;color:#12302F;border-radius:16px;padding:22px;width:100%;max-width:360px;box-sizing:border-box}#fa-auth h3{margin:0 0 6px}#fa-auth p{margin:0 0 12px;font-size:14px;color:#4F6B6D}#fa-auth input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #CFE3E4;border-radius:10px;font-size:16px;margin-top:6px}#fa-auth button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:#0F82A5;color:#fff;font-weight:700;font-size:16px;cursor:pointer}#fa-auth .err{color:#C2392B;font-size:13px;margin-top:8px;min-height:1em}</style>'+
+          '<form><h3>Farmacología</h3><p>Confirma tu contraseña de coach para abrir la base de farmacología (una sola vez en este navegador).</p><input id="fa-a-e" type="email" autocomplete="username" required><input id="fa-a-p" type="password" autocomplete="current-password" placeholder="Contraseña" required><button type="submit">Entrar</button><div class="err"></div></form>';
+        document.body.appendChild(d); d.querySelector('#fa-a-e').value=correo;
+        d.querySelector('form').onsubmit=function(ev){ ev.preventDefault(); var er=d.querySelector('.err'); er.textContent='Entrando…'; intenta(d.querySelector('#fa-a-e').value.trim(),d.querySelector('#fa-a-p').value,er).then(function(b){ if(b) d.remove(); }); };
+      });
+    });
+}
+// Índice por NIP (alumnos_nip/<NIP> = {id, nip, name, goal}): con él cada alumno abre SOLO su ficha sin leer la lista completa.
+// Se mantiene solo: cada vez que cambia «students» (registrar / borrar alumno) y al abrir esta sección.
+var _nipIdx;
+function _idxDe(st){ var o={}; (st||[]).forEach(function(s){ var n=String((s&&s.nip)||''); if(s&&s.id&&/^\d{4}$/.test(n)){ var x={id:String(s.id),nip:n,name:String(s.name||'')}; if(s.goal!=null) x.goal=s.goal; o[n]=x; } }); return o; }
+function _canonIdx(o){ return JSON.stringify(Object.keys(o||{}).sort().map(function(k){ var v=(o||{})[k]||{}; return [k,String(v.id||''),String(v.nip||''),String(v.name||''),v.goal==null?null:v.goal]; })); }
+function _sincNip(){ if(!LISTO.students||_nipIdx===undefined) return; var nuevo=_idxDe(C.students); if(_canonIdx(nuevo)===_canonIdx(_nipIdx)) return; _nipIdx=nuevo;
+  fdb.ref('alumnos_nip').set(nuevo).catch(function(e){ console.error('[FARMA] índice por NIP',e); _nipIdx=null; }); }
+
 // ══ ENGANCHE CON COACH ══
 (function(){
   var bn=document.querySelector('.bottom-nav'); if(bn) bn.classList.add('fa-8');
@@ -8928,7 +8966,7 @@ window.FA={
     var r=_navOld.apply(this,arguments); if(id==='farma'){ try{ render(); }catch(e){ console.error('[FARMA]',e); } } return r;
   };
   window.addEventListener('beforeunload',function(e){ if(ED.dirty){ e.preventDefault(); e.returnValue=''; } });
-  _escuchar();
+  faSesionCoach().then(function(){ _escuchar(); });   // SEGURIDAD-1222: primero la sesión de farmacología
   setInterval(function(){ try{ refrescar(); }catch(e){} },5*60000); // cambio de semana / día sin recargar
 })();
 })();
@@ -8959,7 +8997,7 @@ function faCarga() {
   if (FA_ESTADO) return; FA_ESTADO = 'cargando';
   var st = document.createElement('style'); st.id = 'fa-estilos'; st.textContent = FARMA_CSS; document.head.appendChild(st);
   var sdk = function (u) { return new Promise(function (ok, no) { if (u.indexOf('app') >= 0 && window.firebase && firebase.initializeApp) return ok(); if (u.indexOf('database') >= 0 && window.firebase && firebase.database) return ok(); var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { no(new Error('no cargó ' + u)) }; document.head.appendChild(s) }) };
-  sdk('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js').then(function () { return sdk('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js') }).then(function () {
+  sdk('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js').then(function () { return sdk('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js') }).then(function () { return sdk('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js') }).then(function () {   /* SEGURIDAD-1222 */
     if (!window.firebase) throw new Error('Firebase no está disponible');
     faAlumnosData(); ALUMNOS_DATA = window.ALUMNOS_DATA; __faArranca(); FA_ESTADO = 'listo'; if (S.v === 'farma' && !S.sel) pintar();
   }).catch(function (e) { FA_ESTADO = 'error'; S.faErr = e.message; console.warn('farmacología', e); if (S.v === 'farma') pintar() });

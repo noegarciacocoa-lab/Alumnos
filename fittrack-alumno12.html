@@ -691,6 +691,128 @@ html:not([lang^="es"]) .sug-gd,html:not([lang^="es"]) .cal-h b{text-transform:no
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script id="aft-sesion-1222">
+/* AFT-SESION-1222 · sesión del ALUMNO para las bases de ArtFitTrack (fittrack-pro-1ef09) y de farmacología (farmacologia-1ecc0).
+   Por qué: con las reglas nuevas cada alumno solo lee y escribe lo suyo, y para eso necesita una sesión.
+   Cómo: sesión anónima de Firebase (al alumno no se le pide nada nuevo) + «reclamo» de SU NIP una sola vez por sesión:
+     fittrack-pro → aft_ses/<uid> = "NNNN"   ·   farmacología → ses/<uid> = "NNNN"
+   Las reglas solo aceptan el reclamo si ese NIP existe y desde ahí solo dejan las rutas de ese NIP.
+   - Necesita firebase-app-compat + firebase-auth-compat (misma versión) cargados ANTES. Si no están, se apaga y la app sigue como hoy.
+   - En el visor aislado del Coach (window.__chqv) se apaga solo: ahí todo lo lee el Coach con su sesión.
+   - Agrega ?auth=<token> a cada fetch() a esas dos bases. El SDK de base de datos (misma app) usa la sesión solo.
+   - Es «de mejor esfuerzo»: si no hay red o el reclamo no se puede (p. ej. antes de publicar las reglas nuevas), la app sigue
+     exactamente como hoy y lo vuelve a intentar sola si la base responde 401 (máximo una vez por minuto).
+   API: AFTSES.ft / AFTSES.fa → { entrar(nip) → Promise<{ok, motivo?, alumno?}>, token(), app(), nip(), salir() } */
+(function (w) {
+  'use strict';
+  if (w.AFTSES) return;
+  var FT = {apiKey: 'AIzaSyAwJJYZJSSlXByAZDFaWQzXdOEqbLBQgaI', authDomain: 'fittrack-pro-1ef09.firebaseapp.com', databaseURL: 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com',
+    projectId: 'fittrack-pro-1ef09', storageBucket: 'fittrack-pro-1ef09.firebasestorage.app', messagingSenderId: '147300401236', appId: '1:147300401236:web:48d414b84e8f4850116dc1'};
+  var FA = {apiKey: 'AIzaSyDjybUb1qclyLWC8QMOlsL0EKLOIUjS1c8', authDomain: 'farmacologia-1ecc0.firebaseapp.com', databaseURL: 'https://farmacologia-1ecc0-default-rtdb.firebaseio.com',
+    projectId: 'farmacologia-1ecc0', storageBucket: 'farmacologia-1ecc0.firebasestorage.app', messagingSenderId: '943451471957', appId: '1:943451471957:web:791fe7cd3ea54ac6d3d4dc'};
+  var fb = w.firebase;
+  var apagado = !!(w.__chqv || !fb || typeof fb.initializeApp !== 'function' || typeof fb.auth !== 'function' || !w.fetch);
+  var fetch0 = w.fetch ? w.fetch.bind(w) : null;
+
+  function Base(k, cfg, reclamo, nombre) {
+    this.k = k; this.cfg = cfg; this.reclamo = reclamo; this.nombre = nombre; this.db = cfg.databaseURL + '/';
+    this._app = null; this._u = null; this._nip = null; this._quiere = null; this._en = null; this._reint = 0; this.alumno = null;
+  }
+  /* usa la app de Firebase de ese proyecto que ya tenga la página (la de la app madre, p. ej.); si no hay, la crea.
+     Nunca toma la app «farma» del Coach (esa es la sesión de Noé). */
+  Base.prototype.app = function () {
+    if (this._app) return this._app;
+    var self = this, apps = fb.apps || [];
+    var hay = apps.filter(function (a) { return a && a.options && a.options.projectId === self.cfg.projectId && a.name !== 'farma'; });
+    var def = hay.filter(function (a) { return a.name === '[DEFAULT]'; })[0];
+    if (def || hay[0]) this._app = def || hay[0];
+    else this._app = apps.some(function (a) { return a && a.name === '[DEFAULT]'; }) ? fb.initializeApp(this.cfg, this.nombre) : fb.initializeApp(this.cfg);
+    return this._app;
+  };
+  Base.prototype.auth = function () { return this.app().auth(); };
+  /* espera (una vez) a que Firebase cargue la sesión guardada en el teléfono */
+  Base.prototype.usuario = function () {
+    if (this._u) return this._u;
+    var au = this.auth();
+    this._u = new Promise(function (ok) {
+      var listo = false, off = au.onAuthStateChanged(function (u) { if (listo) return; listo = true; try { off(); } catch (e) {} ok(u); },
+        function () { if (!listo) { listo = true; ok(null); } });
+    });
+    return this._u;
+  };
+  Base.prototype.actual = function () { var self = this; return this.usuario().then(function (u) { return self.auth().currentUser || u || null; }); };
+  Base.prototype.token = function () {
+    if (apagado) return Promise.resolve(null);
+    return this.actual().then(function (u) { return u ? u.getIdToken() : null; }).catch(function () { return null; });
+  };
+  Base.prototype.nip = function () { return this._nip; };
+  Base.prototype._get = function (ruta, t) {
+    return fetch0(this.db + ruta + '.json?auth=' + encodeURIComponent(t), {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  };
+  Base.prototype._reclamar = function (u, nip) {
+    var self = this;
+    return u.getIdToken().then(function (t) {
+      return fetch0(self.db + self.reclamo + u.uid + '.json?auth=' + encodeURIComponent(t), {method: 'PUT', body: JSON.stringify(nip)});
+    }).then(function (r) { return r.ok ? {ok: true} : {ok: false, motivo: (r.status === 401 || r.status === 403) ? 'nip' : 'red'}; });
+  };
+  Base.prototype._nueva = function (nip) {
+    var self = this;
+    return this.auth().signInAnonymously().then(function (c) { return self._reclamar(c.user, nip); });
+  };
+  /* deja la sesión lista para ESE NIP: reutiliza la guardada si ya es suya; si es de otro NIP, abre otra */
+  Base.prototype.entrar = function (nip, forzar) {
+    var self = this; nip = String(nip || '');
+    if (apagado) return Promise.resolve({ok: false, motivo: 'apagado'});
+    if (!/^\d{4}$/.test(nip)) return Promise.resolve({ok: false, motivo: 'nip'});
+    this._quiere = nip;
+    if (!forzar && this._en && this._en.nip === nip) return this._en.p;
+    var p = this.actual().then(function (u) {
+      if (u && !u.isAnonymous) return self.auth().signOut().then(function () { return self._nueva(nip); });   /* aquí nunca una cuenta de correo */
+      if (!u) return self._nueva(nip);
+      return u.getIdToken().then(function (t) { return self._get(self.reclamo + u.uid, t); }).then(function (n) {
+        if (n === nip) return {ok: true};
+        if (n == null) return self._reclamar(u, nip);
+        return self.auth().signOut().then(function () { return self._nueva(nip); });
+      });
+    }).then(function (r) {
+      if (r.ok) self._nip = nip;
+      if (r.ok && self.k === 'fa') {   /* farmacología: su ficha (id, nombre, meta) por su NIP */
+        return self.token().then(function (t) { return self._get('alumnos_nip/' + nip, t); })
+          .then(function (a) { self.alumno = a || null; r.alumno = a || null; return r; }, function () { return r; });
+      }
+      return r;
+    }).catch(function (e) {
+      var c = String((e && (e.code || e.message)) || e);
+      return {ok: false, motivo: /network|Failed to fetch|NetworkError|HTTP 5/i.test(c) ? 'red' : (/operation-not-allowed|admin-restricted/i.test(c) ? 'auth' : 'error'), error: c};
+    });
+    this._en = {nip: nip, p: p};
+    p.then(function (r) { if (!r.ok && self._en && self._en.p === p) self._en = null; });
+    return p;
+  };
+  Base.prototype.salir = function () { this._en = null; this._nip = null; this._quiere = null; this.alumno = null; return apagado ? Promise.resolve() : this.auth().signOut().catch(function () {}); };
+
+  var ft = new Base('ft', FT, 'aft_ses/', 'aftAlumnoFT');
+  var fa = new Base('fa', FA, 'ses/', 'farmaAlumno');
+  w.AFTSES = {ft: ft, fa: fa, apagado: apagado, version: 'AFT-SESION-1222'};
+  if (apagado) return;
+  function conAuth(s, t) { var x = new URL(s); x.searchParams.set('auth', t); return x.toString(); }
+  /* ?auth= en cada llamada REST a las dos bases (si la URL ya trae auth, se respeta). Si la base responde 401 y la app ya pidió
+     un NIP, se vuelve a dejar lista la sesión y se repite la llamada UNA vez (máx. una vez por minuto). */
+  w.fetch = function (u, o) {
+    var s = String((u && u.url) || u), b = s.indexOf(ft.db) === 0 ? ft : (s.indexOf(fa.db) === 0 ? fa : null);
+    if (!b || /[?&]auth=/.test(s)) return fetch0(u, o);
+    return b.token().then(function (t) { return fetch0(t ? conAuth(s, t) : u, o); }).then(function (r) {
+      if (r.status !== 401 || !b._quiere || Date.now() - b._reint < 60000) return r;
+      b._reint = Date.now();
+      return b.entrar(b._quiere, true).then(function (x) {
+        if (!x.ok) return r;
+        return b.token().then(function (t2) { return t2 ? fetch0(conAuth(s, t2), o) : r; });
+      });
+    });
+  };
+})(window);
+</script>
 <style>/* mapa de volumen fases 2–3 */
 .mv-st{color:#C98A00;font-size:13px;letter-spacing:-1px;margin-left:2px}
 .mv-rowp{background:linear-gradient(90deg,rgba(201,138,0,.08),transparent);border-radius:8px;padding-left:6px;margin-left:-6px}
@@ -2288,7 +2410,7 @@ function doLogin(){
   if (nip.length < 4) return _doLoginSync();
   _ftPropio.cargando = true;
   var btn = document.querySelector('.login-btn'); try{ if (btn){ btn.disabled = true; btn.style.opacity = '.6'; } }catch(e){}
-  ftPropioLeer(nip).then(function(r){
+  /* AFT-SESION-1222: primero su sesión (si no se puede, sigue como hoy) */(window.AFTSES ? AFTSES.ft.entrar(nip) : Promise.resolve(null)).then(function(){ return ftPropioLeer(nip); }).then(function(r){
     _ftPropio.cargando = false; try{ if (btn){ btn.disabled = false; btn.style.opacity = ''; } }catch(e){}
     if (r === 'sinred'){   // sin red: solo entra si en este teléfono ya estaba guardado ESTE alumno
       try{ var d = JSON.parse(localStorage.getItem('fittrack_data') || 'null'); if (!(d && d.alumnos && d.alumnos[nip])) delete ALL_ALUMNOS[nip]; else _ftPropio.nip = nip; }catch(e){}
@@ -2303,7 +2425,7 @@ function _doLoginSync(){
   var err=document.getElementById('login-error');
   if(nip.length<4){err.style.display='block';err.textContent=t('login_err_digits');return;}
   var a=ALL_ALUMNOS[nip];
-  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en FitTrack (Harbiz) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip); } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
+  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en FitTrack (Harbiz) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip); } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
   if(!a){err.style.display='block';err.textContent=t('login_err_nip');document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');});document.querySelectorAll('.nip-digit')[0].focus();return;}
   try{ var _raw=JSON.parse(localStorage.getItem('fittrack_data')||'{}'); var _e=_raw.alumnos&&_raw.alumnos[nip]&&_raw.alumnos[nip].estado; if(_e==='archivado'){ err.style.display='block'; err.textContent=t('login_err_archivado'); document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');}); return; } }catch(e){}
   err.style.display='none';
@@ -3090,7 +3212,7 @@ function farmaInit(nip){
   return db.ref('fittrack_farma/'+nip).once('value').then(function(snap){
     var flag=snap.val();
     if(!flag||!flag.activo||currentAlumno!==nip) return;
-    return fetch(FARMA_DB+'students.json').then(function(r){return r.json();}).then(function(st){
+    /* AFT-SESION-1222: su ficha de farmacología por su NIP (alumnos_nip/<NIP>) con su sesión; si aún no hay índice, la lista como antes */return (window.AFTSES ? AFTSES.fa.entrar(nip).then(function(x){ return x && x.alumno ? [x.alumno] : null; }) : Promise.resolve(null)).then(function(l){ return l || fetch(FARMA_DB+'students.json').then(function(r){return r.ok ? r.json() : [];}); }).then(function(st){
       var me=_vals(st).filter(function(s){return s&&s.nip===nip;})[0];
       if(!me) return;
       return fetch(FARMA_DB+'cycles/'+me.id+'.json').then(function(r){return r.json();}).then(function(cs){
