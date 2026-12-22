@@ -1660,7 +1660,7 @@ function resultadoPesas(nip, p, f, x) {
     if (multi) { var G = {}, ord = []; ss.forEach(function (q) { var k0 = String(q.serie).split('_')[0]; if (!G[k0]) { G[k0] = { serie: k0, reps: null, peso: q.peso, peso_kg: q.peso_kg, u: q.u, soloPeso: true }; ord.push(k0); } else if ((+q.peso_kg || 0) > (+G[k0].peso_kg || 0)) { G[k0].peso = q.peso; G[k0].peso_kg = q.peso_kg; G[k0].u = q.u; } }); ss = ord.map(function (k0) { return G[k0]; }); }
     prescr += (+z.s || 0); hechas += ss.length;
     /* SERIES-MANAGER-1221 (Noé): cada serie con ✅ y su marca, o ❌ si no la registró; abierto para verlo de inmediato */
-    var cal = /calentamiento/i.test(z.n || ''), np = +z.s || 0, chip = cal ? (rr.status === 'completed' ? '<span class="p p-ok">Realizado</span>' : '<span class="p p-red">Sin marcar</span>') : !np ? (ss.length ? '<span class="p p-ok">' + ss.length + ' series</span>' : '') : ss.length >= np ? '<span class="p p-ok">Completado · ' + ss.length + ' de ' + np + '</span>' : ss.length ? '<span class="p p-am">' + ss.length + ' de ' + np + ' series</span>' : '<span class="p p-red">Sin registrar · 0 de ' + np + '</span>';
+    var cal = /calentamiento/i.test(z.n || ''), np = +z.s || 0, chip = cal ? (rr.status === 'completed' ? '<span class="p p-ok">Realizado</span>' : '<span class="p p-red">Sin marcar</span>') : !np ? (ss.length ? '<span class="p p-ok">' + ss.length + ' series</span>' : '') : (rr.sinHacer && ss.length < np) ? '<span class="p p-red">✗ ' + (ss.length ? 'No completó · ' + ss.length + ' de ' + np + ' series' : 'No lo hizo · 0 de ' + np) + '</span>' /* BRINCAR-1222: terminó el entrenamiento sin hacerlo */ : ss.length >= np ? '<span class="p p-ok">Completado · ' + ss.length + ' de ' + np + '</span>' : ss.length ? '<span class="p p-am">' + ss.length + ' de ' + np + ' series</span>' : '<span class="p p-red">Sin registrar · 0 de ' + np + '</span>';
     var filasS = ''; if (!cal) { for (var j = 0; j < Math.max(np, ss.length); j++) { var q = ss[j]; filasS += q ? '<div>✅ ' + (j + 1) + 'ª · ' + (q.soloPeso ? '' : esc(q.reps == null ? '—' : q.reps) + ' reps × ') + esc(q.peso_kg == null ? (q.peso == null ? '—' : q.peso) : q.peso_kg) + ' kg' + (q.u === 'lb' && q.peso != null ? ' (' + esc(q.peso) + ' lb)' : '') + (q.rir ? ' · RIR ' + esc(q.rir) : '') + '</div>' : '<div style="color:var(--red,#D93025)">❌ ' + (j + 1) + 'ª · sin registrar</div>' } }
     filas += '<details class="tm-ej" open><summary><span class="tm-n">' + i + '</span><b>' + esc(z.n) + '</b>' + chip + (rr.comentario ? '<span class="tm-com" title="Comentó">💬</span>' : '') + '</summary>'
       + '<div class="tiny">' + esc((z.s || '') + ' series × ' + (z.t || '')) + (z.r ? ' · ' + esc(z.r) + ' de descanso' : '') + '</div>'
@@ -4451,7 +4451,7 @@ function cfDieta(D, r, a, f, P) {   // espejo de registro_dieta (comidas, hechas
   return { comidas: tot, hechas: hechas, completas: comp };
 }
 function cfMetaPasos(P, a, f) {
-  if (a && a.pasosMeta != null && a.pasosMeta !== '') return Math.round(cfNum(a.pasosMeta));
+  if (a && a.pasosMeta != null && a.pasosMeta !== '' && cfNum(a.pasosMeta) > 0) return Math.round(cfNum(a.pasosMeta));   // PASOS-SIEMPRE-1222: una meta 0 o vacía no quita la tarea
   if (!P) return 0; if (P.desde && f < String(P.desde).slice(0, 10)) return 0; if (P.pasosMeta) return Math.round(cfNum(P.pasosMeta));
   var m = P.metas || {}; try { var sem = Math.floor((new Date(f + 'T12:00:00') - new Date(String(P.desde).slice(0, 10) + 'T12:00:00')) / (7 * 864e5)) + 1; var w = lista(m.pasosSemanas).filter(function (x) { return x && lista(x.semanas).map(Number).indexOf(sem) >= 0 })[0]; if (w) return Math.round(cfNum(w.meta)) } catch (e) {}
   return m.pasos ? Math.round(cfNum(m.pasos)) : 0;
@@ -5173,8 +5173,8 @@ function compMedidas(M) {
     return false;
   }
   function metaPasos(P, a, f) {
-    // PASOSMETA-0-1219 (igual que aft_a_cal.meta_pasos y el extractor): una meta explícita en la agenda manda aunque sea 0
-    if (g(a || {}, 'pasosMeta') !== null) return int(num(a.pasosMeta) || 0);
+    // PASOS-SIEMPRE-1222 (Noé 22 dic; igual que aft_a_cal.meta_pasos): la meta del día manda si es mayor que 0; una meta 0 o vacía ya no quita la tarea, se usa la del plan
+    if ((num(g(a || {}, 'pasosMeta')) || 0) > 0) return int(num(a.pasosMeta));
     if (T(g(P || {}, 'desde')) && f < pyStr(P.desde).slice(0, 10)) return 0;
     if (T(g(P || {}, 'pasosMeta'))) return int(num(P.pasosMeta));
     var m = or(g(P || {}, 'metas'), {});
