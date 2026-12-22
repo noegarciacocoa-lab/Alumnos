@@ -10173,6 +10173,70 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         });
       }).catch(function (x) { console.warn('medallero', x); aviso2('⚠️ Se guardó en el panel, pero no se pudo copiar al medallero (' + (x && x.message || 'error') + '). Vuelve a intentarlo.', true); }));
     }
+    /* ── 15) CHEQUEOS ANTERIORES COMPLETOS (Noé 22 dic): como el original (pintaHist/hist366Pinta/vistos354/nutri391/plan366), pero con
+       datos de ArtFitTrack y llaves NIP. Conteos de cada sesión = regla del original (procedieron = situación vacía; en ArtFitTrack =
+       además envio.estado 'ok' o estado 'enviado') sobre sesiones/<fecha>/alumnos. Por alumno y POR SESIÓN: «En su ArtFitTrack» = el
+       reporte de esa semana en fittrack_chequeos/<nip>/items (vistoEn/vistoMensaje/vistoReporte); «Nutrición» = fittrack_vistos/<nip>/nutricion;
+       «Plan de acción» = el del reporte de esa semana (o el vigente de fittrack_chequeos/planAccion). Solo lectura. */
+    (function () {
+      var FTC = {}, PA = null, PA_P = null;
+      var ftNip = function (n) { var a = (window.PANEL_A || {})[n] || {}; return String(a.ftNip || a.nipFT || a.fittrackNip || n); };
+      var dia = function (s) { return String(s || '').slice(0, 10); };
+      var sumaDia = function (f, d) { var x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
+      function itemDe(c, F) {   // el reporte de esa sesión: fecha del item entre el sábado-2 y el sábado+6 (se sube al cerrar, a veces días después)
+        var I = (c && c.items) || {}, mejor = null;
+        Object.keys(I).forEach(function (k) { var x = I[k] || {}, it = x.item || x, f = dia(it.fecha || x.fecha || x.subidoEn || x.en);
+          if (f && f >= sumaDia(F, -2) && f <= sumaDia(F, 6) && (!mejor || f < mejor.f)) mejor = { k: k, f: f, x: x, it: it }; });
+        return mejor;
+      }
+      function cargaFT(nips) {
+        var P = [];
+        if (!PA_P) PA_P = rest('fittrack_chequeos/planAccion').then(function (v) { PA = {}; Object.keys(v || {}).forEach(function (k) { var x = v[k]; if (x) PA[k] = { p: !!x.pendiente, e: x.estado || null, h: x.hasta || null }; }); }).catch(function () { PA = PA || {}; });
+        P.push(PA_P);
+        nips.forEach(function (n) { if (FTC[n]) return; var c = FTC[n] = { cargando: true }, f = ftNip(n);
+          P.push(Promise.all([rest('fittrack_chequeos/' + f + '/items').catch(function () { return null; }), rest('fittrack_vistos/' + f + '/nutricion').catch(function () { return null; })])
+            .then(function (r) { c.items = r[0] || {}; c.nu = r[1] && typeof r[1] === 'object' ? r[1] : null; c.leido = new Date().toISOString(); c.cargando = false; })); });
+        return Promise.all(P);
+      }
+      window.panelHistFT = { cache: FTC, itemDe: itemDe };
+      if (typeof window.hist366Pinta === 'function') {
+        var _h = window.hist366Pinta;
+        window.hist366Pinta = function (dd) {
+          var H = dd && dd._h366; if (!H) return _h.apply(this, arguments);
+          var F = dd.dataset.hs, nips = H.rows.filter(function (r) { return (r.envio || {}).estado === 'ok' || r.estado === 'enviado'; }).map(function (r) { return String(r.__id); });
+          var falta = nips.filter(function (n) { return !FTC[n]; });
+          if (falta.length) cargaFT(falta).then(function () { try { window.hist366Pinta(dd); } catch (x) { console.warn('hist', x); } });
+          /* el original busca por id de Harbiz y por la versión publicada; aquí se le pasan los datos de esa sesión con llave NIP y se restaura todo al terminar */
+          var FL = window.FT_LIVE = window.FT_LIVE || {}, sv = { vc: FL.vistosChq, nu: FL.nutriVistos, pa: FL.planAccion, pub: DATA.nutriPub };
+          var vc = Object.assign({}, sv.vc || {}), nu = Object.assign({}, sv.nu || {}), pub = Object.assign({}, sv.pub || {}), REP = Object.assign({}, H.reps || {});
+          nips.forEach(function (n) { var c = FTC[n]; if (!c || c.cargando) { vc[n] = Object.assign({}, vc[n] || {}, { hz: n }); return; }
+            var m = itemDe(c, F);
+            vc[n] = m ? { hz: n, clave: m.k, fecha: m.f, en: m.x.vistoEn || null, m: m.x.vistoMensaje || null, r: m.x.vistoReporte || null, leido: c.leido } : { hz: n, leido: c.leido };
+            if (c.nu && c.nu.v) { nu[n] = c.nu; pub[n] = c.nu.v; }
+            if (!REP[n] && m && m.it.planAccion && typeof m.it.planAccion === 'object') REP[n] = m.it.planAccion.estado ? m.it.planAccion : Object.assign({}, m.it.planAccion, { estado: 'pendiente' }); });   // plan enviado en ese reporte y aún sin estado → «Pendiente»
+          var _reps = H.reps;
+          try { FL.vistosChq = vc; FL.nutriVistos = nu; if (PA) FL.planAccion = PA; DATA.nutriPub = pub; H.reps = REP; return _h.apply(this, arguments); }
+          finally { FL.vistosChq = sv.vc; FL.nutriVistos = sv.nu; FL.planAccion = sv.pa; DATA.nutriPub = sv.pub; H.reps = _reps; }
+        };
+      }
+      /* conteos «procedieron · en ArtFitTrack» de las sesiones migradas: el original los traía en DATA.sesiones; aquí salen del doc
+         config/sesionesResumen de la db del panel ({porSesion:{<fecha>:{proceden, enviados}}}, misma regla del original) — sin volver a leer cada sesión */
+      if (typeof window.pintaHist === 'function') {
+        var _ph2 = window.pintaHist;
+        var ponConteos = function (R) { var PS = (R && R.porSesion) || {}; var cam = false;
+          (DATA.sesiones || []).forEach(function (x) { var c = PS[x.fecha]; if (c && (x.proceden == null || x.enviados == null)) { x.proceden = c.proceden; x.enviados = c.enviados; cam = true; } });
+          return cam; };
+        window.pintaHist = function () {
+          var col = ((window.PANEL_ADAPTER || {}).COL || {}).config, R = col && col.data ? col.data.sesionesResumen : null;
+          if (R) ponConteos(R);
+          var r = _ph2.apply(this, arguments);
+          if (!R && window.PANEL_ADAPTER) window.PANEL_ADAPTER.cargaCol('config').then(function (M) {
+            if (ponConteos((M || {}).sesionesResumen)) (DATA.sesiones || []).forEach(function (x) { var sp = document.querySelector('#pHist details[data-hs="' + x.fecha + '"] summary .muted');
+              if (sp && x.proceden != null) sp.textContent = sp.textContent.replace(/[—\d]+ procedieron · [—\d]+ en ArtFitTrack/, x.proceden + ' procedieron · ' + x.enviados + ' en ArtFitTrack'); }); }).catch(function () {});
+          return r;
+        };
+      }
+    })();
     window.panelMedallero = { plano: plano, copia: copia };
     var _gr = window.guardarReto;
     window.guardarReto = function (id, cambios) {
