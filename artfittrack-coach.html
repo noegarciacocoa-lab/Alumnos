@@ -11878,5 +11878,33 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   };
 })();
 </script>
+<script id="coach-uh-1221">
+/* UNIDAD-HIST-1221 (Noé 21 dic): Harbiz guardaba todo como kilos. aft/alumnos/<nip>/unidadHist/<clave> = {u:'kg'|'lb', en, por, n}.
+   Con 'lb', los registros que vienen de Harbiz (entreno.harbizId) se leen aquí como libras (en memoria, igual que en Mi plan).
+   En Rendimiento: tarjeta con lo contestado por ejercicio y botones kg / lb para corregirlo. */
+(function () {
+  if (typeof get !== 'function') return;
+  var g0 = get, LB = 2.20462;
+  function clave(n) { return String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100); }
+  function nombre(P, rid, i) { for (var k in P) { var r = P[k] && P[k].rutinas && P[k].rutinas[rid]; if (r) { var c = 0, out = null; (r.e || []).forEach(function (x) { if (!x || x.b) return; if (c === +i) out = x.n; c++; }); return out; } } return null; }
+  function dia(m, P, x) { var e = x && x.entreno; if (!e || !e.harbizId || !e.ej) return; Object.keys(e.ej).forEach(function (i) { var ej = e.ej[i]; if (!ej || !ej.sets) return; var n = nombre(P, e.rid, i); if (!n) return; var u = m[clave(n)]; if (!u || u.u !== 'lb') return;
+    (Array.isArray(ej.sets) ? ej.sets : Object.values(ej.sets)).forEach(function (z) { if (!z || z.tipo === 'tiempo' || z._uhC) return; var raw = z._kgHz != null ? +z._kgHz : (+z.peso_kg || 0); z._uhC = 1; z.peso_kg = Math.round(raw / LB * 10) / 10; z.peso = raw; z.u = 'lb'; }); }); }
+  get = function (p, q) {
+    var r = g0.apply(this, arguments), mm = /^aft\/registros\/(\d{4})(?:\/(\d{4}-\d\d-\d\d))?$/.exec(String(p || ''));
+    if (!mm) return r; var nip = mm[1], uh = ((typeof S !== 'undefined' && S.A && S.A[nip]) || {}).unidadHist;
+    if (!uh || !Object.keys(uh).some(function (k) { return uh[k] && uh[k].u === 'lb'; })) return r;
+    return r.then(function (R) { if (!R || typeof R !== 'object') return R; var P0 = S.planes && S.planes[nip];
+      return (P0 ? Promise.resolve(P0) : g0('aft/planes/' + nip)).then(function (P) { P = P || {}; try { if (mm[2]) dia(uh, P, R); else Object.keys(R).forEach(function (f) { dia(uh, P, R[f]); }); } catch (e) { console.warn('UNIDAD-HIST', e); } return R; }, function () { return R; }); });
+  };
+  if (typeof fRend === 'function') { var fR0 = fRend; fRend = function (nip, a, p) {
+    var m = (a && a.unidadHist) || {}, ks = Object.keys(m).sort();
+    var h = '<div class="card"><b>📏 Unidad del historial de Harbiz</b><div class="muted small">Con «lb», sus registros de Harbiz de ese ejercicio se leen como libras (en su app y aquí). Lo que no esté en la lista se le pregunta una sola vez en su app.</div>' +
+      (ks.length ? ks.map(function (k) { var x = m[k] || {}; return '<div class="row" style="justify-content:space-between;align-items:center;margin-top:6px;gap:8px"><span>' + esc(x.n || k.replace(/_/g, ' ')) + ' <small class="muted">(' + esc(x.por === 'alumno' ? 'lo contestó' : x.por === 'noe' ? 'tú' : x.por === 'claude' ? 'por su comentario' : (x.por || '')) + (x.en ? ' · ' + esc(String(x.en).slice(0, 10)) : '') + ')</small></span><span style="white-space:nowrap"><button type="button" class="btn' + (x.u === 'kg' ? ' pri' : '') + '" data-uhc="' + esc(nip) + '|' + esc(k) + '|kg" aria-pressed="' + (x.u === 'kg') + '">kg</button> <button type="button" class="btn' + (x.u === 'lb' ? ' pri' : '') + '" data-uhc="' + esc(nip) + '|' + esc(k) + '|lb" aria-pressed="' + (x.u === 'lb') + '">lb</button></span></div>'; }).join('') : '<div class="muted small" style="margin-top:6px">Todavía sin respuestas.</div>') + '</div>';
+    return h + fR0.apply(this, arguments); }; }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-uhc]'); if (!b) return; ev.preventDefault(); ev.stopImmediatePropagation();
+    var t = b.dataset.uhc.split('|'), nip = t[0], k = t[1], u = t[2], x = (((S.A[nip] || {}).unidadHist) || {})[k] || {};
+    patch('aft/alumnos/' + nip + '/unidadHist/' + k, {u: u, en: new Date().toISOString(), por: 'noe', n: x.n || null}).then(function () { location.reload(); }).catch(function (e) { if (typeof aviso === 'function') aviso('No se guardó: ' + e.message, 1); }); }, true);
+})();
+</script>
 </body>
 </html>
