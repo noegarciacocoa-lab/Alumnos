@@ -13916,5 +13916,36 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
   try{ var _p = f352Pintar; f352Pintar = function(){ aplicar(); return _p.apply(this, arguments); }; }catch(e){}
 })();
 </script>
+<script id="dia-auto-1221">
+/* DIA-AUTO-1221: si la app se quedó abierta y cambia el día (medianoche), se recarga sola para que
+   "hoy" sea la fecha real. Revisa al volver a la app, al salir de un campo y cada 20 s; nunca mientras
+   escribe. Antes de recargar espera 2.5 s para que se guarde lo pendiente. */
+(function(){
+  function hoyL(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+  var f0=hoyL(), esperando=false;
+  function ocupado(){
+    var a=document.activeElement, tg=a&&a.tagName;
+    if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||(a&&a.isContentEditable)) return true;
+    try{ if(document.querySelector('dialog[open]')) return true; }catch(e){}
+    return false;
+  }
+  function revisar(){
+    if(esperando||document.hidden) return;
+    if(hoyL()===f0) return;
+    if(ocupado()) return;
+    esperando=true;
+    setTimeout(function(){
+      esperando=false;
+      if(document.hidden||hoyL()===f0||ocupado()) return;
+      try{ window.__diaAutoRecarga && window.__diaAutoRecarga(); }catch(e){}
+      location.reload();
+    },2500);
+  }
+  window.__diaAuto={revisar:revisar,f0:function(){return f0;}};
+  try{ document.addEventListener('visibilitychange',function(){ if(!document.hidden) revisar(); }); }catch(e){}
+  try{ window.addEventListener('focus',function(){ revisar(); }); document.addEventListener('focusout',function(){ setTimeout(revisar,300); },true); }catch(e){}
+  setInterval(function(){ revisar(); },20000);
+})();
+</script>
 </body>
 </html>
