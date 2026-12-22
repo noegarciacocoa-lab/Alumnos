@@ -6496,35 +6496,48 @@ function chqEnviar() {
 }
 /* ───────── DATOS-RETO-1221 (Noé 21 dic): los que entran al reto por el enlace de pago (Stripe o transferencia) empiezan su chequeo
    registrando los datos de su cuenta que antes pedía Harbiz. Sale solo si aft/alumnos/<nip>.datosCuentaPendiente === true (lo pongo al darlos de alta).
-   Nombre, correo y WhatsApp vienen del pago; la estatura se pide en «Peso y medidas». ───────── */
+   Nombre, correo y WhatsApp vienen del pago; la estatura se pide en «Peso y medidas».
+   DATOS-RETO-1222 (Noé 22 dic): correo y WhatsApp también se piden aquí, OBLIGATORIOS (prellenados si ya los tengo) y se guardan en
+   perfil.correo / perfil.telefono (donde los tienen todos los alumnos). Menor de 18: nombre del papá, mamá o tutor y su autorización, igual que el test de ingreso. ───────── */
 var CHQ_PARQ = ['¿Un médico te ha dicho que tienes un problema del corazón?', '¿Sientes dolor en el pecho al hacer actividad física?', '¿Te has mareado o desmayado en el último mes?', '¿Tienes un problema de huesos o articulaciones que empeore con el ejercicio?', '¿Tomas medicamento para la presión o el corazón?', '¿Conoces otra razón para no hacer ejercicio?', '¿Estás embarazada o en los primeros 6 meses después del parto?'];
 function chqDatosPend() { var a = (window.AFT && AFT.alumno) || {}; return a.datosCuentaPendiente === true && !a.datosCuentaEn; }
-function chqDIni() { var a = (window.AFT && AFT.alumno) || {}; if (!CHQ.datos) CHQ.datos = {nom: a.nombre || '', nac: a.nacimiento || '', sexo: a.sexo || '', trato: a.trato === 'usted' ? 'usted' : 'tu', parq: CHQ_PARQ.map(function () { return null; }), av: false, sa: false}; return CHQ.datos; }
-function chqDLeer() { var D = chqDIni(); ['nom', 'nac'].forEach(function (k) { var e = document.getElementById('chqd_' + k); if (e) D[k] = e.value; }); return D; }
+function chqDIni() { var a = (window.AFT && AFT.alumno) || {}; if (!CHQ.datos) CHQ.datos = {nom: a.nombre || '', nac: a.nacimiento || '', sexo: a.sexo || '', trato: a.trato === 'usted' ? 'usted' : 'tu', parq: CHQ_PARQ.map(function () { return null; }), av: false, sa: false, mail: String(((a.perfil || {}).correo) || ((a.perfil || {}).email) || ''), wa: String(((a.perfil || {}).telefono) || ''), tutor: String(((a.tutor || {}).nombre) || ''), tu: false}; return CHQ.datos; }
+function chqDEdad(nac) { var t = nac ? Date.parse(nac + 'T12:00:00') : NaN; return isNaN(t) ? null : (Date.now() - t) / 31557600000; }
+function chqDMenor(D) { var e = chqDEdad(D.nac); return e !== null && e >= 12 && e < 18; }
+function chqDLeer() { var D = chqDIni(); ['nom', 'nac', 'mail', 'wa', 'tutor'].forEach(function (k) { var e = document.getElementById('chqd_' + k); if (e) D[k] = e.value; }); return D; }
 function chqPDatos() {
   var D = chqDIni(), op = function (k, v, t) { return '<button type="button" class="chq-op' + (D[k] === v ? ' on' : '') + '" data-chqdop="' + k + '|' + v + '">' + t + '</button>'; };
   return '<div class="chq-card"><h3>👤 Tus datos</h3><p class="chq-mu">Antes de tu chequeo de inicio, completa los datos de tu cuenta. Solo se piden una vez.</p>' +
     '<label class="chq-lab">Nombre completo *</label><input class="chq-in" id="chqd_nom" value="' + chqE(D.nom) + '" autocomplete="name">' +
     '<label class="chq-lab">Fecha de nacimiento *</label><input class="chq-in" id="chqd_nac" type="date" value="' + chqE(D.nac) + '" max="' + new Date().toISOString().slice(0, 10) + '">' +
+    (chqDMenor(D) ? '<p class="chq-mu" style="color:#B45309">Eres menor de 18 años: tu papá, mamá o tutor debe escribir su nombre y autorizar abajo.</p><label class="chq-lab">Nombre completo de papá, mamá o tutor *</label><input class="chq-in" id="chqd_tutor" value="' + chqE(D.tutor) + '" autocomplete="off">' : '') +
+    '<label class="chq-lab">Correo electrónico *</label><input class="chq-in" id="chqd_mail" type="email" inputmode="email" autocomplete="email" value="' + chqE(D.mail) + '">' +
+    '<label class="chq-lab">WhatsApp *</label><input class="chq-in" id="chqd_wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="614 555 0199 (con lada si no es de México)" value="' + chqE(D.wa) + '">' +
     '<label class="chq-lab">Sexo *</label><div class="chq-ops">' + op('sexo', 'mujer', 'Mujer') + op('sexo', 'hombre', 'Hombre') + '</div>' +
     '<label class="chq-lab">¿Cómo prefieres que te hable? *</label><div class="chq-ops">' + op('trato', 'tu', 'De tú') + op('trato', 'usted', 'De usted') + '</div>' +
     '<p class="chq-mu" style="margin-top:6px">Tu estatura la registras en el paso «Peso y medidas».</p></div>' +
     '<div class="chq-card"><h3>❤️ Antes de entrenar (PAR-Q)</h3>' + CHQ_PARQ.map(function (q, i) { return '<div class="chq-pq"><p>' + (i + 1) + '. ' + q + '</p><div class="chq-ops">' + ['si', 'no'].map(function (v) { return '<button type="button" class="chq-op' + (D.parq[i] === v ? ' on' : '') + '" data-chqdp="' + i + '|' + v + '">' + (v === 'si' ? 'Sí' : 'No') + '</button>'; }).join('') + '</div></div>'; }).join('') +
     (D.parq.indexOf('si') >= 0 ? '<p class="chq-mu" style="color:#B45309">Marcaste un «Sí»: Noé lo revisa antes de armar tu plan.</p>' : '') + '</div>' +
     '<div class="chq-card"><h3>🔒 Aviso de privacidad</h3><p class="chq-mu">ArtFit (Noé García Ibarra) usa tus datos, incluidos los de salud, peso, medidas y fotografías, para diseñar y dar seguimiento a tu programa y para cobrarlo. Puedes ejercer tus derechos o retirar tu consentimiento en noegarciacocoa@gmail.com.</p>' +
-    ['av|Leí y acepto el aviso de privacidad y los términos del servicio.', 'sa|Autorizo de forma expresa el tratamiento de mis datos de salud, medidas, fotografías y videos para mi programa.'].map(function (x) { var p = x.split('|'); return '<button type="button" class="chq-ck' + (D[p[0]] ? ' on' : '') + '" data-chqdck="' + p[0] + '"><i>' + (D[p[0]] ? '✓' : '') + '</i><span>' + p[1] + '</span></button>'; }).join('') + '</div>' +
+    ['av|Leí y acepto el aviso de privacidad y los términos del servicio.', 'sa|Autorizo de forma expresa el tratamiento de mis datos de salud, medidas, fotografías y videos para mi programa.'].concat(chqDMenor(D) ? ['tu|Soy papá, mamá o tutor de ' + chqE(String(D.nom || '').replace(/\|/g, ' ').trim() || 'esta persona') + ' y autorizo el tratamiento de sus datos, incluidos los de salud y sus fotografías.'] : []).map(function (x) { var p = x.split('|'); return '<button type="button" class="chq-ck' + (D[p[0]] ? ' on' : '') + '" data-chqdck="' + p[0] + '"><i>' + (D[p[0]] ? '✓' : '') + '</i><span>' + p[1] + '</span></button>'; }).join('') + '</div>' +
     '<button type="button" class="chq-big on" data-chq="datos-guardar">Guardar mis datos</button>';
 }
 function chqDGuardar() {
   var D = chqDLeer(), f = [], nom = String(D.nom || '').trim().replace(/\s+/g, ' '), ed = D.nac ? (Date.now() - Date.parse(D.nac + 'T12:00:00')) / 31557600000 : 0;
   if (nom.split(' ').length < 2) f.push('tu nombre completo'); if (!(ed >= 12 && ed <= 95)) f.push('tu fecha de nacimiento'); if (!D.sexo) f.push('tu sexo'); if (!D.trato) f.push('cómo prefieres que te hable');
+  var mail = String(D.mail || '').trim().toLowerCase(), waD = String(D.wa || '').replace(/\D/g, ''), wa = (String(D.wa || '').trim().charAt(0) === '+' ? '+' : '') + waD, menor = ed >= 12 && ed < 18, tutor = String(D.tutor || '').trim().replace(/\s+/g, ' ');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) f.push('tu correo electrónico'); if (waD.length < 8) f.push('tu WhatsApp');
+  if (menor && tutor.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 5) f.push('el nombre de tu papá o mamá (o tutor)'); if (menor && !D.tu) f.push('la autorización de tu papá o mamá (o tutor)');
   if (D.parq.some(function (x) { return !x; })) f.push('todas las preguntas del PAR-Q'); if (!D.av || !D.sa) f.push('aceptar el aviso de privacidad y la autorización');
   if (f.length) { chqToast('Falta: ' + f.join(', ')); return; }
   var ts = new Date().toISOString(), pq = {}; D.parq.forEach(function (x, i) { pq['p' + (i + 1)] = x; });
   var o = {nombre: nom, nacimiento: D.nac, sexo: D.sexo, trato: D.trato, parq: pq, parqConSi: D.parq.indexOf('si') >= 0, autorizaciones: {aviso: true, salud: true, en: ts, fuente: 'chequeo reto'}, datosCuentaEn: ts, datosCuentaPendiente: null};
-  aftPatch('aft/alumnos/' + AFT.nip, o).then(function () { Object.assign(AFT.alumno, o); delete AFT.alumno.datosCuentaPendiente; CHQ.paso = null; CHQ.datos = null; chqPintar(); var c = document.querySelector('.content'); if (c) c.scrollTo(0, 0); chqToast('✓ Datos guardados. Sigue con tu formulario.'); })
+  if (menor) { o.tutor = {nombre: tutor, autoriza: true, en: ts}; o.autorizaciones.tutor = true; }
+  var pf = {correo: mail, telefono: wa};
+  aftPatch('aft/alumnos/' + AFT.nip + '/perfil', pf).then(function () { return aftPatch('aft/alumnos/' + AFT.nip, o); }).then(function () { AFT.alumno.perfil = Object.assign({}, AFT.alumno.perfil || {}, pf); Object.assign(AFT.alumno, o); delete AFT.alumno.datosCuentaPendiente; CHQ.paso = null; CHQ.datos = null; chqPintar(); var c = document.querySelector('.content'); if (c) c.scrollTo(0, 0); chqToast('✓ Datos guardados. Sigue con tu formulario.'); })
     .catch(function () { chqToast('No se pudo guardar, revisa tu conexión e intenta de nuevo'); });
 }
+if (!window.__chqDNacL) { window.__chqDNacL = 1; document.addEventListener('change', function (ev) { var t = ev.target; if (t && t.id === 'chqd_nac' && CHQ.datos && CHQ.paso === 'datos') { var m0 = chqDMenor(CHQ.datos); chqDLeer(); if (chqDMenor(CHQ.datos) !== m0) chqPintar(); } }, true); }
 function chqPagoTipo() { if (CHQ.pagoAlt) return CHQ.pagoAlt; var p = (CHQ.doc || {}).pago || {}; if (p.tipo) return p.tipo; return /suscrip/.test(chqN((CHQ.precio || {}).tipo)) ? 'suscripcion' : 'transferencia'; }
 function chqMonto() { var p = CHQ.precio || {}; return p.precio8 ? '$' + Number(p.precio8).toLocaleString('es-MX') + ' ' + (p.moneda || 'MXN') : ''; }
 
@@ -7166,6 +7179,10 @@ if (document.body) chqI18nIniciar(); else document.addEventListener('DOMContentL
     '¿Qué lunes deseas comenzar?': '¿Qué lunes desea comenzar?',
     'tu nombre completo': 'su nombre completo', 'tu fecha de nacimiento': 'su fecha de nacimiento', 'tu sexo': 'su sexo',
     'cómo prefieres que te hable': 'cómo prefiere que le hable',
+    /* DATOS-RETO-1222 */
+    'Eres menor de 18 años: tu papá, mamá o tutor debe escribir su nombre y autorizar abajo.': 'Es menor de 18 años: su papá, mamá o tutor debe escribir su nombre y autorizar abajo.',
+    'tu correo electrónico': 'su correo electrónico', 'tu WhatsApp': 'su WhatsApp',
+    'el nombre de tu papá o mamá (o tutor)': 'el nombre de su papá o mamá (o tutor)', 'la autorización de tu papá o mamá (o tutor)': 'la autorización de su papá o mamá (o tutor)',
     /* CHQ-PLANACC-1221: paso «Tu plan de acción» */
     'Tu plan de acción': 'Su plan de acción', '🎯 Tu plan de acción': '🎯 Su plan de acción',
     'No hay plan de acción de tu chequeo anterior.': 'No hay plan de acción de su chequeo anterior.',
