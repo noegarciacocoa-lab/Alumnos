@@ -1322,7 +1322,7 @@ ACT.guardaMedidas=function(){var nip=S.sel,f=document.getElementById('mF').value
 /* ── Chequeos, Archivos y Bitácora ── */
 function fChq(nip,a){var L=lista((S.C.chequeos||{})[nip]),pr=(a.chequeo||{}).proximo;
   var dl=function(i,k){if(!i)return '';var d=Math.round((L[i][k]-L[i-1][k])*10)/10;return ' <span class="tiny '+(d<=0?'ok':'med')+'">('+(d>0?'+':'')+d+')</span>'};
-  return '<div class="card" style="background:#F1F8FB;border-color:#cfe8f1"><div class="row sp"><div><b>Próximo chequeo: '+esc(fc(pr))+'</b><div class="tiny">Cada '+((a.chequeo||{}).periodo||56)/7+' semanas · formulario, medidas y 4 fotos</div></div><button class="btn sm" data-ir="chequeos">Abrir Chequeos y entregas</button></div></div>'+
+  return '<div class="card" style="background:#F1F8FB;border-color:#cfe8f1"><div class="row sp"><div><b>Próximo chequeo: '+esc(fc(pr))+'</b><div class="tiny">Cada '+(function(c){var d=+c.dias;if(!(d>0)){var p=c.periodo;d=typeof p==='number'?p:(p&&p.desde&&p.hasta?Math.round((Date.parse(p.hasta)-Date.parse(p.desde))/864e5):NaN)}return d>0?Math.round(d/7*10)/10:8})(a.chequeo||{})/* NAN-SEM-1221 */+' semanas · formulario, medidas y 4 fotos</div></div><button class="btn sm" data-ir="chequeos">Abrir Chequeos y entregas</button></div></div>'+
    (L.length?'<div class="tw"><table class="t" style="min-width:760px"><thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Cadera</th><th>Fotos</th><th>Formulario</th><th>Semáforo</th><th>Nota</th></tr></thead><tbody>'+L.map(function(c,i){return [i,c]}).reverse().map(function(z){var i=z[0],c=z[1];return '<tr><td><b style="font-weight:600">'+esc(fc(c.fecha))+'</b></td><td class="mono">'+c.peso+' kg'+dl(i,'peso')+'</td><td class="mono">'+c.cintura+' cm'+dl(i,'cintura')+'</td><td class="mono">'+c.cadera+' cm'+dl(i,'cadera')+'</td><td>'+(c.fotos||0)+'/4</td><td>'+(c.form?'✓':'—')+'</td><td><span class="p '+(c.semaforo==='verde'?'p-ok':c.semaforo==='amarillo'?'p-am':'p-red')+'">'+esc(c.semaforo)+'</span></td><td class="small">'+esc(c.nota||'')+'</td></tr>'}).join('')+'</tbody></table></div>':vacio('Sin chequeos anteriores.'))}
 function fArch(nip){var L=lista((S.C.archivos||{})[nip]),D=(lib()||{}).documentos||[];
   return '<div class="row sp" style="margin-bottom:10px"><span class="muted small">Documentos que puede ver en su app</span><span class="row"><select class="sel" id="arAdd"><option value="">Dar acceso a…</option>'+D.filter(function(d){return L.indexOf(d.n)<0}).map(function(d){return '<option>'+esc(d.n)+'</option>'}).join('')+'</select><button class="btn sm pri" data-act="darDoc">Dar acceso</button></span></div>'+
@@ -11906,6 +11906,255 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-uhc]'); if (!b) return; ev.preventDefault(); ev.stopImmediatePropagation();
     var t = b.dataset.uhc.split('|'), nip = t[0], k = t[1], u = t[2], x = (((S.A[nip] || {}).unidadHist) || {})[k] || {};
     patch('aft/alumnos/' + nip + '/unidadHist/' + k, {u: u, en: new Date().toISOString(), por: 'noe', n: x.n || null}).then(function () { location.reload(); }).catch(function (e) { if (typeof aviso === 'function') aviso('No se guardó: ' + e.message, 1); }); }, true);
+})();
+</script>
+<script id="chq-manager-1221">
+/* CHQ-MANAGER-1221 (Noé 21 dic 10:15, «que no se te olvide»; pendiente del jueves 24):
+   Ficha › Chequeos › «📋 Sus reportes de chequeo»: sus reportes TAL CUAL los ve el alumno en su app
+   (Mis chequeos › Mis reportes: Resultados y mensaje · Reporte del periodo · Evolución · Otros chequeos), en SOLO LECTURA.
+   Cómo: se abre la app del alumno de verdad (fittrack-alumno12.html, el mismo archivo que usa él) dentro de un recuadro aislado:
+     · sandbox sin mismo origen + CSP «connect-src 'none'»: el recuadro no puede abrir ninguna conexión ni ver la sesión del Coach;
+     · su Firebase es uno de mentiras que SOLO LEE: cada lectura se la pide al Coach, que la hace con get() (GET);
+     · set/update/push/remove/transaction, fetch que no sea GET, beacons y cambios de página se descartan y se cuentan;
+     · no se marca nada como visto (vistoEn / vistoMensaje / vistoReporte), no se registra su acceso, no salen avisos;
+     · su plan de acción se ve sin el botón «Enviar mi plan» y con los recuadros bloqueados.
+   Al lado, el plan de acción de cada chequeo (items/<id>.planAccion: porque, hasta, puntos) con su estado de
+   fittrack_chequeos/planAccion/<nip> (⏳ pendiente con fecha límite · ✅ entregado · 🕘 entregado tarde · ❌ no presentado, historial
+   noPresentados), lo que respondió en cada punto (fittrack_planes/<nip>/<id>: respuestas, enviadoEn) y lo que dijo en su chequeo nuevo de
+   Mi plan sobre ese plan (aft/chequeos/<nip>/<fecha>/planAccion = {origen, hasta, puntos:{<pid>:{txt, compromiso, cumplio, como, en}}}).
+   Las rutas de FitTrack usan su NIP de FitTrack (batFtNip); aft/ usa el NIP del Coach. */
+var CHQV_PRE = "/* CHQ-MANAGER-1221 · arranque del visor (corre DENTRO del iframe aislado, antes que la app madre).\n   El iframe no tiene origen propio (sandbox sin allow-same-origin) y su CSP no deja abrir conexiones: la app madre\n   solo puede LEER lo que el Coach le pasa por postMessage (GET con la sesión del Coach). Todo lo que escriba se cuenta y se descarta. */\n(function () {\n  'use strict';\n  var W = window, PAR = W.parent, DBH = 'fittrack-pro-1ef09-default-rtdb.firebaseio.com';\n  var V = W.__chqv = { bloq: [], lect: 0, nip: null, abrir: null, estado: 'cargando', fijo: false };\n  function bloq(x) { try { V.bloq.push(String(x).slice(0, 140)); avisa({ op: 'bloq', n: V.bloq.length, ult: String(x).slice(0, 140) }); } catch (e) {} }\n  function avisa(m) { try { m.chqv = 1; PAR.postMessage(m, '*'); } catch (e) {} }\n  V.avisa = avisa;\n  var ERRS = V.errs = [];   /* errores de la app (para revisar desde el Coach con op 'diag') */\n  function anota(t) { try { ERRS.push(String(t).slice(0, 220)); if (ERRS.length > 40) ERRS.shift(); } catch (e) {} }\n  try { var ce = console.error; console.error = function () { anota([].map.call(arguments, function (x) { return x && x.stack ? x.stack : String(x); }).join(' ')); return ce.apply(console, arguments); }; } catch (e) {}\n  W.addEventListener('unhandledrejection', function (e) { anota('promesa: ' + (e.reason && e.reason.stack ? e.reason.stack : String(e.reason))); });\n  /* 1) almacenamiento en memoria (no toca el del navegador) */\n  function Mem() {\n    var d = Object.create(null);\n    var o = { getItem: function (k) { k = String(k); return k in d ? d[k] : null; }, setItem: function (k, v) { d[String(k)] = String(v); },\n      removeItem: function (k) { delete d[String(k)]; }, clear: function () { Object.keys(d).forEach(function (k) { delete d[k]; }); },\n      key: function (i) { return Object.keys(d)[i] || null; } };\n    Object.defineProperty(o, 'length', { get: function () { return Object.keys(d).length; } });\n    return o;\n  }\n  try { Object.defineProperty(W, 'localStorage', { value: Mem(), configurable: true }); } catch (e) {}\n  try { Object.defineProperty(W, 'sessionStorage', { value: Mem(), configurable: true }); } catch (e) {}\n  try { Object.defineProperty(document, 'cookie', { get: function () { return ''; }, set: function () {}, configurable: true }); } catch (e) {}\n  /* 2) lecturas por el Coach */\n  var pend = {}, seq = 0;\n  function lee(path, q) {\n    return new Promise(function (res) { var id = ++seq; pend[id] = res; V.lect++; avisa({ op: 'get', id: id, path: String(path || '').replace(/^\\/+|\\/+$/g, ''), q: q || '' }); });\n  }\n  W.addEventListener('message', function (ev) {\n    if (ev.source !== PAR) return; var m = ev.data || {}; if (!m || m.chqv !== 1) return;\n    if (m.op === 'r' && pend[m.id]) { var f = pend[m.id]; delete pend[m.id]; f(m.v === undefined ? null : m.v); return; }\n    if (m.op === 'ver') { V.nip = String(m.nip); V.abrir = m.abrir || null; V.lang = m.lang || null; arranca(); return; }\n    if (m.op === 'abrir') { muestra(m.id || null); return; }\n    if (m.op === 'e1') { try { if (typeof e1cIr === 'function') e1cIr(String(m.k)); } catch (e) {} return; }\n    if (m.op === 'diag') { var b = document.getElementById('chq-body'), dv = document.querySelector('.device'), nv = document.getElementById('e1c-nav');\n      avisa({ op: 'diag', d: { txt: b ? b.innerText.slice(0, 40000) : null, modo: dv ? dv.className : null, nav: nv ? nv.innerText : null, tab: typeof E1 !== 'undefined' && E1 ? E1.c : null, sel: selId(), errs: ERRS.slice(), bloq: V.bloq.slice(), lect: V.lect, estado: V.estado, lang: typeof currentLang !== 'undefined' ? currentLang : null } }); return; }\n  });\n  function resp(v) { return new Response(JSON.stringify(v === undefined ? null : v), { status: 200, headers: { 'content-type': 'application/json' } }); }\n  W.fetch = function (u, o) {\n    var s = String((u && u.url) || u), m = String((o && o.method) || (u && u.method) || 'GET').toUpperCase(), x = null;\n    if (m !== 'GET' && m !== 'HEAD') { bloq('fetch ' + m + ' ' + s.split('?')[0]); return Promise.resolve(resp(null)); }\n    try { x = new URL(s, document.baseURI); } catch (e) {}\n    if (x && x.host === DBH && /\\.json$/.test(x.pathname)) {\n      x.searchParams.delete('auth');\n      var p = x.pathname.replace(/^\\//, '').replace(/\\.json$/, '').split('/').map(function (z) { try { return decodeURIComponent(z); } catch (e) { return z; } }).join('/');\n      return lee(p, x.search || '').then(resp);\n    }\n    if (x && /firebaseio\\.com$/.test(x.host)) return Promise.resolve(resp(null));   // otras bases (farmacología): nada\n    return Promise.resolve(new Response('', { status: 404 }));\n  };\n  try { XMLHttpRequest.prototype.send = function () { bloq('xhr'); }; } catch (e) {}\n  try { navigator.sendBeacon = function () { bloq('beacon'); return true; }; } catch (e) {}\n  W.open = function () { bloq('window.open'); return null; };\n  W.alert = function () {}; W.confirm = function () { return false; }; W.prompt = function () { return null; };\n  try { if (W.navigation) navigation.addEventListener('navigate', function (e) { if (!e.destination.sameDocument && e.cancelable) { V.nav = String(e.destination.url); bloq('cambio de página a ' + V.nav.split('/').pop().slice(0, 60)); e.preventDefault(); } }); } catch (e) {}\n  /* iframes internos (Mi plan dentro de la madre): no se cargan aquí */\n  try {\n    var SA = Element.prototype.setAttribute;\n    Element.prototype.setAttribute = function (n, v) { if (this.tagName === 'IFRAME' && String(n).toLowerCase() === 'src') { this.__src = String(v); return; } return SA.apply(this, arguments); };\n    Object.defineProperty(HTMLIFrameElement.prototype, 'src', { configurable: true, get: function () { return this.__src || ''; }, set: function (v) { this.__src = String(v); } });\n  } catch (e) {}\n  /* 3) Firebase de solo lectura (misma forma que el SDK compat que usa la madre) */\n  function copia(v) { return v == null ? null : JSON.parse(JSON.stringify(v)); }\n  function Snap(v, k) { this._v = v === undefined ? null : v; this.key = k == null ? null : k; }\n  Snap.prototype.val = function () { return copia(this._v); };\n  Snap.prototype.exportVal = Snap.prototype.val;\n  Snap.prototype.exists = function () { return this._v != null; };\n  Snap.prototype.numChildren = function () { return this._v && typeof this._v === 'object' ? Object.keys(this._v).length : 0; };\n  Snap.prototype.hasChildren = function () { return this.numChildren() > 0; };\n  Snap.prototype.child = function (p) { var o = this._v; String(p).split('/').forEach(function (k) { if (k) o = o != null && typeof o === 'object' ? o[k] : null; }); return new Snap(o, String(p).split('/').pop()); };\n  Snap.prototype.hasChild = function (p) { return this.child(p).exists(); };\n  Snap.prototype.forEach = function (cb) { var v = this._v; if (!v || typeof v !== 'object') return false; return Object.keys(v).sort().some(function (k) { return cb(new Snap(v[k], k)) === true; }); };\n  Snap.prototype.toJSON = function () { return this._v; };\n  function Ref(path, q) { this.path = String(path || '').replace(/^\\/+|\\/+$/g, ''); this._q = q || {}; this.key = this.path ? this.path.split('/').pop() : null; }\n  Ref.prototype.child = function (p) { return new Ref(this.path + '/' + p); };\n  Object.defineProperty(Ref.prototype, 'parent', { get: function () { var a = this.path.split('/'); a.pop(); return a.length ? new Ref(a.join('/')) : null; } });\n  Object.defineProperty(Ref.prototype, 'root', { get: function () { return new Ref(''); } });\n  function conQ(r, k, v) { var q = {}; Object.keys(r._q).forEach(function (z) { q[z] = r._q[z]; }); q[k] = v; return new Ref(r.path, q); }\n  Ref.prototype.orderByKey = function () { return conQ(this, 'orderBy', '\"$key\"'); };\n  Ref.prototype.orderByValue = function () { return conQ(this, 'orderBy', '\"$value\"'); };\n  Ref.prototype.orderByChild = function (c) { return conQ(this, 'orderBy', JSON.stringify(String(c))); };\n  ['limitToLast', 'limitToFirst'].forEach(function (k) { Ref.prototype[k] = function (n) { var r = this._q.orderBy ? this : conQ(this, 'orderBy', '\"$key\"'); return conQ(r, k, String(+n)); }; });\n  ['startAt', 'endAt', 'equalTo'].forEach(function (k) { Ref.prototype[k] = function (v) { var r = this._q.orderBy ? this : conQ(this, 'orderBy', '\"$key\"'); return conQ(r, k, JSON.stringify(v)); }; });\n  Ref.prototype._qs = function () { var q = this._q, ks = Object.keys(q); return ks.length ? '?' + ks.map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&') : ''; };\n  Ref.prototype.once = function (ev, cb, cbErr) {\n    var me = this;\n    return lee(this.path, this._qs()).then(function (v) { var s = new Snap(v, me.key); if (typeof cb === 'function') { try { cb(s); } catch (e) { setTimeout(function () { throw e; }); } } return s; });\n  };\n  Ref.prototype.on = function (ev, cb) { if (ev === 'value' && typeof cb === 'function') this.once('value').then(function (s) { cb(s); }); return cb; };\n  Ref.prototype.off = function () {};\n  Ref.prototype.get = function () { return this.once('value'); };\n  Ref.prototype.toString = function () { return 'https://' + DBH + '/' + this.path; };\n  ['set', 'update', 'remove', 'setWithPriority', 'setPriority'].forEach(function (k) { Ref.prototype[k] = function () { bloq('sdk ' + k + ' ' + this.path); var cb = [].slice.call(arguments).filter(function (x) { return typeof x === 'function'; })[0]; if (cb) setTimeout(function () { cb(null); }); return Promise.resolve(); }; });\n  Ref.prototype.transaction = function () { bloq('sdk transaction ' + this.path); return Promise.resolve({ committed: false, snapshot: new Snap(null, this.key) }); };\n  Ref.prototype.push = function () { bloq('sdk push ' + this.path); var r = new Ref(this.path + '/bloqueado'); r.then = function (a, b) { return Promise.resolve(r).then(a, b); }; r.catch = function () { return Promise.resolve(r); }; return r; };\n  Ref.prototype.onDisconnect = function () { return { set: function () { return Promise.resolve(); }, remove: function () { return Promise.resolve(); }, update: function () { return Promise.resolve(); }, cancel: function () { return Promise.resolve(); } }; };\n  var DB = { ref: function (p) { return new Ref(p || ''); }, refFromURL: function (u) { return new Ref(String(u).replace(/^https?:\\/\\/[^/]+\\/?/, '')); }, goOffline: function () {}, goOnline: function () {} };\n  var dbf = function () { return DB; }; dbf.ServerValue = { TIMESTAMP: { '.sv': 'timestamp' }, increment: function (n) { return { '.sv': { increment: n } }; } };\n  var APP = { name: '[DEFAULT]', options: {}, database: dbf };\n  W.firebase = { initializeApp: function () { return APP; }, apps: [APP], app: function () { return APP; }, database: dbf, SDK_VERSION: 'chqv' };\n  /* 4) entrar como el alumno (igual que él: NIP + doLogin) y abrir «Mis chequeos › Mis reportes» */\n  function espera(fn, ms, paso) { var t0 = Date.now(); return new Promise(function (res) { (function v() { var x = false; try { x = fn(); } catch (e) {} if (x || Date.now() - t0 > ms) return res(!!x); setTimeout(v, paso || 60); })(); }); }\n  var arrancado = false;\n  function arranca() {\n    if (arrancado) return; arrancado = true;\n    if (V.lang) try { localStorage.setItem('fittrack_lang', V.lang); } catch (e) {}\n    espera(function () { return typeof doLogin === 'function' && document.querySelectorAll('.nip-digit').length >= 4 && document.readyState !== 'loading'; }, 15000).then(function (ok) {\n      if (!ok) return falla('la app no terminó de cargar');\n      try {   /* nada de lo que marca «visto» o envía algo: solo se ve (se cuenta una vez lo que la app habría guardado) */\n        var ya = {}, una = function (k, t) { if (ya[k]) return; ya[k] = 1; bloq(t); };\n        var idDe = function (it) { try { return _chqId(it) || ''; } catch (e) { return ''; } };\n        W._chqMarcarVisto = function (it) { if (it && !it.vistoEn) una('v|' + idDe(it), 'vistoEn de ' + idDe(it) + ' (no se marcó)'); };\n        W._chqParte = function (it, cual) { var k = cual === 'rp' ? 'vistoReporte' : 'vistoMensaje'; if (it && !it[k]) una(k + '|' + idDe(it), k + ' de ' + idDe(it) + ' (no se marcó)'); };\n        W.pa390Enviar = function () { bloq('enviar su plan de acción'); };\n        W.r174RegistrarAcceso = function () { una('acceso', 'registro de su acceso a la app'); };\n        ['novedadesMostrar', 'r174AvisoPlan', 'r174Mostrar', 'fxAlEntrar', 'mdAvisoMostrar'].forEach(function (k) { try { if (typeof W[k] === 'function') W[k] = function () {}; } catch (e) {} });   /* avisos al entrar (novedades, plan de acción, «¿comiste algo fuera del plan?», medallero): no salen */\n      } catch (e) {}\n      try { var _fm = W.ftModo; W.ftModo = function (m) { if (V.fijo && m !== 'chq') return; if (!V.fijo) return _fm.apply(this, arguments); var a = W.__chqViejo; W.__chqViejo = 1; try { return _fm.apply(this, arguments); } finally { W.__chqViejo = a; } }; } catch (e) {}   /* ya abierto: se queda en «Mis reportes» (sin ir a Mi plan) */\n      var ds = document.querySelectorAll('.nip-digit'); V.nip.split('').forEach(function (c, i) { if (ds[i]) { ds[i].value = c; ds[i].classList.add('filled'); } });\n      try { doLogin(); } catch (e) { return falla('doLogin: ' + e.message); }\n      var er = document.getElementById('login-error'), dentro = function () { return typeof currentAlumno !== 'undefined' && currentAlumno === V.nip; };\n      return espera(function () { return dentro() || V.nav || (er && er.offsetParent && er.textContent && er.textContent.trim() !== '…'); }, 20000).then(function () {\n        if (!dentro()) {   /* su app no lo deja entrar (acceso no activo, o solo usa Mi plan): se abre la misma pantalla sin el NIP */\n          V.forzado = V.nav ? 'su app lo manda a «Mi plan» (no entra a esta app con su NIP)' : (er && er.textContent ? er.textContent.trim().slice(0, 140) : 'no entró con su NIP');\n          try { currentAlumno = V.nip; document.getElementById('login-screen').style.display = 'none'; document.getElementById('main-app').classList.add('visible'); } catch (e) { return falla('no entró con su NIP: ' + V.forzado); }\n          ['ftInit', 'r278Entrada', 'r235Cargar', 'r240Cargar'].forEach(function (k) { try { if (typeof W[k] === 'function') W[k](V.nip); } catch (e) {} });\n        }\n        return espera(function () { return typeof _chq !== 'undefined' && _chq && _chq.items; }, 15000).then(function () {\n          return espera(function () { return false; }, 1500);   /* deja que terminen de llegar trato, gestión y plan de acción */\n        }).then(function () { muestra(V.abrir); });\n      });\n    });\n  }\n  function selId() { try { return (typeof _chqSel0 !== 'undefined' && _chqSel0 && typeof _chqId === 'function') ? _chqId(_chqSel0) || null : null; } catch (e) { return null; } }\n  function muestra(id) {\n    try {\n      V.fijo = true;\n      cierraVentanas();\n      W.__chqViejo = 1; try { ftModo('chq'); } finally { W.__chqViejo = 0; }\n      if (id && typeof _chq !== 'undefined' && _chq && _chq.items && _chq.items[id]) renderChequeos(id);\n      var cv = document.getElementById('chq-view'); if (cv) cv.scrollTop = 0;\n      soloLectura();\n      V.estado = 'listo';\n      avisa({ op: 'listo', sel: selId(), forzado: V.forzado || null, items: typeof _chq !== 'undefined' && _chq && _chq.items ? Object.keys(_chq.items).length : 0 });\n    } catch (e) { falla('al abrir Mis chequeos: ' + e.message); }\n  }\n  function falla(t) { V.estado = 'error'; avisa({ op: 'error', t: String(t) }); }\n  /* ventanas que la app abre sola al entrar (bienvenida, novedades, avisos): en el Coach no se muestran */\n  function cierraVentanas() {\n    ['novedadesCerrar', 'r174Cerrar', 'r278Cerrar', 'cerrarCeleb'].forEach(function (k) { try { if (typeof W[k] === 'function') W[k](); } catch (e) {} });\n  }\n  function soloLectura() {\n    try {\n      document.querySelectorAll('#pa390 textarea, .pa390 textarea').forEach(function (t) { t.readOnly = true; t.setAttribute('aria-readonly', 'true'); });\n    } catch (e) {}\n  }\n  /* cada vez que la app vuelve a pintar «Mis chequeos»: avisa qué chequeo está abierto y deja todo en solo lectura */\n  document.addEventListener('DOMContentLoaded', function () {\n    try {\n      var st = document.createElement('style');\n      st.textContent = '#pa390-btn,#pa390-msg{display:none!important}#pa390 textarea,.pa390 textarea{background:#F4F6F8!important;cursor:default}' +\n        '#nov-modal,#r174-overlay,#celeb-overlay,#bv,#r281,#r278-overlay,.notif-overlay,#fx-ov,#md-av{display:none!important}';\n      document.head.appendChild(st);\n    } catch (e) {}\n    try {\n      new MutationObserver(function () { if (V.estado !== 'listo') return; soloLectura(); var s = selId(); if (s !== V._sel) { V._sel = s; avisa({ op: 'sel', sel: s }); } })\n        .observe(document.body, { childList: true, subtree: true });\n    } catch (e) {}\n  });\n  W.addEventListener('error', function (e) { anota('error: ' + (e.message || e)); avisa({ op: 'jserr', t: String(e.message || e).slice(0, 160) }); });\n  avisa({ op: 'pre' });\n})();\n";
+S.CHQV = { v: null, cache: {}, madre: null, d: {} };
+var CHQV_T = 120000, CHQV_TD = 600000;   // lecturas para su app: se reusan 2 min · datos del panel: 10 min (↻ Actualizar vuelve a pedir todo)
+function chqvFt(nip) { try { return typeof batFtNip === 'function' ? batFtNip(nip) : String(nip) } catch (e) { return String(nip) } }
+function chqvDia(iso) { if (!iso) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return String(iso); try { var d = new Date(iso); if (isNaN(d)) return String(iso).slice(0, 10); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) } catch (e) { return String(iso).slice(0, 10) } }
+function chqvHoy() { return chqvDia(new Date().toISOString()) }
+function chqvFc(iso) { var d = chqvDia(iso); return d ? fc(d) : '—' }
+function chqvNum(x) { var m = /\d+/.exec(String(x == null ? '' : x)); return m ? +m[0] : null }
+function chqvVals(o) { return Array.isArray(o) ? o.filter(function (x) { return x != null }) : o && typeof o === 'object' ? Object.keys(o).sort().map(function (k) { return o[k] }).filter(function (x) { return x != null }) : [] }
+/* ── lecturas (las usan el panel y la app del alumno; mismas rutas → una sola lectura) ── */
+function chqvLee(path, q) {
+  var k = path + '|' + (q || ''), c = S.CHQV.cache[k];
+  if (c && Date.now() - c.t < CHQV_T) return c.p;
+  var p = get(path.split('/').map(encodeURIComponent).join('/'), q || '').then(function (v) { return v === undefined ? null : v });
+  S.CHQV.cache[k] = { t: Date.now(), p: p };
+  p.catch(function () { delete S.CHQV.cache[k] });
+  return p;
+}
+function chqvOlvida(nip) { var ft = chqvFt(nip), re = new RegExp('(^|/)(' + ft + '|' + nip + ')(/|\\||$)'); Object.keys(S.CHQV.cache).forEach(function (k) { if (re.test(k)) delete S.CHQV.cache[k] }); delete S.CHQV.d[nip]; S.CHQ && delete S.CHQ[nip] }
+function chqvDatos(nip) {
+  var D = S.CHQV.d[nip]; if (D && (D.cargando || Date.now() - D.t < CHQV_TD)) return D;
+  var ft = chqvFt(nip); D = S.CHQV.d[nip] = { cargando: true, t: Date.now(), ft: ft };
+  Promise.all([chqvLee('fittrack_chequeos/' + ft), chqvLee('fittrack_planes/' + ft), chqvLee('fittrack_chequeos/planAccion/' + ft)]).then(function (r) {
+    D.C = r[0] || {}; D.PL = r[1] || {}; D.PA = r[2] || null;
+  }).catch(function (e) { D.err = (e && e.message) || 'sin lectura' }).then(function () { D.cargando = false; D.t = Date.now(); if (S.sel === nip && S.ft === 'chq') pintar() });
+  return D;
+}
+function chqvItems(D) { var I = (D && D.C && D.C.items) || {}; return Object.keys(I).filter(function (k) { return I[k] && !I[k].prueba }).map(function (k) { return { id: k, it: I[k] } }).sort(function (a, b) { return ((a.it.num || 0) - (b.it.num || 0)) || a.id.localeCompare(b.id) }) }
+/* ── estado del plan de acción de un chequeo (misma lectura que la app: reglas 174/235/390/407) ── */
+function chqvPuntos(it) { var p = it && it.planAccion; if (!p) return []; return chqvVals(p.puntos).filter(function (x) { return x && String(x.txt || '').trim() }) }
+function chqvEstado(D, x) {
+  var it = x.it, P = it.planAccion || {}, hasta = String(P.hasta || '').slice(0, 10), num = chqvNum(it.num != null ? it.num : x.id);
+  var env = (D.PL || {})[x.id]; if (!(env && env.enviadoEn)) { env = null; Object.keys(D.PL || {}).forEach(function (k) { var v = D.PL[k]; if (!env && v && v.enviadoEn && chqvNum(v.num != null ? v.num : k) === num) env = v }) }
+  var PA = D.PA || {}, paNum = chqvNum(PA.chequeo != null ? PA.chequeo : PA.reporte != null ? PA.reporte : PA.planId), act = paNum != null && paNum === num;
+  var NP = PA.noPresentados || {}, np = null; Object.keys(NP).forEach(function (k) { if (chqvNum(k) === num) np = NP[k] || {} });
+  var hoyMx = chqvHoy(), vence = /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : '';
+  var tardeEst = function (o) { return !!(o && (o.estado === 'entregado_tarde' || o.tarde === true)) };
+  if (env) {
+    var tarde = env.tarde === true || (vence && chqvDia(env.enviadoEn) > vence) || (act && tardeEst(PA)) || tardeEst(np);
+    return { k: tarde ? 'tarde' : 'ok', env: env, hasta: vence, np: np, act: act };
+  }
+  if (act && PA.estado === 'recibido') return { k: (vence && PA.recibidoEn && chqvDia(PA.recibidoEn) > vence) || tardeEst(PA) ? 'tarde' : 'ok', fuera: true, en: PA.recibidoEn || PA.en || null, origen: PA.origen || null, hasta: vence, act: act };
+  if (act && tardeEst(PA)) return { k: 'tarde', fuera: true, en: PA.recibidoEn || PA.enviadoEn || null, hasta: vence, act: act };
+  if (np && tardeEst(np)) return { k: 'tarde', fuera: true, en: np.recibidoEn || np.enviadoEn || null, hasta: vence, np: np };
+  if (act && PA.estado === 'quitado_por_coach') return { k: 'quitado', hasta: vence, act: act, en: PA.en || PA.quitadoEn || null };
+  if (np || (act && PA.estado === 'no_presentado')) return { k: 'no', hasta: vence || String((np || PA).hasta || '').slice(0, 10), np: np, act: act };
+  if (vence && hoyMx > vence) return { k: 'no', vencio: true, hasta: vence, act: act };
+  return { k: 'pend', hasta: vence, act: act };
+}
+var CHQV_EST = { pend: ['p-am', '⏳ Pendiente'], ok: ['p-ok', '✅ Entregado'], tarde: ['p-vi', '🕘 Entregado tarde'], no: ['p-red', '❌ No presentado'], quitado: ['p-g', '🚫 Lo quitaste'] };
+var CHQV_CUMP = { si: ['p-ok', '✅ Sí'], medias: ['p-am', '🟡 A medias'], no: ['p-red', '❌ No'] };
+/* Lo que contestó en su chequeo nuevo de Mi plan sobre el plan de acción de ESTE chequeo (origen = id del chequeo) */
+function chqvSeguimiento(nip, id) {
+  var A = (S.CHQ || {})[nip]; if (!A) return [];
+  return Object.keys(A).sort().filter(function (f) { var p = A[f] && A[f].planAccion; return p && p.origen === id && p.puntos }).map(function (f) { return { f: f, p: A[f].planAccion } });
+}
+function chqvSegHtml(seg, pts) {
+  return seg.map(function (s) {
+    var P = s.p.puntos || {}, ks = Object.keys(P).sort(function (a, b) { return (chqvNum(a) || 0) - (chqvNum(b) || 0) || a.localeCompare(b) });
+    return '<div class="chqv-seg"><div class="chqv-st">📝 En su chequeo del ' + esc(fc(s.f)) + ' (Mi plan) dijo si lo cumplió</div>' + ks.map(function (k, i) {
+      var r = P[k] || {}, c = CHQV_CUMP[r.cumplio];
+      return '<div class="chqv-pt"><div class="small"><b>' + (i + 1) + '.</b> ' + esc(r.txt || (pts[i] && pts[i].txt) || '') + '</div>' +
+        '<div style="margin-top:3px">' + (c ? '<span class="p ' + c[0] + '">' + c[1] + '</span>' : '<span class="p p-g">Sin contestar</span>') + (r.como ? ' <span class="small">' + esc(r.como) + '</span>' : '') + '</div>' +
+        (r.en ? '<div class="tiny">' + esc(chqvFc(r.en)) + ' ' + esc(hm(r.en)) + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }).join('');
+}
+function chqvPlanHtml(nip, D, x) {
+  var it = x.it, pts = chqvPuntos(it), P = it.planAccion || {};
+  if (!pts.length) return '<div class="tiny" style="margin-top:6px">Sin plan de acción en este chequeo.</div>';
+  var e = chqvEstado(D, x), c = CHQV_EST[e.k], hoyMx = chqvHoy(), h = '<div class="chqv-plan">';
+  var lim = e.k === 'quitado' ? 'Ya no se le pide' : e.hasta ? (e.k === 'pend' ? 'Fecha límite ' + fc(e.hasta) + (hoyMx === e.hasta ? ' (hoy)' : '') : 'Venció el ' + fc(e.hasta)) : 'Sin fecha límite';
+  h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b class="small">📋 Plan de acción</b><span class="p ' + c[0] + '">' + c[1] + '</span><span class="tiny">' + esc(lim) + '</span></div>';
+  if (e.env) h += '<div class="tiny" style="margin-top:3px">Lo envió desde su app el ' + esc(chqvFc(e.env.enviadoEn)) + ' ' + esc(hm(e.env.enviadoEn)) + '</div>';
+  else if (e.fuera) h += '<div class="tiny" style="margin-top:3px">Marcado como ' + (e.k === 'tarde' ? 'entregado tarde' : 'recibido') + (e.en ? ' el ' + esc(chqvFc(e.en)) : '') + (e.origen ? ' (' + esc(e.origen) + ')' : '') + '; sus respuestas no están en la app.</div>';
+  else if (e.k === 'no') h += '<div class="tiny" style="margin-top:3px">No lo envió' + (e.np && e.np.desde ? ' (plazo del ' + esc(fc(String(e.np.desde).slice(0, 10))) + ' al ' + esc(fc(String(e.np.hasta || e.hasta).slice(0, 10))) + ')' : '') + '.</div>';
+  if (P.porque) h += '<div class="small" style="margin-top:6px;white-space:pre-line">' + esc(P.porque) + '</div>';
+  var R = e.env ? chqvVals(e.env.respuestas) : [];
+  h += pts.map(function (p, i) {
+    var r = R.filter(function (z) { return z && z.punto === p.txt })[0] || R[i] || null;
+    return '<div class="chqv-pt"><div class="small"><b>' + (i + 1) + '.</b> ' + esc(p.txt) + '</div>' + (r && String(r.texto || '').trim() ? '<div class="chqv-r">«' + esc(r.texto) + '»</div>' : '<div class="tiny">' + (e.env ? 'Sin respuesta en este punto' : 'Sin respuesta') + '</div>') + '</div>';
+  }).join('');
+  var seg = chqvSeguimiento(nip, x.id); if (seg.length) h += chqvSegHtml(seg, pts);
+  return h + '</div>';
+}
+function chqvVistos(it) {
+  var v = function (k, t) { return it[k] ? '<span title="' + esc(String(it[k])) + '">' + t + ' ✓ ' + esc(chqvFc(it[k])) + '</span>' : '<span style="color:var(--red)">' + t + ' sin abrir</span>' };
+  if (it.reporte && !it.reto && String(it.fecha || '') >= '2026-10-31' && !it.autogestion454 && it.gestion !== 'Autogestión') return v('vistoMensaje', '💬 Mensaje') + ' · ' + v('vistoReporte', '📊 Reporte');
+  return v('vistoEn', '👁 Visto');
+}
+function chqvPanel(nip) {
+  var D = chqvDatos(nip);
+  if (D.cargando && !D.C) return '<div class="muted small">Leyendo sus chequeos…</div>';
+  if (D.err) return '<div class="warn">No pude leer sus chequeos (fittrack_chequeos/' + esc(D.ft) + '): ' + esc(D.err) + '</div>';
+  var L = chqvItems(D), v = S.CHQV.v, sel = v && v.nip === nip ? v.sel : null;
+  if (!L.length) return '<div class="small">Todavía no tiene reportes en «Mis chequeos» de su app (fittrack_chequeos/' + esc(D.ft) + '/items está vacío). En su app ve «Aún no tienes chequeos».</div>';
+  var cuenta = { pend: 0, ok: 0, tarde: 0, no: 0, quitado: 0 }, conPlan = 0;
+  L.forEach(function (x) { if (chqvPuntos(x.it).length) { conPlan++; cuenta[chqvEstado(D, x).k]++ } });
+  var h = '<div class="small" style="margin-bottom:8px"><b>' + L.length + ' reporte' + (L.length > 1 ? 's' : '') + '</b>' + (conPlan ? ' · plan de acción: ' + ['ok', 'tarde', 'pend', 'no', 'quitado'].filter(function (k) { return cuenta[k] }).map(function (k) { var n = cuenta[k], w = { ok: ['entregado', 'entregados'], tarde: ['entregado tarde', 'entregados tarde'], pend: ['pendiente', 'pendientes'], no: ['no presentado', 'no presentados'], quitado: ['quitado', 'quitados'] }[k]; return n + ' ' + w[n > 1 ? 1 : 0] }).join(', ') : ' · sin plan de acción') + '</div>';
+  var PA = D.PA || {}, NP = PA.noPresentados || {}, nps = Object.keys(NP).sort(function (a, b) { return String((NP[b] || {}).hasta || '').localeCompare(String((NP[a] || {}).hasta || '')) });
+  if (nps.length || PA.estado) h += '<div class="chqv-hist"><div class="chqv-st">Historial del plan de acción</div>' +
+    (PA.estado ? '<div class="tiny">Último: chequeo #' + esc(chqvNum(PA.chequeo != null ? PA.chequeo : PA.reporte != null ? PA.reporte : PA.planId) || '—') + ' · ' + esc({ recibido: 'recibido', no_presentado: 'no presentado', entregado_tarde: 'entregado tarde', pendiente: 'pendiente', quitado_por_coach: 'lo quitaste' }[PA.estado] || PA.estado) + (PA.desde ? ' · plazo ' + esc(fc(String(PA.desde).slice(0, 10))) + ' – ' + esc(fc(String(PA.hasta || '').slice(0, 10))) : '') + (PA.pendiente === true && PA.estado !== 'pendiente' ? ' · pendiente' : '') + (PA.origen ? ' · ' + esc(PA.origen) : '') + '</div>' : '') +
+    (nps.length ? nps.map(function (k) { var x = NP[k] || {}; return '<div class="small">' + ((x.tarde || x.estado === 'entregado_tarde') ? '🕘 Entregado tarde' : '❌ No presentado') + ': chequeo #' + esc(k) + (x.desde ? ' · del ' + esc(fc(String(x.desde).slice(0, 10))) : '') + (x.hasta ? ' al ' + esc(fc(String(x.hasta).slice(0, 10))) : '') + '</div>' }).join('') : '<div class="tiny">Sin planes no presentados.</div>') + '</div>';
+  h += L.slice().reverse().map(function (x) {
+    var it = x.it, on = sel === x.id;
+    return '<div class="chqv-it' + (on ? ' on' : '') + '"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start;gap:8px"><div style="min-width:0"><b>' + (it.evaluacionInicial ? 'Evaluación inicial' : it.reto ? 'Chequeo del reto' + (it.num != null ? ' #' + esc(it.num) : '') : 'Chequeo #' + esc(it.num != null ? it.num : x.id)) + '</b>' +
+      '<div class="tiny">' + esc(chqvFc(it.fecha)) + (it.periodo ? ' · ' + esc(it.periodo) : '') + (it.gestion ? ' · ' + esc(it.gestion) : '') + '</div><div class="tiny">' + chqvVistos(it) + '</div></div>' +
+      (on ? '<span class="p p-t" style="flex-shrink:0">En el teléfono</span>' : '<button class="btn sm gh" style="flex-shrink:0" data-act="chqvVer" data-id="' + esc(x.id) + '">Ver en su app</button>') + '</div>' + chqvPlanHtml(nip, D, x) + '</div>';
+  }).join('');
+  return h;
+}
+/* ── la app del alumno en el recuadro ── */
+function chqvMadre() {
+  if (S.CHQV.madre) return S.CHQV.madre;
+  var u = new URL('fittrack-alumno12.html', document.baseURI).href;
+  S.CHQV.madre = fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('no se pudo leer su app (' + r.status + ')'); return r.text() }).then(function (h) {
+    h = h.replace(/<script[^>]*\ssrc="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]*"[^>]*>\s*<\/script>/g, '').replace(/<link[^>]*rel="manifest"[^>]*>/g, '');
+    var i = h.indexOf('<head>'); if (i < 0) throw new Error('su app cambió de forma (sin <head>)');
+    var csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src https: data: blob:; media-src https: data: blob:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'none'; form-action 'none'";
+    return h.slice(0, i + 6) + '<base href="' + new URL('.', document.baseURI).href + '"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><script>' + CHQV_PRE + '<\/script>' + h.slice(i + 6);
+  });
+  S.CHQV.madre.catch(function () { S.CHQV.madre = null });
+  return S.CHQV.madre;
+}
+function chqvParque() { var p = document.getElementById('chqv-parque'); if (!p) { p = document.createElement('div'); p.id = 'chqv-parque'; p.setAttribute('aria-hidden', 'true'); p.style.cssText = 'position:fixed;left:-20000px;top:0;width:400px;height:820px;overflow:hidden;pointer-events:none'; document.body.appendChild(p) } return p }
+function chqvMueve(dest, el) { if (!dest || !el || el.parentNode === dest) return; if (typeof dest.moveBefore === 'function' && el.isConnected && dest.isConnected) { try { dest.moveBefore(el, null); return } catch (e) {} } dest.appendChild(el) }
+function chqvCierra() { var v = S.CHQV.v; if (!v) return; try { v.ifr.remove() } catch (e) {} S.CHQV.v = null }
+function chqvAbre(nip, abrir) {
+  chqvCierra();
+  var ft = chqvFt(nip), v = S.CHQV.v = { nip: nip, ft: ft, estado: 'cargando', sel: null, abrir: abrir || null, bloq: 0, ult: '', bl: [], pre: 0, lect: 0, errL: 0, jserr: [], t0: Date.now() };
+  var f = v.ifr = document.createElement('iframe');
+  f.className = 'chqv-ifr'; f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = 'Su app (solo lectura)';
+  var slot = document.getElementById('chqv-slot'); chqvMueve(slot && slot.dataset.nip === nip ? slot : chqvParque(), f);
+  chqvMadre().then(function (h) { if (S.CHQV.v === v) f.srcdoc = h }).catch(function (e) { v.estado = 'error'; v.err = e.message; chqvRefresca() });
+  setTimeout(function () { if (S.CHQV.v === v && v.estado === 'cargando') { v.estado = 'error'; v.err = 'su app tardó demasiado en abrir'; chqvRefresca() } }, 60000);
+}
+function chqvEstHtml() {
+  var v = S.CHQV.v; if (!v) return '';
+  var b = ' · <span title="' + esc(v.bl.length ? 'Lo que su app habría guardado y se descartó: ' + v.bl.join(' · ') : 'Su app no intentó guardar nada') + '">🛡️ ' + v.bloq + ' escritura' + (v.bloq === 1 ? '' : 's') + ' evitada' + (v.bloq === 1 ? '' : 's') + '</span>';
+  if (v.estado === 'cargando') return '⏳ Abriendo su app…' + (v.lect ? ' (' + v.lect + ' lecturas)' : '');
+  if (v.estado === 'error') return '<span style="color:var(--red)">No se pudo abrir su app: ' + esc(v.err || '') + '</span>';
+  if (v.forzado) return '<span style="color:var(--am-d,#8a5a00)" title="' + esc(v.forzado) + '">⚠️ No puede entrar a su app (' + esc(v.forzado) + '); es la misma pantalla que vería</span>' + b;
+  return '✅ Su app, en solo lectura' + b;
+}
+function chqvRefresca() {
+  var v = S.CHQV.v; if (!v) return;
+  var e = document.getElementById('chqv-est'); if (e) e.innerHTML = chqvEstHtml();
+  var p = document.getElementById('chqv-pa'); if (p && p.dataset.nip === v.nip) p.innerHTML = chqvPanel(v.nip);
+  var c = document.getElementById('chqv-car'); if (c) c.style.display = v.estado === 'listo' ? 'none' : '';
+  if (c && v.estado === 'error') c.innerHTML = '<div class="small" style="color:var(--red)">' + esc(v.err || 'No se pudo abrir su app') + '</div><button class="btn sm gh" style="margin-top:8px" data-act="chqvRec">↻ Intentar de nuevo</button>';
+}
+window.addEventListener('message', function (ev) {
+  var v = S.CHQV.v; if (!v || !v.ifr || ev.source !== v.ifr.contentWindow) return;
+  var m = ev.data; if (!m || m.chqv !== 1) return;
+  var manda = function (o) { o.chqv = 1; try { v.ifr.contentWindow.postMessage(o, '*') } catch (e) {} };
+  if (m.op === 'pre') { v.pre++; manda({ op: 'ver', nip: v.ft, abrir: v.abrir }); return }
+  if (m.op === 'get') {
+    var path = String(m.path || ''), q = String(m.q || '');
+    if (!path || /\.\.|[#\[\]]/.test(path) || q.length > 300) { manda({ op: 'r', id: m.id, v: null }); return }
+    v.lect++; if (v.estado === 'cargando' && v.lect % 10 === 1) chqvRefresca();
+    chqvLee(path, q).then(function (x) { manda({ op: 'r', id: m.id, v: x }) }).catch(function () { v.errL++; manda({ op: 'r', id: m.id, v: null }) });
+    return;
+  }
+  if (m.op === 'listo') { v.estado = 'listo'; v.sel = m.sel || null; v.forzado = m.forzado || null; if (v.abrir && v.abrir !== v.sel) manda({ op: 'abrir', id: v.abrir }); v.abrir = null; chqvRefresca(); return }
+  if (m.op === 'sel') { v.sel = m.sel || null; chqvRefresca(); return }
+  if (m.op === 'bloq') { v.bloq = m.n; v.ult = m.ult; if (v.bl.length < 60) v.bl.push(String(m.ult || '').replace(/^app /, '')); var e = document.getElementById('chqv-est'); if (e) e.innerHTML = chqvEstHtml(); return }
+  if (m.op === 'error') { v.estado = 'error'; v.err = m.t; chqvRefresca(); return }
+  if (m.op === 'jserr') { if (v.jserr.length < 40) v.jserr.push(m.t); return }
+  if (m.op === 'diag') { v.diag = m.d; return }
+});
+ACT.chqvVer = function (el) {
+  var v = S.CHQV.v, id = el.dataset.id;
+  if (v && v.nip === S.sel && v.estado === 'listo') { try { v.ifr.contentWindow.postMessage({ chqv: 1, op: 'abrir', id: id }, '*') } catch (e) {} var t = document.getElementById('chqv-slot'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+  else if (v && v.nip === S.sel) v.abrir = id;
+};
+ACT.chqvRec = function () { var nip = S.sel; if (!nip) return; chqvOlvida(nip); chqvCierra(); S.CHQV.madre = null; pintar() };
+function chqvSeccion(nip) {
+  var D = chqvDatos(nip), L = D.C ? chqvItems(D) : null, v = S.CHQV.v;
+  var h = '<div class="card chqv-card"><div class="row sp" style="align-items:flex-start;gap:10px"><div><h3 style="margin:0">📋 Sus reportes de chequeo</h3><div class="tiny" style="margin-top:2px">Tal cual los ve en su app (Mis chequeos › Mis reportes). Solo lectura: no se marca nada como visto y no se envía nada.</div></div>' +
+    '<div class="row" style="gap:8px;align-items:center"><span class="tiny" id="chqv-est">' + (L && L.length ? chqvEstHtml() : '') + '</span><button class="btn sm gh" data-act="chqvRec" title="Volver a leer sus chequeos y abrir su app de nuevo">↻ Actualizar</button></div></div>';
+  var tel = '';
+  if (L && L.length) {
+    if (!v || v.nip !== nip) chqvAbre(nip);
+    tel = '<div class="chqv-tel"><div id="chqv-slot" data-nip="' + esc(nip) + '"><div id="chqv-car" class="chqv-car"' + (S.CHQV.v && S.CHQV.v.estado === 'listo' ? ' style="display:none"' : '') + '>' + (S.CHQV.v && S.CHQV.v.estado === 'error' ? '<div class="small" style="color:var(--red)">' + esc(S.CHQV.v.err || '') + '</div><button class="btn sm gh" style="margin-top:8px" data-act="chqvRec">↻ Intentar de nuevo</button>' : '<div class="small">⏳ Abriendo su app (la misma que usa el alumno)…</div>') + '</div></div><div class="tiny" style="text-align:center;margin-top:6px">Puedes tocar sus pestañas de abajo como el alumno.</div></div>';
+  }
+  return h + '<div class="chqv-g' + (tel ? '' : ' uno') + '">' + tel + '<div class="chqv-pa" id="chqv-pa" data-nip="' + esc(nip) + '">' + chqvPanel(nip) + '</div></div></div>';
+}
+(function () {
+  try {
+    var st = document.createElement('style'); st.id = 'chqv-css';
+    st.textContent = '.chqv-card{margin-bottom:14px}.chqv-g{display:grid;grid-template-columns:minmax(0,410px) minmax(0,1fr);gap:16px;margin-top:12px;align-items:start}.chqv-g.uno{grid-template-columns:minmax(0,1fr)}' +
+      '.chqv-tel{position:sticky;top:8px}#chqv-slot{position:relative;width:100%;max-width:410px;height:min(820px,calc(100vh - 120px));min-height:560px;border:10px solid #1d2a30;border-radius:34px;overflow:hidden;background:#F4F8FA;box-shadow:0 10px 30px rgba(15,45,51,.18)}' +
+      '.chqv-ifr{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#F4F8FA}.chqv-car{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:#F4F8FA}' +
+      '.chqv-pa{min-width:0}.chqv-it{border:1px solid var(--hz-ln,#E3E8EC);border-radius:14px;padding:12px 14px;background:#fff;margin-bottom:10px}.chqv-it.on{border-color:#0E8FA3;box-shadow:0 0 0 2px rgba(14,143,163,.15)}' +
+      '.chqv-plan{margin-top:10px;padding:10px 12px;border-radius:12px;background:#F6F7FE;border-inline-start:4px solid #3A47B0}.chqv-pt{padding:7px 0;border-top:1px dashed #DDE2F3}.chqv-pt:first-of-type{border-top:0}' +
+      '.chqv-r{font-size:13px;white-space:pre-wrap;margin-top:3px;padding:6px 9px;border-radius:9px;background:#fff;border:1px solid #E3E6F5}.chqv-st{font-size:12px;font-weight:700;color:#26307A;margin:8px 0 2px}' +
+      '.chqv-seg{margin-top:10px;padding-top:6px;border-top:1px solid #DDE2F3}.chqv-hist{margin-bottom:10px;padding:8px 12px;border-radius:12px;background:#FFF7F6;border:1px solid #F5D5D1}.chqv-hist .chqv-st{margin-top:0;color:#9b2c1f}' +
+      '@media (max-width:900px){.chqv-g{grid-template-columns:minmax(0,1fr)}.chqv-tel{position:static}#chqv-slot{margin:0 auto;height:min(760px,calc(100vh - 90px))}}' +
+      '@media (max-width:480px){#chqv-slot{border-width:0;border-radius:14px;box-shadow:0 0 0 1px var(--hz-ln,#E3E8EC);max-width:none}}';
+    document.head.appendChild(st);
+  } catch (e) {}
+  /* la sección va arriba de lo que ya tenía la pestaña Chequeos */
+  var _f = fChq;
+  fChq = function (nip, a) { var x = ''; try { x = chqvSeccion(nip, a) } catch (e) { console.error('[CHQ-MANAGER]', e); x = '<div class="warn">No pude dibujar sus reportes de chequeo: ' + esc(e.message) + '</div>' } return x + _f.apply(this, arguments) };
+  /* «Enviados desde la app»: en el chequeo nuevo de Mi plan, lo que contestó sobre su plan de acción anterior */
+  var _ct = chqTarjeta;
+  chqTarjeta = function (nip, f, c) {
+    var h = _ct.apply(this, arguments);
+    try {
+      var p = c && c.planAccion; if (!p || !p.puntos) return h;
+      var D = S.CHQV.d[nip], it = D && D.C && D.C.items && D.C.items[p.origen], pts = chqvPuntos(it);
+      var x = '<div class="chqv-plan" style="margin-top:10px"><div class="chqv-st" style="margin-top:0">🎯 Su plan de acción anterior' + (it ? ' (chequeo #' + esc(it.num != null ? it.num : p.origen) + ')' : p.origen ? ' (' + esc(p.origen) + ')' : '') + (p.hasta ? ' · vencía ' + esc(fc(String(p.hasta).slice(0, 10))) : '') + '</div>' +
+        chqvSegHtml([{ f: f, p: p }], pts).replace(/<div class="chqv-st">[^<]*<\/div>/, '') + '</div>';
+      if (/<\/div>$/.test(h)) h = h.slice(0, -6) + x + '</div>'; else h += x;
+    } catch (e) {}
+    return h;
+  };
+  /* el recuadro sobrevive a cada repintado (moveBefore conserva la app abierta); al salir del alumno se cierra */
+  var _p = pintar;
+  pintar = function () {
+    var v = S.CHQV.v;
+    if (v && v.ifr && v.ifr.isConnected) chqvMueve(chqvParque(), v.ifr);
+    var r = _p.apply(this, arguments);
+    try {
+      v = S.CHQV.v;
+      if (v) {
+        if (S.sel !== v.nip) chqvCierra();
+        else { var s = document.getElementById('chqv-slot'); if (s && s.dataset.nip === v.nip) chqvMueve(s, v.ifr); }
+      }
+    } catch (e) {}
+    return r;
+  };
 })();
 </script>
 </body>
