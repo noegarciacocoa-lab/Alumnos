@@ -12535,5 +12535,191 @@ function chqvSeccion(nip) {
   document.head.appendChild(st);
 })();
 </script>
+<script>
+/* FASE-AUTO-1222 · functions/lib/fase_auto.js (copia exacta) */
+/**
+ * FASE-AUTO-1222 · Fase del plan (definición / volumen / recomposición) calculada sola (Noé 21 dic 23:46).
+ * El MISMO archivo lo usan la función del medallero (avance físico) y el Coach (ficha › Rendimiento), para que digan lo mismo.
+ *
+ *   FASE_AUTO.faseAuto({alumno, planes, medidas, fecha}) → {fase, nombre, origen, porque, datos}
+ *     fase   'deficit' | 'superavit' | 'mantenimiento' | null (null = «por confirmar»: falta un dato clave o hay contradicción)
+ *     nombre 'definición' | 'volumen' | 'recomposición' | null
+ *     origen 'noe' (la puso Noé en el plan: aft/planes/<nip>/<id>/fase) | 'auto'
+ *     porque frase corta (privada: solo alumno/<nip> y el Coach)
+ *
+ * Regla: calorías del plan vigente (dieta.target.kcal o la suma de sus comidas) frente al mantenimiento estimado
+ *   Mifflin-St Jeor (peso de su última medida, estatura, edad, sexo) × 1.55 (el factor por defecto del Coach).
+ *   < 90 % = definición · > 105 % = volumen · en medio = recomposición.
+ *   El objetivo del alumno (perfil.objetivo + perfil.meta) desempata cuando las calorías caen a ±3 % de un corte.
+ *   Objetivo y calorías en sentidos opuestos (bajar vs ganar) o un dato clave faltante → null.
+ *   Si Noé puso la fase en el plan, esa manda ("" = automática).
+ */
+(function (raiz, fabrica) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrica();
+  else raiz.FASE_AUTO = fabrica();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var VERSION = 'FASE-AUTO-1222';
+  var FACTOR_ACTIVIDAD = 1.55;      // = S.fa por defecto del Coach (kcal › GET)
+  var CORTE_DEFICIT = 0.90, CORTE_SUPERAVIT = 1.05, MARGEN_DESEMPATE = 0.03;
+  var NOMBRE = { deficit: 'definición', superavit: 'volumen', mantenimiento: 'recomposición' };
+
+  function norm(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function num(x) { var v = typeof x === 'number' ? x : parseFloat(String(x == null ? '' : x).replace(',', '.')); return isFinite(v) ? v : null; }
+  function esObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function lista(v) { return Array.isArray(v) ? v.filter(function (x) { return x != null; }) : esObj(v) ? Object.keys(v).sort(function (a, b) { return (+a) - (+b); }).map(function (k) { return v[k]; }).filter(function (x) { return x != null; }) : []; }
+  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  /** Texto de fase (la de Noé o la de un plan) → dirección. */
+  function direccion(t) {
+    var f = norm(t);
+    if (/deficit|definicion|corte|perdida|bajar/.test(f)) return 'deficit';
+    if (/superavit|volumen|ganancia|ganar|aumento/.test(f)) return 'superavit';
+    if (/mantenimiento|recomposicion|normocalor|manten/.test(f)) return 'mantenimiento';
+    return null;
+  }
+  /** Lo que quiere el alumno (texto del ingreso) → dirección | null si no dice nada claro. */
+  function objetivo(t) {
+    var f = norm(t);
+    var baja = /(bajar|perder|reducir|quemar|eliminar|disminuir)( de| mi| el| la| mis| los| las)* (peso|grasa|medidas|kilos|talla|cintura|abdomen|porcentaje)|adelgaz|definir|definicion|perdida de (grasa|peso)|deficit/.test(f);
+    var sube = /(ganar|aumentar|subir|incrementar)( de| mi| el| la| mis)* (masa|musculo|peso|volumen|tamano)|hipertrofia|volumen|superavit/.test(f);
+    var recomp = /recompos|composicion corporal|mejorar (mi )?composicion|tonific|mantener|mantenimiento/.test(f);
+    if (recomp || (baja && sube)) return 'mantenimiento';
+    if (baja) return 'deficit';
+    if (sube) return 'superavit';
+    return null;
+  }
+  function planVigente(planes, fecha) {
+    var mejor = null;
+    Object.keys(planes || {}).forEach(function (k) {
+      var p = planes[k];
+      if (!esObj(p)) return;
+      var d = String(p.desde || '').slice(0, 10), h = String(p.hasta || '').slice(0, 10);
+      if (d && d > fecha) return;
+      if (h && h < fecha) return;
+      if (!mejor || d > String(mejor.p.desde || '').slice(0, 10)) mejor = { id: k, p: p };
+    });
+    return mejor;
+  }
+  function kcalAlimento(x) {
+    if (esObj(x)) return num(x.kcalTot != null ? x.kcalTot : (x.energy != null ? x.energy : x.kcal)) || 0;
+    if (Array.isArray(x)) return num(x[3]) || 0;
+    return 0;
+  }
+  /** kcal del plan: dieta.target.kcal o la suma de la primera opción de cada comida (= kcalPlan de aft_formulas). */
+  function kcalPlan(p) {
+    var D = esObj(p) && esObj(p.dieta) ? p.dieta : null;
+    if (!D) return null;
+    var t = esObj(D.target) ? num(D.target.kcal) : null;
+    if (t && t > 0) return t;
+    var s = 0;
+    lista(D.comidas).forEach(function (c) {
+      var ops = lista(c && c.opciones), op = ops.length ? ops[0] : { alim: c && (c.alim || c.a) };
+      lista(esObj(op) ? (op.alim || op.a) : op).forEach(function (a) { s += kcalAlimento(a); });
+    });
+    return s > 0 ? s : null;
+  }
+  function edadEn(nac, fecha) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nac || '')), f = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(fecha || ''));
+    if (!m || !f) return null;
+    var e = (+f[1]) - (+m[1]);
+    if ((+f[2]) < (+m[2]) || ((+f[2]) === (+m[2]) && (+f[3]) < (+m[3]))) e--;
+    return e > 5 && e < 110 ? e : null;
+  }
+  function sexoDe(A) {
+    var pf = esObj(A.perfil) ? A.perfil : {};
+    var s = norm(A.sexo || pf.genero || pf.sexo || '');
+    if (/^(f|muj|fem)/.test(s)) return 'F';
+    if (/^(m|h|hom|masc|var)/.test(s)) return 'M';
+    return null;
+  }
+
+  /** entrada = {alumno: aft/alumnos/<nip>, planes: aft/planes/<nip>, medidas: aft/evolucion/<nip>/medidas, fecha: 'AAAA-MM-DD'} */
+  function faseAuto(entrada) {
+    var A = esObj(entrada.alumno) ? entrada.alumno : {}, pf = esObj(A.perfil) ? A.perfil : {};
+    var fecha = String(entrada.fecha || new Date().toISOString()).slice(0, 10);
+    var pv = planVigente(entrada.planes, fecha);
+    var out = function (fase, origen, porque, datos) { return { fase: fase, nombre: fase ? NOMBRE[fase] : null, origen: origen, porque: porque, plan: pv ? pv.id : null, datos: datos || null, version: VERSION }; };
+    // 1) la que puso Noé en el plan manda ("" = automática)
+    if (pv && pv.p.fase != null && String(pv.p.fase).trim() !== '') {
+      var fn = direccion(pv.p.fase);
+      if (fn) return out(fn, 'noe', 'la puso Noé en el plan');
+    }
+    // 2) automática
+    var M = esObj(entrada.medidas) ? entrada.medidas : {};
+    var fs = Object.keys(M).filter(function (k) { return esObj(M[k]) && num(M[k].peso) > 0 && String(M[k].fechaReal || k).slice(0, 10) <= fecha; })
+      .sort(function (a, b) { var x = String(M[a].fechaReal || a), y = String(M[b].fechaReal || b); return x < y ? -1 : x > y ? 1 : 0; });
+    var peso = fs.length ? num(M[fs[fs.length - 1]].peso) : null;
+    var alt = num(pf.altura) || num(A.estatura) || num(A.altura) || null;
+    if (!alt) { Object.keys(M).sort().forEach(function (k) { var v = esObj(M[k]) ? (num(M[k].estatura) || num(M[k].altura)) : null; if (v) alt = v; }); }
+    if (alt && alt < 3) alt = alt * 100;
+    var edad = edadEn(pf.nacimiento || A.nacimiento, fecha) || num(A.edad);
+    var sexo = sexoDe(A);
+    var kcal = pv ? kcalPlan(pv.p) : null;
+    var falta = [];
+    if (!pv) falta.push('plan vigente'); else if (!kcal) falta.push('calorías del plan');
+    if (!peso) falta.push('peso'); if (!alt) falta.push('estatura'); if (!edad) falta.push('edad'); if (!sexo) falta.push('sexo');
+    var obj = objetivo([pf.objetivo, pf.meta].filter(Boolean).join(' · '));
+    if (falta.length) return out(null, 'auto', 'falta ' + falta.join(', '), { objetivo: obj });
+    var tmb = 10 * peso + 6.25 * alt - 5 * edad + (sexo === 'F' ? -161 : 5);
+    var mant = tmb * FACTOR_ACTIVIDAD, r = kcal / mant;
+    var porCal = r < CORTE_DEFICIT ? 'deficit' : r > CORTE_SUPERAVIT ? 'superavit' : 'mantenimiento';
+    var datos = { kcalPlan: Math.round(kcal), mantenimiento: Math.round(mant), pct: Math.round(r * 100), peso: peso, estatura: alt, edad: edad, sexo: sexo, objetivo: obj };
+    var base = 'plan ' + fmt(kcal) + ' kcal = ' + Math.round(r * 100) + ' % de su mantenimiento estimado (' + fmt(mant) + ' kcal)';
+    var objTxt = obj ? ' · objetivo: ' + NOMBRE[obj] : '';
+    if (obj && ((porCal === 'deficit' && obj === 'superavit') || (porCal === 'superavit' && obj === 'deficit')))
+      return out(null, 'auto', 'se contradicen: ' + base + ' pero su objetivo es ' + NOMBRE[obj], datos);
+    var fase = porCal, desempate = false;
+    if (obj && obj !== porCal) {
+      var cerca = Math.abs(r - CORTE_DEFICIT) <= MARGEN_DESEMPATE ? ['deficit', 'mantenimiento'] : Math.abs(r - CORTE_SUPERAVIT) <= MARGEN_DESEMPATE ? ['mantenimiento', 'superavit'] : null;
+      if (cerca && cerca.indexOf(obj) >= 0 && cerca.indexOf(porCal) >= 0) { fase = obj; desempate = true; }
+    }
+    return out(fase, 'auto', base + objTxt + (desempate ? ' (desempata el objetivo)' : ''), datos);
+  }
+
+  return { VERSION: VERSION, faseAuto: faseAuto, direccion: direccion, objetivo: objetivo, planVigente: planVigente, kcalPlan: kcalPlan,
+    CONST: { FACTOR_ACTIVIDAD: FACTOR_ACTIVIDAD, CORTE_DEFICIT: CORTE_DEFICIT, CORTE_SUPERAVIT: CORTE_SUPERAVIT, MARGEN_DESEMPATE: MARGEN_DESEMPATE }, NOMBRE: NOMBRE };
+});
+
+/* ===== FASE-AUTO-1222 (Noé 21 dic 23:46): la fase del plan se calcula sola ===== 
+   Ficha › Rendimiento: «Fase: <x> (automática)» con el porqué y un selector para cambiarla. El selector escribe con PATCH
+   aft/planes/<nip>/<id del plan vigente>/fase = 'deficit' | 'superavit' | 'mantenimiento' | "" («Automática»; nunca null).
+   El cálculo es el MISMO de la función del medallero (functions/lib/fase_auto.js, copiado arriba tal cual): calorías del plan
+   frente a Mifflin-St Jeor × 1.55, el objetivo desempata, y la que pongas tú manda. El medallero la usa para el avance físico. */
+(function () {
+  if (typeof fRend !== 'function' || !window.FASE_AUTO) return;
+  var FA = window.FASE_AUTO;
+  var OPC = [['', 'Automática'], ['deficit', 'Definición (déficit)'], ['superavit', 'Volumen (superávit)'], ['mantenimiento', 'Recomposición (mantenimiento)']];
+  var cap1 = function (t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; };
+  function faseCard(nip) {
+    var a = (S.A || {})[nip] || {}, P = (S.planes || {})[nip] || {};
+    if (typeof cargaEv === 'function') cargaEv(nip);
+    var ev = (S.EV || {})[nip];
+    if (!ev) return '<div class="card fz"><div class="cap">Fase del plan</div><div class="tiny">Cargando sus medidas…</div></div>';
+    var f = hoy(), pv = FA.planVigente(P, f), M = ev.medidas || {};
+    var r = FA.faseAuto({ alumno: a, planes: P, medidas: M, fecha: f });
+    var tuya = r.origen === 'noe' ? (FA.direccion(pv.p.fase) || '') : '';
+    var auto = r;
+    if (tuya) { var P2 = {}; Object.keys(P).forEach(function (k) { P2[k] = k === pv.id ? Object.assign({}, P[k], { fase: '' }) : P[k]; }); auto = FA.faseAuto({ alumno: a, planes: P2, medidas: M, fecha: f }); }
+    var h = '<div class="card fz"><div class="cap">Fase del plan</div><div class="fz-row"><b>Fase: ' + esc(r.nombre ? cap1(r.nombre) : 'por confirmar') + '</b> <span class="p ' + (r.origen === 'noe' ? 'p-vi' : 'p-t') + '">' + (r.origen === 'noe' ? 'la pusiste tú' : 'automática') + '</span></div>' +
+      '<div class="tiny">' + esc(r.porque || '') + '</div>';
+    if (tuya) h += '<div class="tiny">Automática diría: ' + esc(auto.nombre ? cap1(auto.nombre) : 'por confirmar') + ' · ' + esc(auto.porque || '') + '</div>';
+    if (!pv) return h + '<div class="tiny">Sin plan vigente: no hay dónde guardar la fase.</div></div>';
+    h += '<label class="f fz-sel">Cambiar<select data-fase-sel="' + esc(nip) + '" data-plan="' + esc(pv.id) + '">' + OPC.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === tuya ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
+    return h + '<div class="tiny">Cuenta para el avance físico de «Mis logros» en su semana de chequeo.</div></div>';
+  }
+  var _f = fRend;
+  fRend = function (nip, a) { var h = _f.apply(this, arguments); try { return faseCard(nip) + h; } catch (e) { console.warn('FASE-AUTO', e); return h; } };
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.dataset || t.dataset.faseSel == null) return;
+    var nip = t.dataset.faseSel, pid = t.dataset.plan, v = t.value, nom = (OPC.filter(function (o) { return o[0] === v; })[0] || ['', v])[1];
+    if (!confirm('¿Fase del plan de ' + (((S.A || {})[nip] || {}).nombre || nip) + ': ' + nom + '?' + (v ? '' : '\n\nSe calcula sola con sus calorías, sus medidas y su objetivo.'))) { pintar(); return; }
+    patch('aft/planes/' + nip + '/' + pid, { fase: v }).then(function () { var p = ((S.planes || {})[nip] || {})[pid]; if (p) p.fase = v; aviso('✓ Fase guardada: ' + nom); pintar(); }).catch(function (er) { aviso(er.message, 1); pintar(); });
+  });
+  var st = document.createElement('style');
+  st.textContent = '.fz .fz-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}.fz .fz-sel{margin-top:8px;max-width:320px}';
+  document.head.appendChild(st);
+})();
+</script>
 </body>
 </html>
