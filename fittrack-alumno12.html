@@ -7484,9 +7484,9 @@ function f1PintarTon(){
   var n476 = f1Nota476(S);
   var h = '<details class="f1-card" id="f1-ton-det"><summary>' +
     '<div class="f1-tt">' + f1T('f1t_tt') + '</div><div class="f1-dsc">' + f1T('f1t_desc') + '</div>' +
-    '<div class="f1-big">' + f1N(S.ton) + ' <small>kg</small></div>' + vs + (n476 ? '<div class="mv-n476 f1-n476">⏩ ' + n476 + '</div>' : '') +
+    '<div class="f1-big">' + (typeof f1TonBig === 'function' ? f1TonBig(S.ton) : f1N(S.ton) + ' <small>kg</small>') + '</div>' + vs + (n476 ? '<div class="mv-n476 f1-n476">⏩ ' + n476 + '</div>' : '') +
     '<div class="f1-kpis"><div><b>' + f1N(S.seriesEf) + '</b><small>' + f1T('f1t_series') + '</small></div>' +
-      '<div><b>' + (S.kgSerie != null ? f1N(S.kgSerie) : '—') + '</b><small>' + f1T('f1t_kgserie') + f1InfoBtn('kgs') + '</small></div>' +
+      '<div><b>' + (S.kgSerie != null ? (typeof f1LbN === 'function' ? (window._uPref === 'lb' ? f1LbN(S.kgSerie) + ' <small>lb</small>' : f1N(S.kgSerie) + ' <small>kg</small>') : f1N(S.kgSerie)) : '—') + '</b><small>' + f1T('f1t_kgserie') + f1InfoBtn('kgs') + '</small></div>' +
       '<div><b>' + (rpe != null ? rpe : '—') + '</b><small>' + f1T('f1t_esf') + (rpe == null ? ' · ' + f1T('f1t_sin_esf') : '') + f1InfoBtn('esf') + '</small></div></div>' +
       '<div class="f1-tinfo" id="f1-tinfo" hidden></div>' +
       ((S.sesiones && S.rpeN != null && S.rpeN < S.sesiones) ? '<div class="f1-esf-falta" id="f1-esf-falta">' + f1T('f1t_esf_falta', {n: S.sesiones - S.rpeN, t: S.sesiones}) + '</div>' : '') +
@@ -7556,10 +7556,10 @@ function f1PintarMapa(){
   mv.querySelectorAll('.f1-mvt,.f1-mvtot').forEach(function(x){ x.remove(); });
   if (!S || !S.seriesEf) return;
   mv.querySelectorAll('.mv-row[data-g]').forEach(function(r){ var g = G[r.getAttribute('data-g')]; if (!g || !g.series) return;
-    var d = document.createElement('div'); d.className = 'f1-mvt'; d.innerHTML = f1T('f1m_row', {kg: f1N(g.ton), n: f1N(g.series)});
+    var d = document.createElement('div'); d.className = 'f1-mvt'; d.innerHTML = (typeof f1TonDual === 'function' ? f1TonDual('f1m_row', g.ton, {n: (g.series % 1 ? (+g.series).toFixed(1) : f1N(g.series))}) : f1T('f1m_row', {kg: f1N(g.ton), n: f1N(g.series)}));
     var rs = r.querySelector('.mv-rs'); if (rs) rs.parentNode.insertBefore(d, rs.nextSibling); else r.appendChild(d); });
   var lst = mv.querySelector('.mv-list');
-  if (lst){ var tt = document.createElement('div'); tt.className = 'f1-mvtot'; tt.innerHTML = f1T('f1m_tot', {kg: f1N(S.ton), n: f1N(S.seriesEf)}); lst.parentNode.insertBefore(tt, lst); }
+  if (lst){ var tt = document.createElement('div'); tt.className = 'f1-mvtot'; tt.innerHTML = (typeof f1TonDual === 'function' ? f1TonDual('f1m_tot', S.ton, {n: f1N(S.seriesEf)}) : f1T('f1m_tot', {kg: f1N(S.ton), n: f1N(S.seriesEf)})); lst.parentNode.insertBefore(tt, lst); }
 }
 
 // ══ F1.6 Batería de BALANCE ENERGÉTICO (regla 447) — animada, con carita ══
@@ -13444,8 +13444,10 @@ function r240Hoja(){
       }
     }catch(e){}
     try{   /* tonelaje por semana */
-      if (ult && ult.pesas){ var H = S.filter(function(s){ return s.pesas; }).map(function(s){ var p = s.pesas; return {desde: s.lunes, hasta: s.domingo, ton: Math.round(+p.tonelaje || 0), seriesEf: p.seriesEf || 0, sesiones: p.hechas || 0, kgSerie: p.seriesEf ? r1((+p.tonelaje || 0) / p.seriesEf) : 0, rpeN: 0, pctAltas: 0, seriesBajoRango: 0}; });
-        var sw = H[H.length - 1]; _f1.ton = {semana: Object.assign({}, sw), historial: H, tendencia: ult.pesas.tendencia || null, hoy: x.hoy, actualizado: ahora, vivo: true}; }
+      if (ult && ult.pesas){ var H = S.filter(function(s){ return s.pesas; }).map(function(s){ var p = s.pesas; return {desde: s.lunes, hasta: s.domingo, ton: Math.round(+p.tonelaje || 0), seriesEf: p.seriesEf || 0, sesiones: p.hechas || 0, kgSerie: p.seriesEf ? r1((+p.tonelaje || 0) / p.seriesEf) : 0, rpeN: null, pctAltas: 0, seriesBajoRango: 0}; });
+        var sw = H[H.length - 1]; if (sw && x.mapa && x.mapa.grupos && x.mapa.lunes === sw.desde){ var GT = {}; Object.keys(x.mapa.grupos).forEach(function(k){ var g = x.mapa.grupos[k]; if (g && +g.ton > 0) GT[k] = {ton: Math.round(+g.ton), series: Math.round((+g.sef || 0) * 10) / 10}; }); sw = Object.assign({}, sw, {grupos: GT}); }   /* TON-GRUPO-1221 */
+        if (ult && !ult.cerrada && /^(baja|igual|paseo)$/.test(ult.pesas.tendencia || '')) ult = Object.assign({}, ult, {pesas: Object.assign({}, ult.pesas, {tendencia: 'en_curso'})});   /* EN-CURSO-1221 */
+        _f1.ton = {semana: Object.assign({}, sw), historial: H, tendencia: ult.pesas.tendencia || null, hoy: x.hoy, actualizado: ahora, vivo: true}; }
     }catch(e){}
     try{   /* Mi semana en números: actividad (pasos), cardio y pesas */
       var cuatro = S.slice(-4), conP = cuatro.filter(function(s){ return s.pasos && s.pasos.diasConDato; });
@@ -13455,17 +13457,18 @@ function r240Hoja(){
       var cMin = cH ? r1(cs.reduce(function(a, s){ return a + (+s.cardio.min || 0); }, 0) / cH) : null, cK = cH ? Math.round(cs.reduce(function(a, s){ return a + (+s.cardio.kcal || 0); }, 0) / cH) : null;
       var fp = cs.filter(function(s){ return s.cardio.fcProm; }), cFc = fp.length ? Math.round(fp.reduce(function(a, s){ return a + (+s.cardio.fcProm || 0); }, 0) / fp.length) : null;
       var pH = cuatro.reduce(function(a, s){ return a + ((s.pesas && s.pesas.hechas) || 0); }, 0), pE = cuatro.reduce(function(a, s){ return a + ((s.pesas && s.pesas.exigibles) || 0); }, 0);
+      var tU = (ult && !ult.cerrada) ? ant : ult, tA = (ult && !ult.cerrada) ? S[S.length - 3] : ant;   /* EN-CURSO-1221 */
       _rend = {actualizado: ahora, vivo: true,
-        actividad: pp == null ? null : {nivel: niv, pasosProm: pp, pasosSemana: ps, meta: ult && ult.pasos ? ult.pasos.meta : null, siguiente: SIG[niv] || null, tendencia: tend(ps, ant && ant.pasos && ant.pasos.promConDato)},
-        cardio: cE ? {aplica: true, conDatos: cH, total: cE, kcalProm: cK, minProm: cMin, lpmProm: cFc, tendencia: tend(ult && ult.cardio && ult.cardio.hechas, ant && ant.cardio && ant.cardio.hechas)} : {aplica: false},
-        fuerza: pE ? {conDatos: pH, total: pE, tendencia: tend(ult && ult.pesas && ult.pesas.tonelaje, ant && ant.pesas && ant.pesas.tonelaje)} : null};
+        actividad: pp == null ? null : {nivel: niv, pasosProm: pp, pasosSemana: ps, meta: ult && ult.pasos ? ult.pasos.meta : null, siguiente: SIG[niv] || null, tendencia: tend((tU && tU.pasos && tU.pasos.diasConDato) ? Math.round(+tU.pasos.promConDato || 0) : null, tA && tA.pasos && tA.pasos.promConDato)},
+        cardio: cE ? {aplica: true, conDatos: cH, total: cE, kcalProm: cK, minProm: cMin, lpmProm: cFc, tendencia: tend(tU && tU.cardio && tU.cardio.hechas, tA && tA.cardio && tA.cardio.hechas)} : {aplica: false},
+        fuerza: pE ? {conDatos: pH, total: pE, tendencia: tend(tU && tU.pesas && tU.pesas.tonelaje, tA && tA.pesas && tA.pesas.tonelaje)} : null};
     }catch(e){}
     pinta();
   }
   window.addEventListener('message', function(ev){
     var x = ev.data || {}; if (x.ft !== 'calcVivo') return;
     var f = document.getElementById('mp-frame'); if (!f || ev.source !== f.contentWindow) return;
-    ULT = x; aplicar(x);
+    if (x.uPref) window._uPref = x.uPref; ULT = x; aplicar(x);
   });
   function otraVez(){ if (ULT) aplicar(ULT); try{ var f = document.getElementById('mp-frame'); if (window.__aftMud && f && f.contentWindow) f.contentWindow.postMessage({ft: 'pideVivo'}, '*'); }catch(e){} }
   /* la línea «Actualizado … con tus registros hasta ayer / próxima actualización» ya no aplica: para ellos es en tiempo real */
@@ -13914,6 +13917,34 @@ function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,
   window.__revAftSet = function(nip, t, r){ REV[nip] = {t: t, r: r || null}; if (aplicar()){ try{ renderAprobPorDia(); }catch(e){} try{ f352Pintar(); }catch(e){} } };
   try{ var _r = renderAprobPorDia; renderAprobPorDia = function(){ aplicar(); return _r.apply(this, arguments); }; }catch(e){}
   try{ var _p = f352Pintar; f352Pintar = function(){ aplicar(); return _p.apply(this, arguments); }; }catch(e){}
+})();
+</script>
+<script id="ton-lb-1221">
+/* TON-LB-1221 (Noé 21 dic): el tonelaje (tarjeta de la semana y mapa de volumen por grupo muscular) en kilos y en libras;
+   primero la unidad que más usa el alumno (Mi plan la manda en calcVivo.uPref). Solo cambia cómo se muestra. */
+function f1LbN(kg){ return f1N((Number(kg) || 0) * 2.20462); }
+function f1TonBig(kg){ var lb = window._uPref === 'lb', sub = '<div style="font-size:15px;font-weight:600;opacity:.75;margin-top:2px">';
+  return lb ? f1LbN(kg) + ' <small>lb</small>' + sub + f1N(kg) + ' kg</div>' : f1N(kg) + ' <small>kg</small>' + sub + f1LbN(kg) + ' lb</div>'; }
+function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assign({}, v, {kg: tok})), lb = window._uPref === 'lb';
+  var dual = lb ? f1LbN(kg) + ' lb (' + f1N(kg) + ' kg)' : f1N(kg) + ' kg (' + f1LbN(kg) + ' lb)';
+  var re = new RegExp(tok + '(\\s|&nbsp;)?kg');
+  return re.test(s) ? s.replace(re, dual) : s.split(tok).join(f1N(kg)); }
+</script>
+<script id="en-curso-1221">
+/* EN-CURSO-1221 (Noé 21 dic): mientras la semana no termina, la frase del historial de volumen no dice «bajaste»:
+   dice cuánto lleva contra la semana pasada. Al cerrar la semana vuelve la frase de siempre (sube / baja / igual). */
+(function(){
+  if (typeof f1Frase !== 'function') return;
+  var orig = f1Frase;
+  var TX = {es: 'Llevas {p} % del tonelaje de la semana pasada y todavía quedan días. ¡A completarla!',
+            en: "You're at {p}% of last week's volume and there are still days left. Let's finish it!"};
+  f1Frase = function(T){
+    if (!T || T.tendencia !== 'en_curso') return orig(T);
+    var H = T.historial || [], a = H[H.length - 1], b = H[H.length - 2];
+    if (!a || !b || !b.ton) return '';
+    var p = Math.round(100 * (a.ton || 0) / b.ton);
+    return (TX[currentLang] || TX.es).replace('{p}', p);
+  };
 })();
 </script>
 <script id="dia-auto-1221">

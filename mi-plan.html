@@ -3640,9 +3640,10 @@ function aftRecetaFoto(id, nombre) {
         var prog = ds ? num((pyStr(T(e.prog.series) ? e.prog.series : '0').match(/\d+/g) || ['0'])[0]) : num(0);
         var hech = cuenta(e.sets, function (x) { return (hop.call(x, 'reps') && x.reps > 0) || T(x.seg); });
         Object.keys(gr).forEach(function (k) {
-          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0 });
+          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0 });
           z.prog += prog * gr[k];
           z.hechas += hech * gr[k];
+          z.ton += (+e.tonelaje || 0) * gr[k]; z.sef += (+e.seriesEf || 0) * gr[k];   // TON-GRUPO-1221
         });
       });
     });
@@ -3651,7 +3652,7 @@ function aftRecetaFoto(id, nombre) {
       var s = S[lu], o = {};
       ordenadas(s).forEach(function (k) {
         var v = s[k];
-        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), pct: pct(v.hechas, v.prog),
+        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog),
           color: !T(v.prog) ? null : v.hechas / v.prog >= 0.9 ? 'verde' : v.hechas / v.prog >= 0.7 ? 'amarillo' : v.hechas / v.prog >= 0.4 ? 'naranja' : 'rojo' };
       });
       out[lu] = o;
@@ -7020,7 +7021,7 @@ function fxResumenHTML(){
   if(!c||!s)return`<div class="card fx-res"${aDir()}><div class="sect">${aT('Resumen semanal')}</div><p class="tiny">${aT('Aún no hay registros para calcular tu semana.')}</p></div>`;
   const se=fxSeries(s.lunes),bat=s.bateria||{},fc=c.fechasChequeo||{};
   const t3=[`<button type="button" data-fxsem="vol"><b>${se?fxPct(se.pct):'—'}</b><small>${aT('series')}</small><i>${aT('ver mapa ›')}</i></button>`,
-    `<button type="button" data-fxsem="ton"><b>${fxTon(s.pesas.tonelaje)}</b><small>${aT('tonelaje')}</small><i>${aT('ver ›')}</i></button>`,
+    `<button type="button" data-fxsem="ton"><b>${typeof aftTonPri==='function'?aftTonPri(s.pesas.tonelaje,fxTon):fxTon(s.pesas.tonelaje)}</b><small>${typeof aftTonSec==='function'&&aftTonSec(s.pesas.tonelaje,fxTon)?aftTonSec(s.pesas.tonelaje,fxTon)+' · ':''}${aT('tonelaje')}</small><i>${aT('ver ›')}</i></button>`,
     ag?'':`<button type="button" data-fxsem="bat"><b>🔋 ${(()=>{const br=fxBatReal();return br&&br.v!=null?br.v+' %':'—'})()}</b><small>${aT('batería')}</small><i>${aT('ver ›')}</i></button>`];
   return`<div class="card fx-res"${aDir()}><div class="sect">${aT('Resumen semanal')}</div><div class="sem3">${t3.join('')}</div>
   <button type="button" class="fx-mas" data-fxsem="cum">📊 ${aT('Ver mi semana completa')} ›</button>${fxChqLinea(fc)}</div>`}
@@ -7047,11 +7048,11 @@ function fxHoja(foco){
     const cf=c.confiabilidad||{};
     if(cf.total){h+=`<section id="fx-conf"><h3>✅ ${aT('Confiabilidad de tu registro')}</h3>${fxFila(aT('Nivel'),aT('{a} de {t} registros a tiempo o adelantados',{a:(cf.aTiempo||0)+(cf.adelantados||0)+(cf.recuperados||0),t:cf.total}),esc(aT(FX_NIV[cf.nivel]||'Media')))}${cf.atrasados?`<p class="tiny">${aT('Registros atrasados en el periodo: {n}. Registrar el mismo día me permite analizar tus datos con precisión.',{n:cf.atrasados})}</p>`:''}</section>`}
     const lg=ce&&ce.logros;if(lg&&lg.puntos!=null){h+=`<section id="fx-log"><h3>🏆 ${aT('Mis logros de la semana pasada')}</h3><div class="fx-med">${Object.keys(FX_AREA).filter(k=>lg[k]!=='sin_asignar').map(k=>`<div><span>${FX_MED[lg[k]]||'▫️'}</span><small>${aT(FX_AREA[k])}</small></div>`).join('')}</div><div class="fx-tot">${aT('Puntos')}: <b>${lg.puntos}</b></div></section>`}}
-  if(s.pesas){const P=s.pesas;h+=`<section id="fx-ton"><h3>🏋️ ${aT('Tonelaje de tu semana')}</h3>${fxFila(aT('Tonelaje'),aT('{n} series efectivas',{n:P.seriesEf||0}),fxTon(P.tonelaje))}<p class="tiny">${aT('Tendencia')}: ${aT(FX_TEND[P.tendencia]||'sin registro')}</p></section>`}
+  if(s.pesas){const P=s.pesas;h+=`<section id="fx-ton"><h3>🏋️ ${aT('Tonelaje de tu semana')}</h3>${fxFila(aT('Tonelaje'),aT('{n} series efectivas',{n:P.seriesEf||0})+(typeof aftTonSec==='function'&&aftTonSec(P.tonelaje,fxTon)?' · '+aftTonSec(P.tonelaje,fxTon):''),typeof aftTonPri==='function'?aftTonPri(P.tonelaje,fxTon):fxTon(P.tonelaje))}<p class="tiny">${aT('Tendencia')}: ${(!s.cerrada&&/^(baja|igual|paseo)$/.test(P.tendencia||''))?aT('semana en curso'):aT(FX_TEND[P.tendencia]||'sin registro')}</p></section>`}
   const M=s.lunes&&c.mapaVolumen?c.mapaVolumen[s.lunes]:null;
-  h+=`<section id="fx-vol"><h3>🗺️ ${aT('Mapa de volumen de tu semana')}</h3>${M&&Object.keys(M).length?`<div class="fx-vol">${Object.keys(M).sort((a,b)=>(M[b].prog||0)-(M[a].prog||0)).map(k=>{const v=M[k];return`<div class="fx-g"><span>${esc(aT(FX_GR[k]||k))}</span><div class="fx-bar"><i style="width:${Math.min(100,v.pct||0)}%;background:${FX_COL[v.color]||'#8AA'}"></i></div><small>${aNum(v.hechas,1)} / ${aNum(v.prog,1)} · ${fxPct(v.pct)}</small></div>`}).join('')}</div><p class="tiny">${aT('Series hechas contra las programadas por grupo muscular.')}</p>`:`<p class="tiny">${aT('Aparece cuando registras tus entrenamientos de esta semana.')}</p>`}</section>`;
+  h+=`<section id="fx-vol"><h3>🗺️ ${aT('Mapa de volumen de tu semana')}</h3>${M&&Object.keys(M).length?`<div class="fx-vol">${Object.keys(M).sort((a,b)=>(M[b].prog||0)-(M[a].prog||0)).map(k=>{const v=M[k];return`<div class="fx-g"><span>${esc(aT(FX_GR[k]||k))}</span><div class="fx-bar"><i style="width:${Math.min(100,v.pct||0)}%;background:${FX_COL[v.color]||'#8AA'}"></i></div><small>${aNum(v.hechas,1)} / ${aNum(v.prog,1)} · ${fxPct(v.pct)}${v.ton>0?' · 🏋️ '+(typeof aftTonPri==='function'?aftTonPri(v.ton,fxTon)+' ('+aftTonSec(v.ton,fxTon)+')':fxTon(v.ton)):''}</small></div>`}).join('')}</div><p class="tiny">${aT('Series hechas contra las programadas por grupo muscular.')}</p>`:`<p class="tiny">${aT('Aparece cuando registras tus entrenamientos de esta semana.')}</p>`}</section>`;
   const PR=(c.progresiones||[]).filter(x=>x.siguiente).slice(-8).reverse();
-  if(PR.length)h+=`<section id="fx-prog"><h3>📈 ${aT('Tus siguientes progresiones')}</h3>${PR.map(x=>`<div class="fx-f"><span>${aftEjNomHTML({n:x.n},esc)}</span><b>${esc(fxPropTxt(x.siguiente))}</b><small>${aT('serie {s} · última vez {kg} kg',{s:x.siguiente.serie,kg:aNum(x.siguiente.kg,1)})}</small></div>`).join('')}</section>`;
+  if(PR.length)h+=`<section id="fx-prog"><h3>📈 ${aT('Tus siguientes progresiones')}</h3>${PR.map(x=>`<div class="fx-f"><span>${aftEjNomHTML({n:x.n},esc)}</span><b>${esc((typeof aftUHTxt==='function'?aftUHTxt:(t=>t))(fxPropTxt(x.siguiente),(typeof aftUHu==='function'&&aftUHu(x.n))||(typeof aftUPref==='function'?aftUPref():'kg')))}</b><small>${(typeof aftUHTxt==='function'?aftUHTxt:(t=>t))(aT('serie {s} · última vez {kg} kg',{s:x.siguiente.serie,kg:aNum(x.siguiente.kg,1)}),(typeof aftUHu==='function'&&aftUHu(x.n))||(typeof aftUPref==='function'?aftUPref():'kg'))}</small></div>`).join('')}</section>`;
   if(fc.proximo)h+=`<section id="fx-chq"><h3>📋 ${aT('Tu chequeo')}</h3>${fxChqLinea(fc)}${fc.semanaDelPeriodo&&fc.semanasPeriodo?`<p class="tiny">${aT('Semana {n} de {t} del periodo',{n:Math.min(fc.semanaDelPeriodo,fc.semanasPeriodo),t:fc.semanasPeriodo})}</p>`:''}</section>`;
   const b=avzHoja('📊 '+aT('Mi semana'),h,'fxsem');b.classList.add('fx-hoja');
   if(foco){const sec=b.querySelector('#fx-'+foco);if(sec)setTimeout(()=>sec.scrollIntoView({block:'start'}),30)}}
@@ -7264,12 +7265,12 @@ if(rlReal()){
    La app madre lo pinta con SUS pantallas de siempre (chips del encabezado, Entreno, mapa, tonelaje). Se manda al cargar y en cada guardado. ---------- */
 if(rlReal()&&window.parent!==window){
   function vmEnviar(){try{const c=AFT.calc;if(!c)return;const per=c.periodo||{},hoy=(AFT.fechas||[])[HOY]||'';
-    const S=(c.semanas||[]).slice(-12).map(s=>({lunes:s.lunes,domingo:s.domingo,cerrada:s.cerrada,pesas:s.pesas&&{hechas:s.pesas.hechas,exigibles:s.pesas.exigibles,programadas:s.pesas.programadas,tonelaje:s.pesas.tonelaje,seriesEf:s.pesas.seriesEf,tendencia:s.pesas.tendencia,faltas:s.pesas.faltas},
+    const S=(c.semanas||[]).filter(s=>!hoy||!s.lunes||s.lunes<=hoy).slice(-12).map(s=>({lunes:s.lunes,domingo:s.domingo,cerrada:s.cerrada,pesas:s.pesas&&{hechas:s.pesas.hechas,exigibles:s.pesas.exigibles,programadas:s.pesas.programadas,tonelaje:s.pesas.tonelaje,seriesEf:s.pesas.seriesEf,tendencia:s.pesas.tendencia,faltas:s.pesas.faltas},
       cardio:s.cardio&&{hechas:s.cardio.hechas,exigibles:s.cardio.exigibles,min:s.cardio.min,kcal:s.cardio.kcal,fcProm:s.cardio.fcProm},pasos:s.pasos&&{promConDato:s.pasos.promConDato,promTodos:s.pasos.promTodos,meta:s.pasos.meta,diasConDato:s.pasos.diasConDato,dias:s.pasos.dias,diasMeta:s.pasos.diasMeta}}));
     const fal=[];(c.dias||[]).forEach(d=>{if(!d||!d.fecha||(per.desde&&d.fecha<per.desde)||d.fecha>hoy)return;(d.tareas||[]).forEach(t=>{if(t&&t.tipo==='pesas'&&t.estado==='falta')fal.push(d.fecha)})});
     const MV=c.mapaVolumen||{},ks=Object.keys(MV).sort();
     parent.postMessage({ft:'calcVivo',origen:'mi-plan',nip:AFT.nip,planId:AFT.planId||null,hoy,periodo:{desde:per.desde||null,hasta:per.hasta||null},pinocho:c.pinocho||null,faltas:fal,mapa:ks.length?{lunes:ks[ks.length-1],grupos:MV[ks[ks.length-1]]}:null,
-      mujer:/^m|mujer|fem/i.test(String((AFT.alumno||{}).sexo||(AFT.alumno||{}).genero||'')),semanas:S},'*')}catch(e){console.warn('vivo madre',e)}}
+      uPref:(typeof aftUPref==='function'?aftUPref():'kg'),mujer:/^m|mujer|fem/i.test(String((AFT.alumno||{}).sexo||(AFT.alumno||{}).genero||'')),semanas:S},'*')}catch(e){console.warn('vivo madre',e)}}
   document.addEventListener('aft:calc',()=>setTimeout(vmEnviar,0));setTimeout(vmEnviar,0);
   window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source===window.parent&&d.ft==='pideVivo')vmEnviar()});
 }
@@ -7622,6 +7623,17 @@ function aftUHGuardar(c, u, alListo) {
   if (alListo) alListo();
   return aftPatch('aft/alumnos/' + AFT.nip + '/unidadHist/' + c, o).catch(function (er) { console.warn('UNIDAD-HIST', er); });
 }
+/* TON-LB-1221 (Noé 21 dic): el tonelaje se muestra en kilos y en libras; primero la unidad que más usa el alumno
+   (la de la mayoría de sus series con peso de las últimas 4 semanas). Solo cambia cómo se muestra; el cálculo sigue en kg. */
+function aftUPref() {
+  try { if (!window.AFT || !AFT.registros) return 'kg'; var lim = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10), lb = 0, kg = 0;
+    Object.keys(AFT.registros).forEach(function (f) { if (f < lim) return; var e = (AFT.registros[f] || {}).entreno; if (!e || !e.ej) return;
+      Object.keys(e.ej).forEach(function (i) { var ej = e.ej[i]; if (!ej || !ej.sets) return; (Array.isArray(ej.sets) ? ej.sets : Object.values(ej.sets)).forEach(function (z) { if (!z || !(+z.peso_kg > 0)) return; if (z.u === 'lb') lb++; else kg++; }); }); });
+    return lb > kg ? 'lb' : 'kg'; } catch (e) { return 'kg'; } }
+function aftLbTxt(kg) { var loc = (document.documentElement.lang || 'es-MX'); if (/^es$/i.test(loc)) loc = 'es-MX'; try { return Math.round(Math.round(kg) * AFT_LB_UH).toLocaleString(loc) + ' lb'; } catch (e) { return Math.round(Math.round(kg) * AFT_LB_UH) + ' lb'; } }
+function aftKgTxt(kg) { try { return Math.round(kg).toLocaleString('es-MX') + ' kg'; } catch (e) { return Math.round(kg) + ' kg'; } }
+function aftTonPri(kg, fmt) { if (kg == null || isNaN(kg)) return fmt(kg); return aftUPref() === 'lb' ? aftLbTxt(kg) : aftKgTxt(kg); }
+function aftTonSec(kg, fmt) { if (kg == null || isNaN(kg)) return ''; return aftUPref() === 'lb' ? aftKgTxt(kg) : aftLbTxt(kg); }
 </script>
 <script id="dia-auto-1221">
 /* DIA-AUTO-1221: si la app se quedó abierta y cambia el día (medianoche), se recarga sola para que
