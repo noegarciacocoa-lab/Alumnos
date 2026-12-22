@@ -4695,14 +4695,26 @@ function aftDia(k) {
 /* RETO-TEAM-1220: en las fechas del reto de un alumno de coaching que compite: 'int' (fotos, peso y medidas, video) o 'final' (además formulario de cierre) */
 function aftRetoDia(f) { var r = (AFT.alumno || {}).reto; if (!r || typeof r !== 'object' || !r.conCoaching) return ''; if (f === r.final) return 'final'; var L = Array.isArray(r.chequeosReto) ? r.chequeosReto : Object.values(r.chequeosReto || {}); if (L.indexOf(f) >= 0 || (r.inicio && r.inicio.fecha === f)) return 'int'; return ''; }
 /* Historial real de un ejercicio (por nombre) desde los registros: [{f, kg, reps, rir, sets}] más reciente primero */
+/* HIST-PLANES-1222 (Noé 22 dic, Maru 6706 «no me aparecen los pesos del bimestre pasado»): cada registro se lee con la rutina del plan
+   de ESE día (agenda/<f>.plan → aft/planes), no solo con el plan vigente; antes, al cambiar de plan, los pesos anteriores no salían.
+   El nombre del ejercicio se compara sin acentos, mayúsculas ni espacios de más («Extensión de rodillas» = «extension de rodillas»). */
+function aftNomEj(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+function aftRutDe(f, rid) { var P = AFT.planes || {}, a = (AFT.agenda || {})[f] || {}, x = null;
+  if (a.plan && P[a.plan] && (P[a.plan].rutinas || {})[rid]) x = P[a.plan].rutinas[rid];
+  if (!x) Object.keys(P).some(function (k) { var p = P[k] || {}; if ((p.rutinas || {})[rid] && p.desde && p.desde <= f && (!p.hasta || p.hasta >= f)) { x = p.rutinas[rid]; return true; } return false; });
+  if (!x && AFT.RIDX[rid] != null) return AFT.RUT[AFT.RIDX[rid]];
+  if (!x) Object.keys(P).some(function (k) { var p = P[k] || {}; if ((p.rutinas || {})[rid]) { x = p.rutinas[rid]; return true; } return false; });
+  return x ? {n: x.n, e: x.e || [], rid: rid} : null; }
 function aftHist(nombre) {
-  var out = [], fs = Object.keys(AFT.registros).sort().reverse(), n0 = String(nombre || '').toLowerCase();
+  var out = [], fs = Object.keys(AFT.registros).sort().reverse(), n0 = aftNomEj(nombre);
   fs.forEach(function (f) {
     var e = (AFT.registros[f] || {}).entreno; if (!e || !e.hecho) return;
-    var rut = AFT.RUT[AFT.RIDX[e.rid]]; if (!rut) return;
-    var i = 0; rut.e.forEach(function (x) { if (x.b) return; var ej = (e.ej || {})[String(i)]; if (String(x.n || '').toLowerCase() === n0 && ej && ej.sets && ej.sets.length) {
+    var rut = aftRutDe(f, e.rid), L = [];
+    if (rut) { var i0 = 0; rut.e.forEach(function (x) { if (x.b) return; L.push([x.n, (e.ej || {})[String(i0)]]); i0++; }); }
+    else Object.keys(e.ej || {}).forEach(function (q) { var y = e.ej[q]; if (y && y.n) L.push([y.n, y]); });
+    L.forEach(function (par) { var ej = par[1]; if (aftNomEj(par[0]) === n0 && ej && ej.sets && ej.sets.length) {
       var s = ej.sets.map(function (z) { return {kg: +z.peso_kg || 0, reps: z.tipo === 'tiempo' ? (+z.seg || 0) : (+z.reps || 0)}; }); var top = s.reduce(function (m, z) { return z.kg > m.kg || (z.kg === m.kg && z.reps > m.reps) ? z : m; }, s[0]);
-      out.push({f: new Date(f + 'T12:00:00').toLocaleDateString('es-MX', {day: 'numeric', month: 'short'}), kg: top.kg, reps: top.reps, rir: String((ej.sets[0] || {}).rir || ''), sets: s}); } i++; });
+      out.push({f: new Date(f + 'T12:00:00').toLocaleDateString('es-MX', {day: 'numeric', month: 'short'}), kg: top.kg, reps: top.reps, rir: String((ej.sets[0] || {}).rir || ''), sets: s}); } });
   });
   return out;
 }

@@ -979,7 +979,9 @@ window.addEventListener('resize',function(){var a=window.innerWidth<=860;if(a!==
 function arrancar(){document.querySelectorAll('img.lg').forEach(function(i){i.src=LOGO});cargar()}
 
 /* ===== Inicio y Clientes ===== */
-function planDe(nip,f){var P=S.planes[nip]||{},r=null;Object.keys(P).forEach(function(k){var x=P[k];if(x&&x.desde<=f&&(!x.hasta||x.hasta>=f))r=Object.assign({id:k},x)});return r}
+/* PLAN-AGENDA-1222 (Noé 22 dic, Maru 6706): con varios planes encimados en las mismas fechas se tomaba el último por orden de nombre
+   (p. ej. hz20261102 en vez de hz20261031_d2) y la tarea salía con 0 % y sin ejercicios. Ahora manda el plan que marca la agenda de ese día. */
+function planDe(nip,f){var P=S.planes[nip]||{},r=null,ag0=((S.ag||{})[nip]||{})[f];if(ag0&&ag0.plan&&P[ag0.plan])return Object.assign({id:ag0.plan},P[ag0.plan]);Object.keys(P).forEach(function(k){var x=P[k];if(x&&x.desde<=f&&(!x.hasta||x.hasta>=f))r=Object.assign({id:k},x)});return r}
 function semPlan(nip){var p=planDe(nip,hoy());if(!p)return null;var n=Math.floor((new Date(hoy())-new Date(p.desde))/(7*864e5))+1,t=Math.round((new Date(p.hasta)-new Date(p.desde))/(7*864e5)+1/7);return {n:Math.max(1,n),t:t||8,p:p}}
 function ptc(v){return v==null?'<span class="p p-g">—</span>':'<span class="p '+pc(v)+'">'+v+'%</span>'}
 function feed(){var o=[];Object.keys(S.r30).forEach(function(nip){var a=S.A[nip]||{};if(a.estado==='baja')return;var rg=S.r30[nip].rg||{};
