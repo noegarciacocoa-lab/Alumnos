@@ -12762,5 +12762,57 @@ function chqvSeccion(nip) {
   document.head.appendChild(st);
 })();
 </script>
+<script>
+/* VIGIA-ESTADO-1222 (Noé 22 dic): estado de mis revisiones automáticas siempre visible arriba del Coach.
+   🟢 última revisión hace ≤45 min · 🟡 45–90 min · 🔴 más de 90 min (y aviso con qué revisar). Toca el indicador para ver el detalle.
+   Los vigías (:07 y :37) dejan la hora en aft/coach/vigia/ultimaCorrida; aquí solo se lee. */
+(function () {
+  var VERDE = 45 * 60 * 1000, ROJO = 90 * 60 * 1000, ult = null, listo = false, abierto = false;
+  var C = {ok: ['#e6f6ea', '#135c2a', '#8fd1a3', '🟢'], am: ['#fff4d6', '#5c3b00', '#e8b84a', '🟡'], ro: ['#fde8e8', '#8a1c1c', '#f1a3a3', '🔴'], nd: ['#eef0f2', '#3d4247', '#c9ced3', '⚪']};
+  function hora(d) { return d.toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Mexico_City'}); }
+  function dia(d) { return d.toLocaleDateString('es-MX', {day: 'numeric', month: 'short', timeZone: 'America/Mexico_City'}); }
+  function hace(ms) { var m = Math.max(0, Math.round(ms / 60000)); if (m < 60) return m + ' min'; var h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + r + ' min' : ''); }
+  function estado() { if (!ult) return 'nd'; var x = Date.now() - ult; return x <= VERDE ? 'ok' : x <= ROJO ? 'am' : 'ro'; }
+  function cuando() { var d = new Date(ult); return hora(d) + (dia(d) !== dia(new Date()) ? ' del ' + dia(d) : ''); }
+  function detalle() {
+    var e = estado();
+    if (e === 'nd') return 'Todavía no tengo registro de mis revisiones automáticas.';
+    var base = 'Mi última revisión automática fue a las ' + cuando() + ' (hace ' + hace(Date.now() - ult) + '). Reviso cada 30 minutos (a las :07 y :37 de cada hora).';
+    if (e === 'ok') return '✅ Todo en orden: tu computadora, internet, Claude, Chrome y tu sesión del Coach funcionan. ' + base;
+    if (e === 'am') return '🟡 Se saltó una revisión. ' + base + ' Si en la siguiente no vuelve a verde, revisa que tu computadora esté prendida y conectada a internet, con Claude y Chrome abiertos.';
+    return '⚠️ Mis revisiones automáticas no corren desde las ' + cuando() + ' (hace ' + hace(Date.now() - ult) + '). Revisa que tu computadora esté prendida y conectada a internet, con Claude y Chrome abiertos. En cuanto vuelvan, me pongo al día solo.';
+  }
+  function pill(host, corto) {
+    if (!host) return;
+    var p = host.querySelector('.aftVigiaPill');
+    if (!p) { p = document.createElement('button'); p.type = 'button'; p.className = 'aftVigiaPill'; p.addEventListener('click', function () { abierto = !abierto; pinta(); }); host.insertBefore(p, host.firstChild); }
+    var e = estado(), c = C[e], d = Date.now() - (ult || 0);
+    p.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;margin-right:8px;border-radius:999px;font-weight:600;font-size:12px;line-height:1.2;font-family:inherit;white-space:nowrap;cursor:pointer;background:' + c[0] + ';color:' + c[1] + ';border:1px solid ' + c[2];
+    p.textContent = c[3] + ' ' + (e === 'nd' ? (corto ? 'Claude' : 'Claude: sin dato') : e === 'ok' ? (corto ? cuando() : 'Claude en línea · ' + cuando()) : e === 'am' ? (corto ? 'hace ' + hace(d) : 'Claude · hace ' + hace(d)) : (corto ? 'sin revisar' : 'Claude sin revisar · ' + cuando()));
+    p.title = detalle(); p.setAttribute('aria-label', detalle()); p.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+  }
+  function banda() {
+    var app = document.getElementById('app'); if (!app || !app.parentNode) return;
+    var e = estado(), b = document.getElementById('aftVigiaAviso');
+    if (!(e === 'ro' || abierto)) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'aftVigiaAviso'; app.parentNode.insertBefore(b, app); }
+    b.setAttribute('role', e === 'ro' ? 'alert' : 'status');
+    var c = C[e];
+    b.style.cssText = 'margin:10px auto;width:calc(100% - 24px);box-sizing:border-box;max-width:1100px;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.4;background:' + c[0] + ';color:' + c[1] + ';border:1px solid ' + c[2];
+    b.textContent = detalle();
+  }
+  function pinta() { if (!listo) return; pill(document.querySelector('header.hz .hz-der'), false); pill(document.querySelector('header.hm .hm-der'), true); banda(); }
+  async function revisa() {
+    try {
+      if (typeof get !== 'function') return;
+      var v = await get('aft/coach/vigia/ultimaCorrida');
+      ult = Date.parse(v || '') || null; listo = true; pinta();
+    } catch (e) {}
+  }
+  setTimeout(revisa, 5000); setTimeout(revisa, 15000); setInterval(revisa, 5 * 60 * 1000); setInterval(pinta, 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) revisa(); });
+  window.aftVigiaRevisa = revisa;
+})();
+</script>
 </body>
 </html>
