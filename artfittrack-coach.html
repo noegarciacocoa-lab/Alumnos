@@ -11983,13 +11983,18 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
    (fittrack_ingreso/_inscripciones), para darlos de alta y ponerlos en el Panel de chequeos › Nuevos ingresos en cuanto entreguen
    formulario, fotos, peso y medidas. «Ya lo atendí» → aft/coach/ingresosVistos/<nip>.atendido. */
 (function(){
-  var PRUEBA={'9054':1,'7780':1,'7781':1,'9999':1}, INS=null, cargando=0;
-  function carga(){ if(cargando) return; cargando=1; get('fittrack_ingreso/_inscripciones').then(function(x){ INS=x||{}; cargando=0; if((S.v==='manager'||S.v==='clientes')&&!S.sel) pinta(); }).catch(function(){ INS={}; cargando=0; }); }
-  function lista(){ var V=(S.C&&S.C.ingresosVistos)||{}; return Object.keys(INS||{}).filter(function(n){ return /^\d{4}$/.test(n)&&!PRUEBA[n]&&!(V[n]&&V[n].atendido); }).map(function(n){ var x=INS[n]||{},d=x.datos||{}; return {nip:n,nombre:((d.nombres||d.nombre||'')+' '+(d.apellidos||'')).trim()||('NIP '+n),pago:(x.pago||{}).estado||'sin pago',alta:!!(S.A&&S.A[n]),en:x.creado||x.en||''}; }); }
+  var PRUEBA={'9054':1,'7780':1,'7781':1,'9999':1}, INS=null, cargando=0, TR={};
+  /* REGALO-MANAGER-1223 (Noé 23 dic): si entró con tarjeta de regalo (pago.metodo 'regalo'), se ve la tarjeta y si coincide con
+     aft/coach/tarjetas_regalo/<folio> (código, que no esté usada por otro NIP ni cancelada). */
+  function regaloTag(x){ var g=x.pg||{}; if(g.metodo!=='regalo') return ''; var R=(TR||{})[g.folio]||null, ok=!!R&&String(R.codigo||'').toUpperCase()===String(g.codigo||'').toUpperCase();
+    var est=!R?'⚠ No está en el registro':!ok?'⚠ El código no coincide':R.estado==='cancelada'?'⚠ Cancelada':(R.estado==='canjeada'&&String(R.nip||'')!==String(x.nip))?'⚠ Ya la usó el NIP '+esc(R.nip||''):R.estado==='canjeada'?'✓ Canjeada':'✓ Coincide con el registro', bien=/^✓/.test(est);
+    return '<span class="p '+(bien?'p-ok':'p-red')+'">🎁 Tarjeta de regalo '+esc(g.folio||'')+(g.periodos?' · '+esc(g.periodos)+' periodos':'')+'</span><span class="p '+(bien?'p-ok':'p-red')+'">'+est+'</span>'; }
+  function carga(){ if(cargando) return; cargando=1; Promise.all([get('fittrack_ingreso/_inscripciones'),get('aft/coach/tarjetas_regalo').catch(function(){return null;})]).then(function(r){ var x=r[0]; TR=r[1]||{}; INS=x||{}; cargando=0; if((S.v==='manager'||S.v==='clientes')&&!S.sel) pinta(); }).catch(function(){ INS={}; cargando=0; }); }
+  function lista(){ var V=(S.C&&S.C.ingresosVistos)||{}; return Object.keys(INS||{}).filter(function(n){ return /^\d{4}$/.test(n)&&!PRUEBA[n]&&!(V[n]&&V[n].atendido); }).map(function(n){ var x=INS[n]||{},d=x.datos||{}; return {nip:n,nombre:((d.nombres||d.nombre||'')+' '+(d.apellidos||'')).trim()||('NIP '+n),pago:(x.pago||{}).estado||'sin pago',pg:x.pago||{},alta:!!(S.A&&S.A[n]),en:x.creado||x.en||''}; }); }
   function pinta(){ try{ var m=document.getElementById('app')||document.getElementById('main'); if(!m||!((S.v==='manager'||S.v==='clientes')||S.v==='clientes')||S.sel) return; var v=document.getElementById('ingNuevos'); if(v) v.remove(); if(INS===null){ carga(); return; } var L=lista(); if(!L.length) return;
     var d=document.createElement('div'); d.id='ingNuevos'; d.className='card'; d.style.cssText='border:2px solid #E8920A;background:#FFF8EC;margin-bottom:12px';
     d.innerHTML='<h3 style="margin:0 0 6px">🆕 '+L.length+' alumno'+(L.length>1?'s':'')+' nuevo'+(L.length>1?'s':'')+' por la página y el test de ingreso</h3><div class="tiny" style="margin-bottom:8px">Darlos de alta y ponerlos en el <b>Panel de chequeos › Nuevos ingresos</b> en cuanto entreguen formulario, fotos, peso y medidas, para prepararles su plan.</div>'+
-      L.map(function(x){ return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid #F1DDB8"><b style="flex:1;min-width:160px">'+esc(x.nombre)+' <span class="tiny">· NIP '+esc(x.nip)+'</span></b><span class="p '+(/pagad|paid|confirm|ok/i.test(x.pago)?'p-ok':'p-am')+'">Pago: '+esc(x.pago)+'</span><span class="p '+(x.alta?'p-ok':'p-red')+'">'+(x.alta?'Ya está en ArtFitTrack':'Falta darlo de alta')+'</span><button class="btn sm gh" data-ingok="'+esc(x.nip)+'">✓ Ya lo atendí</button></div>'; }).join('')+
+      L.map(function(x){ return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid #F1DDB8"><b style="flex:1;min-width:160px">'+esc(x.nombre)+' <span class="tiny">· NIP '+esc(x.nip)+'</span></b>'+(regaloTag(x)||('<span class="p '+(/pagad|paid|confirm|ok/i.test(x.pago)?'p-ok':'p-am')+'">Pago: '+esc(x.pago)+'</span>'))+'<span class="p '+(x.alta?'p-ok':'p-red')+'">'+(x.alta?'Ya está en ArtFitTrack':'Falta darlo de alta')+'</span><button class="btn sm gh" data-ingok="'+esc(x.nip)+'">✓ Ya lo atendí</button></div>'; }).join('')+
       '<button class="btn sm" data-ingpanel style="margin-top:8px">Ir al Panel de chequeos</button>';
     var ph=m.querySelector('.ph'); if(ph&&ph.parentElement===m) ph.insertAdjacentElement('afterend',d); else m.insertBefore(d,m.firstChild); }catch(e){ console.warn('ingNuevos',e); } }
   try{ var _p=pintar; pintar=function(){ var r=_p.apply(this,arguments); pinta(); return r; }; }catch(e){}
@@ -12521,7 +12526,7 @@ function chqvSeccion(nip) {
     }) });
     if (X.ins) { var IV = (S.C && S.C.ingresosVistos) || {}; Object.keys(X.ins).forEach(function (n) { var x = X.ins[n] || {}, d = x.datos || {};
       if (!/^\d{4}$/.test(n) || PRUEBA[n] || (IV[n] && IV[n].atendido)) return;
-      o.push({ e: '🆕', t: 'Nuevo por el test: ' + ((((d.nombres || d.nombre || '') + ' ' + (d.apellidos || '')).trim()) || 'NIP ' + n), s: 'Pago: ' + ((x.pago || {}).estado || 'sin pago') + ' · darlo de alta y pasarlo al Panel de chequeos', ir: 'manager', k: 'i' + hash('ing|' + n) });
+      o.push({ e: '🆕', t: 'Nuevo por el test: ' + ((((d.nombres || d.nombre || '') + ' ' + (d.apellidos || '')).trim()) || 'NIP ' + n), s: ((x.pago || {}).metodo === 'regalo' ? '🎁 Tarjeta de regalo ' + ((x.pago || {}).folio || '') : 'Pago: ' + ((x.pago || {}).estado || 'sin pago')) + ' · darlo de alta y pasarlo al Panel de chequeos', ir: 'manager', k: 'i' + hash('ing|' + n) });
     }) }
     return o;
   }

@@ -6467,7 +6467,7 @@ function chqCargar(forzar) {
   ]).then(function (R) {
     CHQ.todos = R[0] || {}; CHQ.ev = R[1] || {}; var pr = R[2] || {}, pg = a.pago || {};
     CHQ.precio = {precio8: pg.precio8 != null ? pg.precio8 : (a.precio8 != null ? a.precio8 : pr.precio8), moneda: pg.moneda || a.moneda || pr.moneda || 'MXN',
-      tipo: pg.tipo || a.pagoTipo || pr.pagoTipo || '', sinCobro: !!(/^reto_/.test(chqTipoFecha()) || (a.chequeo || {}).tipo === 'ingreso' || pg.sinCobro || a.sinCobro || pr.sinCobro || (a.chequeo || {}).sinCobro || (a.chequeo || {}).tipo === 'inicio_reto')};   /* RETO-INICIO-1219: el inicio del reto no lleva pago (ya pagó su inscripción) */
+      tipo: pg.tipo || a.pagoTipo || pr.pagoTipo || '', sinCobro: !!(/^reto_/.test(chqTipoFecha()) || (a.chequeo || {}).tipo === 'ingreso' || pg.sinCobro || a.sinCobro || pr.sinCobro || (a.chequeo || {}).sinCobro || (a.chequeo || {}).tipo === 'inicio_reto' || chqRegaloCubre(a))};   /* RETO-INICIO-1219: el inicio del reto no lleva pago (ya pagó su inscripción) */
     if (chqRetoT()) { var fR = chqFecha(); if (fR && fR !== CHQ.fecha) CHQ.fecha = fR; }   /* RETO-TEAM-1220: con lo ya confirmado, pasa a la siguiente fecha */
     CHQ.doc = CHQ.fecha ? (CHQ.todos[CHQ.fecha] || {}) : null; if (CHQ.fecha) CHQ.todos[CHQ.fecha] = CHQ.doc;
     CHQ.cargado = true; chqSincHoy(); try { chqPACargar(); } catch (e) {} return CHQ;
@@ -6685,6 +6685,11 @@ function chqDGuardar() {
     .catch(function () { chqToast('No se pudo guardar, revisa tu conexión e intenta de nuevo'); });
 }
 if (!window.__chqDNacL) { window.__chqDNacL = 1; document.addEventListener('change', function (ev) { var t = ev.target; if (t && t.id === 'chqd_nac' && CHQ.datos && CHQ.paso === 'datos') { var m0 = chqDMenor(CHQ.datos); chqDLeer(); if (chqDMenor(CHQ.datos) !== m0) chqPintar(); } }, true); }
+/* REGALO-PERIODOS-1223 (Noé 23 dic, tarjetas de regalo): aft/alumnos/<nip>/regalo = {folio, periodos, desde:'AAAA-MM-DD'} (lo pone Claude
+   al darla de alta). La tarjeta paga los primeros «periodos» × 8 semanas: no se pide renovación en los chequeos que caen antes de que se
+   acaben (1 semana de margen por si se mueve la fecha). Con 2 periodos: el chequeo de la semana 8 no cobra; el de la semana 16 sí. */
+function chqRegaloCubre(a) { try { var g = (a || {}).regalo, f = chqFecha(); if (!g || !/^\d{4}-\d{2}-\d{2}$/.test(String(g.desde || '')) || !(+g.periodos >= 1) || !/^\d{4}-\d{2}-\d{2}$/.test(String(f || ''))) return false;
+  return Date.parse(f + 'T12:00:00Z') < Date.parse(g.desde + 'T12:00:00Z') + ((+g.periodos) * 56 - 7) * 86400000; } catch (e) { return false; } }
 function chqPagoTipo() { if (CHQ.pagoAlt) return CHQ.pagoAlt; var p = (CHQ.doc || {}).pago || {}; if (p.tipo) return p.tipo; return /suscrip/.test(chqN((CHQ.precio || {}).tipo)) ? 'suscripcion' : 'transferencia'; }
 function chqMonto() { var p = CHQ.precio || {}; return p.precio8 ? '$' + Number(p.precio8).toLocaleString('es-MX') + ' ' + (p.moneda || 'MXN') : ''; }
 
