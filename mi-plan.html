@@ -525,7 +525,7 @@ html, body { overscroll-behavior: none; }
 @media (prefers-reduced-motion:reduce){#rs .rest.fin .t{animation:none}}
 #rs dialog{border:0;padding:0;width:min(620px,100vw);max-height:92vh;border-radius:22px 22px 0 0;margin:auto auto 0;background:var(--sf);color:var(--ink)}
 #rs dialog::backdrop{background:rgba(7,30,35,.55)}
-#rs .hoja{padding:18px max(5vw,16px) calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
+#rs .hoja{padding:18px clamp(16px,5vw,28px) calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
 #rs .hoja h2{font-size:30px;font-weight:900}
 #rs .cerrar{justify-self:end;border:0;background:var(--sf2);color:var(--ink);border-radius:999px;min-height:40px;padding:0 14px;font:600 14px 'DM Sans',sans-serif;cursor:pointer}
 #rs .tabs{display:flex;gap:6px;overflow-x:auto}
