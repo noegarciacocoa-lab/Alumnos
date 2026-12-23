@@ -13238,5 +13238,30 @@ function chqvSeccion(nip) {
   document.head.appendChild(st);
 })();
 </script>
+<script>
+/* BIT-FRESCA-1223 (recorrido 23 dic 6:47): la bitácora (aft/bitacora) se leía solo al abrir el Coach; lo que el alumno escribía después
+   no salía en su ficha hasta recargar. Ahora, al abrir «Bitácora y notas» y cada minuto mientras está abierta, se vuelve a leer la de
+   ese alumno (lo histórico con hist:true sigue en S.BH, como lo separa bitSepara). */
+(function () {
+  if (typeof fNotas2 !== 'function') return;
+  S._bitT = S._bitT || {};
+  function fresca(nip, forzar) {
+    if (!nip || !window.get) return;
+    var t = Date.now(); if (!forzar && t - (S._bitT[nip] || 0) < 30000) return; S._bitT[nip] = t;
+    get('aft/bitacora/' + nip).then(function (X) {
+      X = X && typeof X === 'object' ? X : {}; var N = {}, H = {};
+      Object.keys(X).forEach(function (id) { var x = X[id]; if (!x) return; if (x.hist) H[id] = x; else N[id] = x; });
+      S.B = S.B || {}; var antes = JSON.stringify(lista(S.B[nip]).map(function (x) { return [x.ts || x.en, x.texto || x.txt]; }).sort());
+      var ahora = JSON.stringify(Object.keys(N).map(function (k) { return [N[k].ts || N[k].en, N[k].texto || N[k].txt]; }).sort());
+      S.B[nip] = N; if (Object.keys(H).length) { S.BH = S.BH || {}; S.BH[nip] = H; }
+      if (antes !== ahora && S.sel === nip && S.ft === 'notas') pintar();
+    }).catch(function () {});
+  }
+  window.bitFresca = fresca;   // para pruebas
+  var _f = fNotas2;
+  fNotas2 = function (nip) { fresca(nip); return _f.apply(this, arguments); };
+  setInterval(function () { if (S.sel && S.ft === 'notas' && !document.hidden) fresca(S.sel, true); }, 60000);
+})();
+</script>
 </body>
 </html>
