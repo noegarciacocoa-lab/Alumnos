@@ -489,6 +489,16 @@
     }));
   }
   // cx (DIETA-REGLAS-1221) = {de: diaEntreno, rg: reglasDieta, f: fecha}; sin cx todas las comidas cuentan (como antes).
+  /* LIBRE-KCAL-1222: las kcal calculadas de la comida libre viven en registros/<f>/libreKcal/<i> (fuera de dieta); aquí pasan a
+     dieta.comidas.<i>.libreKcal, que dietaDia ya usa como energía de esa comida. Pendiente o no estimable → lo de esa comida del plan. */
+  function conLibreKcal(rd, LK) {
+    if (!LK || typeof LK !== 'object' || !esObj(rd)) return rd;   // Firebase devuelve las claves 0,1… como arreglo [null, …]
+    var com = g(rd, 'comidas'); if (!com || typeof com !== 'object') return rd;
+    var c2 = Array.isArray(com) ? com.slice() : Object.assign({}, com), hubo = false;
+    Object.keys(LK).forEach(function (i) { var e = LK[i], c = c2[i]; if (!esObj(e) || !esObj(c) || !T(g(c, 'libreTxt'))) return;
+      var kc = num(g(e, 'kcal')); if (g(e, 'estado') === 'calculado' && kc > 0) { c2[i] = Object.assign({}, c, { libreKcal: kc }); hubo = true; } });
+    return hubo ? Object.assign({}, rd, { comidas: c2 }) : rd;
+  }
   function dietaDia(Dt, r, ui, cx) {
     var com = or(g(r || {}, 'comidas'), {});
     var uic = or(g(or(g(ui, 'dieta'), {}), 'c'), {});
@@ -762,7 +772,7 @@
       var die = null;
       if (T(g(a, 'dieta'))) {
         var Dt = or(g(P, 'dieta'), {});
-        var rd = or(g(R, 'dieta'), {});
+        var rd = conLibreKcal(or(g(R, 'dieta'), {}), g(R, 'libreKcal'));   // LIBRE-KCAL-1222
         die = dietaDia(Dt, rd, ui, { de: diaEntreno(a, P), rg: reglasDieta(g(Dt, 'desc')), f: f });   // DIETA-REGLAS-1221
         die.kcalPlan = rnd(kcalPlan(Dt) - die._fuera);   // sin el pre/intra que ese día no se pide
         die.kcalPlanOmitidas = rnd(die._fuera);

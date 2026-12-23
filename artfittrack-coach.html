@@ -5269,6 +5269,16 @@ function compMedidas(M) {
     }));
   }
   // cx (DIETA-REGLAS-1221) = {de: diaEntreno, rg: reglasDieta, f: fecha}; sin cx todas las comidas cuentan (como antes).
+  /* LIBRE-KCAL-1222: las kcal calculadas de la comida libre viven en registros/<f>/libreKcal/<i> (fuera de dieta); aquí pasan a
+     dieta.comidas.<i>.libreKcal, que dietaDia ya usa como energía de esa comida. Pendiente o no estimable → lo de esa comida del plan. */
+  function conLibreKcal(rd, LK) {
+    if (!LK || typeof LK !== 'object' || !esObj(rd)) return rd;   // Firebase devuelve las claves 0,1… como arreglo [null, …]
+    var com = g(rd, 'comidas'); if (!com || typeof com !== 'object') return rd;
+    var c2 = Array.isArray(com) ? com.slice() : Object.assign({}, com), hubo = false;
+    Object.keys(LK).forEach(function (i) { var e = LK[i], c = c2[i]; if (!esObj(e) || !esObj(c) || !T(g(c, 'libreTxt'))) return;
+      var kc = num(g(e, 'kcal')); if (g(e, 'estado') === 'calculado' && kc > 0) { c2[i] = Object.assign({}, c, { libreKcal: kc }); hubo = true; } });
+    return hubo ? Object.assign({}, rd, { comidas: c2 }) : rd;
+  }
   function dietaDia(Dt, r, ui, cx) {
     var com = or(g(r || {}, 'comidas'), {});
     var uic = or(g(or(g(ui, 'dieta'), {}), 'c'), {});
@@ -5542,7 +5552,7 @@ function compMedidas(M) {
       var die = null;
       if (T(g(a, 'dieta'))) {
         var Dt = or(g(P, 'dieta'), {});
-        var rd = or(g(R, 'dieta'), {});
+        var rd = conLibreKcal(or(g(R, 'dieta'), {}), g(R, 'libreKcal'));   // LIBRE-KCAL-1222
         die = dietaDia(Dt, rd, ui, { de: diaEntreno(a, P), rg: reglasDieta(g(Dt, 'desc')), f: f });   // DIETA-REGLAS-1221
         die.kcalPlan = rnd(kcalPlan(Dt) - die._fuera);   // sin el pre/intra que ese día no se pide
         die.kcalPlanOmitidas = rnd(die._fuera);
@@ -11898,7 +11908,7 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   var NO = '<span style="flex:none;width:22px;height:22px;border-radius:50%;background:#EF4444;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">✕</span>';
   function fila(ic, nom, det, kc) { return '<div style="display:flex;align-items:center;gap:10px;font-size:14px;padding:3px 0">' + ic + '<span style="flex:1">' + nom + (det ? ' <span class="tiny">' + det + '</span>' : '') + '</span><span class="tiny" style="white-space:nowrap">' + kc + '</span></div>' }
   function html(nip, f) {
-    var P = planDe(nip, f) || plan(nip) || {}, D = P.dieta || {}, T = D.target || {}, r = (((S.rg || {})[nip] || {})[f] || {}).dieta || {};
+    var P = planDe(nip, f) || plan(nip) || {}, D = P.dieta || {}, T = D.target || {}, r = (((S.rg || {})[nip] || {})[f] || {}).dieta || {}, LK = ((((S.rg || {})[nip] || {})[f] || {}).libreKcal) || {};   // LIBRE-KCAL-1222
     var com = r.comidas || {}, h = '', tk = 0, tp = 0, tc = 0, tg = 0, hay = !!(r && Object.keys(r).length);
     /* DIETA-REGLAS-1221: misma regla del chequeo (AFTF.reglaComida) con la agenda de ese día; fk… = lo que ese día no se pide (sale de la meta) */
     var RG = null, fk = 0, fp = 0, fc = 0, fg = 0, desc = false;
@@ -11912,14 +11922,19 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
       var rgl = RG ? RG(c) : 'normal', compl = !!rr.libreTxt || (!rr.otra && op.length && ok >= op.length), fuera = rgl === 'omitida' && !compl, lib = !!rr.libreTxt;
       if (fuera) (ops[0] || []).forEach(function (x) { fk += x.kcalTot != null ? nm(x.kcalTot) : nm(x[3]); fp += nm(x.p); fc += nm(x.c); fg += nm(x.g); });
       h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + e2(c.nombre || ('Comida ' + (i + 1))) + (ops.length > 1 ? ' <span class="tiny">(Opción ' + (oi + 1) + ')</span>' : '') + (rgl === 'snack2' ? ' <span class="tiny" style="color:#0F766E">· Snack 2 (post-entreno en descanso)</span>' : '') + '</b><span class="tiny" style="' + (nada && !fuera ? 'color:#B42318' : fuera ? 'color:#0F766E' : '') + '">' + (fuera && nada ? '🌴 no se pide hoy (' + (desc ? 'descanso' : 'fin de semana, su plan') + ')' : lib ? '🍕 comida libre' + (rr.libreDe ? ' (la del ' + e2(window.libFechaCorta ? libFechaCorta(rr.libreDe) : rr.libreDe) + ' · ' + e2(String(rr.libreDeComida || 'cena').toLowerCase()) + ')' : '') + ' · cuenta como cumplida' : nada ? 'sin registrar' : ok + ' de ' + op.length + (rr.listo ? ' · Listo' : '') + (fuera ? ' · 🌴 no se pide hoy: no cuenta' : '')) + '</span></div>';
-      if (lib) (op || []).forEach(function (x) { tk += x.kcalTot != null ? nm(x.kcalTot) : nm(x[3]); tp += nm(x.p); tc += nm(x.c); tg += nm(x.g); });   // la comida libre vale lo de su comida del plan (= chequeo)
+      /* LIBRE-KCAL-1222 (Noé 22 dic «lo real»): la comida libre suma lo que se calculó de su foto/descripción; sin cálculo todavía, lo de su comida del plan */
+      var lk = lib ? (LK[String(i)] || LK[i] || null) : null, lkOk = !!(lk && lk.estado === 'calculado' && nm(lk.kcal) > 0), lkE = (lk && lk.estimado) || {}, libKC = '';
+      if (lib && lkOk) { var lm = lkE.macros || {}; tk += nm(lk.kcal); tp += nm(lm.proteina_g); tc += nm(lm.carbohidratos_g); tg += nm(lm.grasa_g);
+        libKC = '<div class="tiny" style="margin-top:4px;color:#0F766E">🔥 ≈ <b>' + Math.round(nm(lk.kcal)) + ' kcal</b>' + (lkE.kcalMin != null && lkE.kcalMax != null ? ' (' + Math.round(lkE.kcalMin) + '–' + Math.round(lkE.kcalMax) + ')' : '') + ' calculadas con ' + ({ 'foto+desc': 'su foto y descripción', foto: 'su foto', desc: 'su descripción' }[lk.fuente || lkE.fuente] || 'lo que registró') + ' · cuentan en el total del día, la batería y el chequeo</div>'; }
+      else if (lib) { (op || []).forEach(function (x) { tk += x.kcalTot != null ? nm(x.kcalTot) : nm(x[3]); tp += nm(x.p); tc += nm(x.c); tg += nm(x.g); });
+        libKC = '<div class="tiny" style="margin-top:4px;color:#9A5B00">' + (lk && lk.estado === 'no_estimable' ? '⚠️ No se pudieron calcular sus calorías' + (lk.motivo ? ': ' + e2(lk.motivo) : '') : lk ? '⏳ Calculando sus calorías…' : 'Sin cálculo de calorías todavía') + ' · mientras, cuenta lo de su comida del plan</div>'; }
       h += '<div style="margin-top:4px">' + ((lib || (fuera && nada)) ? [] : op).map(function (x, j) {
         var on = !!marc[String(j)], kc = x.kcalTot != null ? nm(x.kcalTot) : nm(x[3]);
         if (on) { tk += kc; tp += nm(x.p); tc += nm(x.c); tg += nm(x.g); }
         return fila(on ? OK : NO, e2(x.nombre || x[0] || ''), e2(n1(x.cant != null ? x.cant : x[1])) + ' ' + e2(x.u || x[2] || ''), kc ? Math.round(kc) + ' kcal' : '');
       }).join('') + '</div>';
       if (rr.otra) { var oo = (rr.otra && typeof rr.otra === 'object') ? rr.otra : {}, ok2 = nm(oo.kcal != null ? oo.kcal : rr.kcal), ot2 = oo.t || rr.otraTxt || rr.otraTexto || rr.texto; tk += ok2; h += '<div class="tiny" style="margin-top:4px;color:#9A5B00">🔄 Comió otra cosa (no cumple el plan)' + (ot2 ? ': «' + e2(ot2) + '»' : '') + (ok2 ? ' · ' + Math.round(ok2) + ' kcal' : (oo.estado === 'pendiente_kcal' ? ' · kcal calculándose' : '')) + (oo.foto && /^https:\/\/firebasestorage\.googleapis\.com\//.test(oo.foto.url || '') ? ' · <a href="' + e2(oo.foto.url) + '" target="_blank" rel="noopener">📷 foto</a>' : '') + '</div>'; }
-      if (rr.libreTxt) h += '<div class="tiny" style="margin-top:4px">🍕 Comida libre' + (rr.libreDe ? ' (la del ' + e2(window.libFechaCorta ? libFechaCorta(rr.libreDe) : rr.libreDe) + ', adelantada)' : '') + ' en lugar de esta comida: «' + e2(rr.libreTxt) + '»</div>' + (rr.libreFoto && /^https:\/\/firebasestorage\.googleapis\.com\//.test(rr.libreFoto.url || '') ? '<a href="' + e2(rr.libreFoto.url) + '" target="_blank" rel="noopener" title="Ver foto"><img src="' + e2(rr.libreFoto.url) + '" alt="Foto de la comida libre" loading="lazy" style="display:block;width:100%;max-width:220px;border-radius:10px;margin-top:6px"></a>' : '');
+      if (rr.libreTxt) h += '<div class="tiny" style="margin-top:4px">🍕 Comida libre' + (rr.libreDe ? ' (la del ' + e2(window.libFechaCorta ? libFechaCorta(rr.libreDe) : rr.libreDe) + ', adelantada)' : '') + ' en lugar de esta comida: «' + e2(rr.libreTxt) + '»</div>' + libKC + (rr.libreFoto && /^https:\/\/firebasestorage\.googleapis\.com\//.test(rr.libreFoto.url || '') ? '<a href="' + e2(rr.libreFoto.url) + '" target="_blank" rel="noopener" title="Ver foto"><img src="' + e2(rr.libreFoto.url) + '" alt="Foto de la comida libre" loading="lazy" style="display:block;width:100%;max-width:220px;border-radius:10px;margin-top:6px"></a>' : '');
       h += '</div>';
     });
     var ex = lista(r.extras).filter(Boolean);
@@ -12458,7 +12473,7 @@ function chqvSeccion(nip) {
   var PRUEBA = { '9054': 1, '7780': 1, '7781': 1, '9999': 1 };
   var RETO_INICIO = '2027-01-11';
   var EVT_NOE = { dolor: 1, comprobante: 1, chequeo_pago: 1, chequeo_enviado: 1, masivo: 1, mensaje: 1, mover: 1, modalidad: 1, pausa: 1, extension: 1, ingreso_completo: 1, no_realizado: 1 };
-  var EVT_NO = { extra_texto: 1, extra_foto: 1, otra_comida: 1, otra_cosa: 1, reloj: 1, placas: 1, placas_foto: 1, pila_foto: 1, cardio_foto: 1, prueba_reglas: 1,
+  var EVT_NO = { extra_texto: 1, extra_foto: 1, otra_comida: 1, libre_comida: 1, otra_cosa: 1, reloj: 1, placas: 1, placas_foto: 1, pila_foto: 1, cardio_foto: 1, prueba_reglas: 1,
     atrasado: 1, atrasados_repartidos: 1, bienvenida: 1, arranque: 1, edicion_noe: 1, solicitud_casa: 1, solicitud_viaje: 1,
     panel: 1, propuesta_eval: 1, rehacer: 1 };
   var X = { pagos: null, ins: null, chq: {}, camp: null, ult: 0 };
@@ -12825,6 +12840,35 @@ function chqvSeccion(nip) {
   window.aftVigiaRevisa = revisa;
 })();
 </script>
+<script>
+/* SALUD-1222 (Noé 22 dic 22:00 «si»): el vigía del servidor (función «salud», cada 30 min, sin tu computadora) deja
+   aft/coach/salud/estado = {revisado, ok, alertas:[{titulo, detalle, n, desde}]}. Si encontró algo (Stripe rechaza la llave,
+   fotos o extras sin respuesta, errores de las funciones) o si dejó de correr, sale una banda roja arriba del Coach. Solo lee. */
+(function () {
+  var est = null, cerrado = '';
+  function e3(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function hora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Mexico_City' }); }
+  function pinta() {
+    var app = document.getElementById('app'); if (!app || !app.parentNode) return;
+    var b = document.getElementById('aftSaludAviso'), viejo = est && est.revisado && Date.now() - Date.parse(est.revisado) > 75 * 60 * 1000;
+    var malo = est && (est.ok === false || viejo), firma = est ? (est.revisado || '') + (viejo ? 'v' : '') : '';
+    if (!malo || cerrado === firma) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'aftSaludAviso'; b.setAttribute('role', 'alert'); app.parentNode.insertBefore(b, app); }
+    b.style.cssText = 'margin:10px auto;width:calc(100% - 24px);box-sizing:border-box;max-width:1100px;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.45;background:#fde8e8;color:#8a1c1c;border:1px solid #f1a3a3';
+    var A = (est.alertas || []).slice(0, 6);
+    b.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><b>🔴 Vigía del servidor' + (viejo ? ': no ha revisado desde ' + e3(hora(est.revisado)) : ' · ' + e3(hora(est.revisado))) + '</b>' +
+      (viejo ? '<div>La revisión automática del servidor dejó de correr. Avísame en el chat.</div>' : '') +
+      A.map(function (a) { return '<div style="margin-top:4px">• <b>' + e3(a.titulo) + '</b>' + (a.detalle ? '<div class="tiny" style="color:#8a1c1c">' + e3(a.detalle) + '</div>' : '') + '</div>'; }).join('') +
+      '<div class="tiny" style="margin-top:6px;color:#8a1c1c">Escríbeme en el chat para que lo atienda.</div></div>' +
+      '<button type="button" aria-label="Ocultar" style="border:0;background:none;font-size:18px;cursor:pointer;color:#8a1c1c" data-salud-x>✕</button></div>';
+    var x = b.querySelector('[data-salud-x]'); if (x) x.onclick = function () { cerrado = firma; pinta(); };
+  }
+  async function revisa() { try { if (typeof get !== 'function') return; est = await get('aft/coach/salud/estado'); pinta(); } catch (e) {} }
+  setTimeout(revisa, 6000); setInterval(revisa, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) revisa(); });
+  window.aftSaludRevisa = revisa;
+})();
+</script>
 <style id="cel-1222">
 /* CEL-1222 · Coach en celular (Noé 22 dic 17:17): tarjetas claras, botones para el dedo, nada se sale de la pantalla y nada se quita.
    Todo vive dentro de @media (max-width:760px): en la computadora el Coach se ve igual que antes. */
@@ -13009,9 +13053,9 @@ function chqvSeccion(nip) {
 })();
 
 (function () {
-  var TIPO = { extra_foto: '📸 Extra con foto', extra_texto: '🍔 Extra', otra_comida: '🍽️ Comió otra cosa', otra_cosa: '🍽️ Comió otra cosa', placas_foto: '🏋️ Pila de placas', pila_foto: '🏋️ Pila de placas', placas: '🏋️ Pila de placas', pila: '🏋️ Pila de placas', libre: '🍕 Comida libre', libre_cambio: '🍕 Cambió o adelantó su comida libre' };
-  var GRUPO = { extra_foto: 'extra', extra_texto: 'extra', otra_comida: 'otra', otra_cosa: 'otra', placas_foto: 'pila', pila_foto: 'pila', placas: 'pila', pila: 'pila', libre: 'libre', libre_cambio: 'libre' };
-  var PREF = ['extra_', 'otra_', 'placas_', 'pila_'];
+  var TIPO = { extra_foto: '📸 Extra con foto', extra_texto: '🍔 Extra', otra_comida: '🍽️ Comió otra cosa', otra_cosa: '🍽️ Comió otra cosa', placas_foto: '🏋️ Pila de placas', pila_foto: '🏋️ Pila de placas', placas: '🏋️ Pila de placas', pila: '🏋️ Pila de placas', libre: '🍕 Comida libre', libre_comida: '🍕 Comida libre', libre_cambio: '🍕 Cambió o adelantó su comida libre' };
+  var GRUPO = { extra_foto: 'extra', extra_texto: 'extra', otra_comida: 'otra', otra_cosa: 'otra', placas_foto: 'pila', pila_foto: 'pila', placas: 'pila', pila: 'pila', libre: 'libre', libre_comida: 'libre', libre_cambio: 'libre' };
+  var PREF = ['extra_', 'otra_', 'placas_', 'pila_', 'libre_comida_'];   // LIBRE-KCAL-1222
   var FB = /^https:\/\/firebasestorage\.googleapis\.com\//;
   function locF(iso) { var d = new Date(iso); if (isNaN(d)) return ''; var m = d.getMonth() + 1, dd = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd; }
   function locH(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }); }
@@ -13028,6 +13072,9 @@ function chqvSeccion(nip) {
         if (/^🍕 Comida libre$/.test(t)) rows.push({ tipo: 'libre', nip: nip, en: ts, b: b }); else if (/^🍕 Comida libre (cambiada|regresada)$/.test(t)) rows.push({ tipo: 'libre_cambio', nip: nip, en: ts, b: b }); }); });
       var ultC = {}; rows.forEach(function (x) { if (x.tipo === 'libre_cambio') { var k = x.nip + '|' + locF(x.en); if (!ultC[k] || ultC[k].en < x.en) ultC[k] = x; } });   /* de varios cambios el mismo día, solo el último */
       rows = rows.filter(function (x) { return x.tipo !== 'libre_cambio' || ultC[x.nip + '|' + locF(x.en)] === x; });
+      /* LIBRE-KCAL-1222: si la comida libre ya tiene su cálculo (evento), no se repite el renglón de la bitácora */
+      var conCalc = {}; rows.forEach(function (x) { if (x.tipo === 'libre_comida') { var ro = x.ev && x.ev.ref && typeof x.ev.ref === 'object' ? x.ev.ref : {}; conCalc[x.nip + '|' + (ro.fecha || locF(x.en))] = 1; } });
+      rows = rows.filter(function (x) { return x.tipo !== 'libre' || !conCalc[x.nip + '|' + locF(x.en)]; });
       var refs = {}; rows.forEach(function (x) { if (x._ref && /^registros\/\d+\//.test(x._ref)) refs[x._ref] = 1; });
       var L = Object.keys(refs);
       return Promise.all(L.map(function (rf) { return get('aft/' + rf).then(function (v) { return [rf, v]; }).catch(function () { return [rf, null]; }); })).then(function (pares) {
@@ -13059,7 +13106,7 @@ function chqvSeccion(nip) {
     return (u && FB.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener" title="Ver foto"><img src="' + esc(u) + '" alt="foto" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:6px"></a>' : '') + '<span class="small">' + esc(t || (u ? '(solo foto)' : '—')) + '</span>';
   }
   function respuesta(x, reg) {
-    if (x.b) return '<span class="tiny">No la calcula Claude: cuenta como su comida del plan</span>';
+    if (x.b) return '<span class="tiny">Sin cálculo todavía: cuenta lo de su comida del plan</span>';
     var kg, lb, conf;
     if (x.c) { kg = x.c.pesoKg; lb = x.c.pesoLb; conf = x.c.confianza; }
     else if (GRUPO[x.tipo] === 'pila') { var r0 = x.ev.resultado || {}; kg = r0.pesoKg; lb = r0.pesoLb; conf = r0.confianza; }
