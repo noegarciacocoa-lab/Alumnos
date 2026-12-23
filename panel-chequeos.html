@@ -1197,8 +1197,10 @@
         var ds = pyStr(T(e.prog.series) ? e.prog.series : '').match(/\d+/g);
         var prog = ds ? num((pyStr(T(e.prog.series) ? e.prog.series : '0').match(/\d+/g) || ['0'])[0]) : num(0);
         var hech = cuenta(e.sets, function (x) { return (hop.call(x, 'reps') && x.reps > 0) || T(x.seg); });
+        if (d.fecha === hoy) prog = Math.min(prog, hech);   // MAPA-HOY-1223: hoy no ha terminado; de hoy solo cuenta lo que ya hizo (no lo marca como faltante)
         Object.keys(gr).forEach(function (k) {
-          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0 });
+          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0, p1: 0.0 });
+          if (gr[k] >= 1) z.p1 += prog;   // MAPA-HOY-1223: series donde ese músculo es el principal
           z.prog += prog * gr[k];
           z.hechas += hech * gr[k];
           z.ton += (+e.tonelaje || 0) * gr[k]; z.sef += (+e.seriesEf || 0) * gr[k];   // TON-GRUPO-1221
@@ -1210,7 +1212,7 @@
       var s = S[lu], o = {};
       ordenadas(s).forEach(function (k) {
         var v = s[k];
-        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog),
+        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog), solo2: !(v.p1 > 0),   // solo2: solo trabajó como secundario
           color: !T(v.prog) ? null : v.hechas / v.prog >= 0.9 ? 'verde' : v.hechas / v.prog >= 0.7 ? 'amarillo' : v.hechas / v.prog >= 0.4 ? 'naranja' : 'rojo' };
       });
       out[lu] = o;

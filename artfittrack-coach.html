@@ -765,7 +765,7 @@ function enlazarBase(){
   document.querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){S.st=b.dataset.st;pintar()}});
   document.querySelectorAll('[data-grupo]').forEach(function(b){b.onclick=function(){S.grupo=b.dataset.grupo;pintar()}});
   document.querySelectorAll('[data-bf]').forEach(function(b){b.onclick=function(){S.bf=b.dataset.bf;pintar()}});
-  var q=document.getElementById('q');if(q)q.oninput=function(){S.q=q.value;var p=q.selectionStart;pintar();var n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)};
+  var q=document.getElementById('q');if(q)q.oninput=function(){S.q=q.value;clearTimeout(S._qT);S._qT=setTimeout(function(){if(window.pintarSuave)return pintarSuave('q');pintar()},180)};/* BUSCA-SUAVE-1223 */
   var o=document.getElementById('orden');if(o)o.onchange=function(){S.orden=o.value;pintar()};
   var rv=document.getElementById('rev');if(rv)rv.onchange=function(){S.rev=rv.selectedIndex?rv.value:'Todos';pintar()};
   document.querySelectorAll('[data-ft]').forEach(function(b){b.onclick=function(){S.ft=b.dataset.ft;pintar()}});
@@ -5983,8 +5983,10 @@ function compMedidas(M) {
         var ds = pyStr(T(e.prog.series) ? e.prog.series : '').match(/\d+/g);
         var prog = ds ? num((pyStr(T(e.prog.series) ? e.prog.series : '0').match(/\d+/g) || ['0'])[0]) : num(0);
         var hech = cuenta(e.sets, function (x) { return (hop.call(x, 'reps') && x.reps > 0) || T(x.seg); });
+        if (d.fecha === hoy) prog = Math.min(prog, hech);   // MAPA-HOY-1223: hoy no ha terminado; de hoy solo cuenta lo que ya hizo (no lo marca como faltante)
         Object.keys(gr).forEach(function (k) {
-          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0 });
+          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0, p1: 0.0 });
+          if (gr[k] >= 1) z.p1 += prog;   // MAPA-HOY-1223: series donde ese músculo es el principal
           z.prog += prog * gr[k];
           z.hechas += hech * gr[k];
           z.ton += (+e.tonelaje || 0) * gr[k]; z.sef += (+e.seriesEf || 0) * gr[k];   // TON-GRUPO-1221
@@ -5996,7 +5998,7 @@ function compMedidas(M) {
       var s = S[lu], o = {};
       ordenadas(s).forEach(function (k) {
         var v = s[k];
-        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog),
+        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog), solo2: !(v.p1 > 0),   // solo2: solo trabajó como secundario
           color: !T(v.prog) ? null : v.hechas / v.prog >= 0.9 ? 'verde' : v.hechas / v.prog >= 0.7 ? 'amarillo' : v.hechas / v.prog >= 0.4 ? 'naranja' : 'rojo' };
       });
       out[lu] = o;
@@ -10236,18 +10238,20 @@ fNotas2 = function (nip) {
   N = N.filter(function (x) { return true });
   if (Object.keys(hayH).length) { var NK = S.C.notas || {}; N = N.filter(function (x) { return true }); Object.keys(NK).forEach(function (k) { var m = String(k).match(/^ft_[^_]+_(.+)$/); if (m && hayH['h_ft_' + m[1]]) { for (var i = N.length - 1; i >= 0; i--) if (N[i].priv && N[i].txt === (NK[k] || {}).texto) { N.splice(i, 1); break } } }) }
   lista(HL).forEach(function (e) { if (hayH['h_' + e.id]) return; var det = e.ejercicio ? ' · ' + e.ejercicio + (e.entreno ? ' · ' + e.entreno : '') : e.entreno ? ' · ' + e.entreno : e.cardio ? ' · ' + e.cardio : ''; N.push({ ts: e.ts, yo: e.de === 'coach', hz: 1, tipo: (BH_ETQ[e.tipo] || 'Harbiz') + det, txt: e.texto + (e.cortado ? ' …' : ''), cortado: e.cortado, auto: e.automatico }) });
-  N = bitDedup(N).sort(function (a, b) { return bitMs(a.ts) - bitMs(b.ts) || String(a.ts).localeCompare(String(b.ts)) });
+  N = bitDedup(N).sort(function (a, b) { return bitMs(b.ts) - bitMs(a.ts) || String(b.ts).localeCompare(String(a.ts)) });   // BIT-RECIENTE-1223: lo más nuevo arriba
+  var NV = N.filter(function (x) { return x.hz; }), bbH; N = N.filter(function (x) { return !x.hz; });   // lo anterior (Harbiz/FitTrack) va plegado al final
   S.leidos = S.leidos || {}; S.leidos[nip] = 1;
-  var r = (S.nResp || {})[nip], lim = S.bitN || 150, ver = N.slice(Math.max(0, N.length - lim));
+  var r = (S.nResp || {})[nip], lim = S.bitN || 150, ver = N.slice(0, lim);
   var cuenta = H ? '<div class="tiny" style="margin:-4px 0 8px">Incluye lo de Harbiz: ' + (H.mensajes || 0) + ' mensajes del chat y ' + (H.comentarios || 0) + ' comentarios' + (Object.keys((S.BH || {})[nip] || {}).length ? ' · también los ve en su app, plegados en «Mensajes anteriores»' : ' (solo tú lo ves)') + '</div>' : (HL === null && H ? '<div class="tiny">Abriendo lo de Harbiz…</div>' : '');
   var h = '<div class="g21" style="grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr)"><div class="card"><div class="cap">Bitácora</div>' + cuenta +
-    (N.length > ver.length ? '<button class="btn gh sm" style="margin-bottom:8px" data-act="bitMas">Ver anteriores (' + (N.length - ver.length) + ')</button>' : '') +
-    '<div style="display:flex;flex-direction:column;gap:10px">' + (ver.length ? ver.map(function (x) {
+    '<div style="display:flex;flex-direction:column;gap:10px">' + (ver.length ? ver.map(bbH = function (x) {
       var et = x.enApp ? ' <span class="pv">📜 anterior · en su app</span>' : x.hz ? ' <span class="pv">Harbiz</span>' : x.priv ? ' <span class="pv">🔒 privada</span>' : x.yo ? ' <span class="pv">📱 en su app</span>' : '';
       return '<div class="bb' + (x.yo ? ' yo' : '') + (x.hz ? ' bbh' : '') + (x.auto ? ' bba' : '') + '"><div class="tiny">' + esc(x.tipo || '') + et + '</div>' + (x.resp ? '<div class="tiny">↩ ' + esc(x.resp.texto || '') + '</div>' : '') + esc(x.txt) + (x.cortado ? '<div class="tiny muted">Harbiz lo cortó a 1000 caracteres</div>' : '') +
         '<div class="tm">' + (x.yo ? 'Tú' : esc(nombre(nip))) + ' · ' + esc(fc(String(x.ts).length > 10 && !isNaN(new Date(x.ts)) ? new Date(x.ts).toLocaleDateString('en-CA') : String(x.ts).slice(0, 10))) + ' ' + esc(hm(x.ts)) + '</div>' +
         (!x.yo && !x.hz ? '<button class="bbr" data-act="nResp" data-nip="' + esc(nip) + '" data-ts="' + esc(x.ts) + '" data-t="' + esc(String(x.txt || '').slice(0, 90)) + '">↩ Contestar</button>' : '') + '</div>';
-    }).join('') : '<div class="muted">Sin mensajes todavía.</div>') + '</div></div>' +
+    }).join('') : '<div class="muted">Sin mensajes todavía.</div>') + '</div>' +
+    (N.length > ver.length ? '<button class="btn gh sm" style="margin-top:8px" data-act="bitMas">Ver más (' + (N.length - ver.length) + ')</button>' : '') +
+    (NV.length ? '<details class="bbold" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;min-height:32px">📜 Mensajes anteriores de Harbiz y FitTrack (' + NV.length + ')</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">' + NV.map(bbH).join('') + '</div></details>' : '') + '</div>' +
     '<div><div class="card"><div class="cap">Nueva nota</div><div class="tiny" style="margin-bottom:8px">' + NOTA_TXT + '</div>' + (r ? '<div class="nresp">↩ Contestando: «' + esc(r.texto) + '» <button class="bbr" data-act="nRespX">quitar</button></div>' : '') +
     '<label class="f">Tipo de nota<select id="nTipo">' + TIPOS_NOTA.map(function (t) { return '<option>' + t + '</option>' }).join('') + '</select></label>' + destSel('nDest', 'alumno') + '<label class="f" style="margin-top:10px">Mensaje<textarea id="nTxt"></textarea></label><button class="btn big" style="margin-top:12px" id="gNota" data-nip="' + nip + '">📤 Enviar</button></div>';
   if (H && (lista(H.programas).length || lista(H.nutricion).length)) h += '<div class="card"><div class="cap">Programas anteriores en Harbiz</div>' + lista(H.programas).map(function (p) { return '<div class="small" style="margin:6px 0"><b>' + esc(p.nombre) + '</b><div class="tiny">' + esc((p.desde ? fc(p.desde) : '—') + ' – ' + (p.hasta ? fc(p.hasta) : '—') + (p.semanas ? ' · ' + p.semanas + ' semanas' : '') + (p.estado ? ' · ' + ({ finished: 'terminado', active: 'activo', scheduled: 'programado' }[p.estado] || p.estado) : '')) + '</div>' + (p.objetivo ? '<div class="tiny" style="white-space:pre-wrap">' + esc(p.objetivo) + '</div>' : '') + '</div>' }).join('') +
@@ -10478,7 +10482,7 @@ function vMLista() {
 }
 VIEWS.mlista = vMLista;
 ACT.lstF = function (el) { S.lstF = el.dataset.v; pintar() };
-document.addEventListener('input', function (e) { if (e.target && e.target.id === 'lstQ') { S.lstQ = e.target.value; clearTimeout(S._lstT); S._lstT = setTimeout(function () { var p = e.target.selectionStart; pintar(); var i = document.getElementById('lstQ'); if (i) { i.focus(); try { i.setSelectionRange(p, p) } catch (x) {} } }, 250) } });
+document.addEventListener('input', function (e) { if (e.target && e.target.id === 'lstQ') { S.lstQ = e.target.value; clearTimeout(S._lstT); S._lstT = setTimeout(function () { if (window.pintarSuave) return pintarSuave('lstQ'); var p = e.target.selectionStart; pintar(); var i = document.getElementById('lstQ'); if (i) { i.focus(); try { i.setSelectionRange(p, p) } catch (x) {} } }, 250) } });
 (function () {
   var _vm = vManager; vManager = function () { var h = _vm.apply(this, arguments); return h.replace('<div class="ph">', '<div class="lstbar"><button class="btn" data-ir="mlista">📋 Lista (como tu LISTA.xlsm)</button></div><div class="ph">') };
   VIEWS.manager = vManager;
@@ -13239,29 +13243,102 @@ function chqvSeccion(nip) {
 })();
 </script>
 <script>
-/* BIT-FRESCA-1223 (recorrido 23 dic 6:47): la bitácora (aft/bitacora) se leía solo al abrir el Coach; lo que el alumno escribía después
-   no salía en su ficha hasta recargar. Ahora, al abrir «Bitácora y notas» y cada minuto mientras está abierta, se vuelve a leer la de
-   ese alumno (lo histórico con hist:true sigue en S.BH, como lo separa bitSepara). */
+/* BIT-FRESCA-1223 + BIT-REG-1223 (Noé 23 dic 8:44): «Bitácora y notas» del alumno = lo que el alumno ve en su bitácora.
+   - Se vuelve a leer al abrir su ficha y cada minuto mientras está abierta (antes solo al abrir el Coach).
+   - Incluye los comentarios y molestias que dejó en sus ejercicios, entrenos y cardio (aft/registros, últimos 60 días), que en su app
+     salen en «Mi bitácora» pero aquí no aparecían. */
 (function () {
   if (typeof fNotas2 !== 'function') return;
   S._bitT = S._bitT || {};
+  function iso(f, ts) { var t = Date.parse(ts || ''); return isNaN(t) ? f + 'T12:00:00' : new Date(t).toISOString(); }
+  function deRegistros(nip, X) {
+    var o = {};
+    Object.keys(X || {}).forEach(function (f) {
+      var R = X[f]; if (!R || typeof R !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(f)) return;
+      function ent(E, et, k0) {
+        if (!E || typeof E !== 'object') return; var ts = iso(f, E.capturado || E.completedDate || E.inicio);
+        if (typeof E.comentario === 'string' && E.comentario.trim()) o['reg_' + f + '_' + k0] = { ts: ts, de: 'alumno', tipo: '💬 Comentario del ' + et, texto: E.comentario.trim(), reg: 1 };
+        var EJ = E.ej || {}; Object.keys(EJ).forEach(function (i) { var x = EJ[i]; if (!x || typeof x !== 'object') return;
+          var nom = String(x.n || '').split('|')[0].trim();
+          if (typeof x.comentario === 'string' && x.comentario.trim()) o['reg_' + f + '_' + k0 + '_' + i] = { ts: ts, de: 'alumno', tipo: '💬 Comentario · ' + (nom || et), texto: x.comentario.trim(), reg: 1 };
+          var m = x.molestia; if (m && typeof m === 'object' && (m.zona || m.txt || m.nota)) o['reg_' + f + '_' + k0 + '_' + i + '_m'] = { ts: ts, de: 'alumno', tipo: '🩹 Molestia · ' + (nom || et), texto: [m.zona, m.nivel || m.intensidad, m.txt || m.nota].filter(Boolean).join(' · '), reg: 1 };
+        });
+      }
+      ent(R.entreno, 'entreno', 'e');
+      var EX = R.entrenosExtra || {}; Object.keys(EX).forEach(function (k) { ent(EX[k], 'entreno extra', 'x' + k); });
+      var C = R.cardio; if (C && typeof C === 'object' && typeof C.comentario === 'string' && C.comentario.trim()) o['reg_' + f + '_c'] = { ts: iso(f, C.capturado || C.en), de: 'alumno', tipo: '💬 Comentario del cardio', texto: C.comentario.trim(), reg: 1 };
+    });
+    return o;
+  }
+  function firma(L) { return JSON.stringify(lista(L).map(function (x) { return [x.ts || x.en, x.texto || x.txt]; }).sort()); }
   function fresca(nip, forzar) {
     if (!nip || !window.get) return;
     var t = Date.now(); if (!forzar && t - (S._bitT[nip] || 0) < 30000) return; S._bitT[nip] = t;
-    get('aft/bitacora/' + nip).then(function (X) {
-      X = X && typeof X === 'object' ? X : {}; var N = {}, H = {};
+    Promise.all([get('aft/bitacora/' + nip), get('aft/registros/' + nip, rango(sumaDias(hoy(), -60), hoy())).catch(function () { return null; })]).then(function (r) {
+      var X = r[0] && typeof r[0] === 'object' ? r[0] : {}, N = {}, H = {};
       Object.keys(X).forEach(function (id) { var x = X[id]; if (!x) return; if (x.hist) H[id] = x; else N[id] = x; });
-      S.B = S.B || {}; var antes = JSON.stringify(lista(S.B[nip]).map(function (x) { return [x.ts || x.en, x.texto || x.txt]; }).sort());
-      var ahora = JSON.stringify(Object.keys(N).map(function (k) { return [N[k].ts || N[k].en, N[k].texto || N[k].txt]; }).sort());
+      var RG = deRegistros(nip, r[1]); Object.keys(RG).forEach(function (k) { N[k] = RG[k]; });
+      S.B = S.B || {}; var antes = firma(S.B[nip]);
       S.B[nip] = N; if (Object.keys(H).length) { S.BH = S.BH || {}; S.BH[nip] = H; }
-      if (antes !== ahora && S.sel === nip && S.ft === 'notas') pintar();
+      if (antes !== firma(N) && S.sel === nip && S.ft === 'notas') pintar();
     }).catch(function () {});
   }
-  window.bitFresca = fresca;   // para pruebas
+  window.bitFresca = fresca; window.bitDeRegistros = deRegistros;   // para pruebas
   var _f = fNotas2;
   fNotas2 = function (nip) { fresca(nip); return _f.apply(this, arguments); };
   setInterval(function () { if (S.sel && S.ft === 'notas' && !document.hidden) fresca(S.sel, true); }, 60000);
 })();
+
+/* BUSCA-SUAVE-1223 (Noé 23 dic, video del buscador): al escribir en «Buscar alumno» se redibujaba TODA la pantalla en cada letra y la caja
+   de texto se volvía a crear (se sentía torpe, se perdían letras) y, al bajar el teclado con «atrás», el siguiente redibujado le volvía a dar
+   el foco y el teclado volvía a salir. Ahora: se espera a que deje de escribir (0.18 s), se dibuja la pantalla nueva aparte y se cambia todo
+   MENOS la caja donde está escribiendo (no pierde el foco ni las letras). Si algo no cuadra, se dibuja normal. */
+(function () {
+  function sync(l, n) { var i, a; for (i = l.attributes.length - 1; i >= 0; i--) { a = l.attributes[i].name; if (!n.hasAttribute(a)) l.removeAttribute(a); }
+    for (i = 0; i < n.attributes.length; i++) { a = n.attributes[i]; if (l.getAttribute(a.name) !== a.value) l.setAttribute(a.name, a.value); } }
+  /* Cambia todo lo de alrededor y deja viva solo la rama que lleva a la caja (tolera nodos que otras partes agregan después de dibujar). */
+  function morph(L, N, keep) {
+    var a = Array.prototype.slice.call(L.childNodes), b = Array.prototype.slice.call(N.childNodes), lp = null, np = null, i;
+    for (i = 0; i < a.length; i++) if (a[i] === keep || (a[i].nodeType === 1 && a[i].contains(keep))) { lp = a[i]; break; }
+    for (i = 0; i < b.length; i++) if (b[i].nodeType === 1 && (b[i].id === keep.id || b[i].querySelector('#' + keep.id))) { np = b[i]; break; }
+    if (!lp || !np || lp.tagName !== np.tagName) return false;
+    if (lp !== keep) { if (np.id === keep.id || !morph(lp, np, keep)) return false; sync(lp, np); }
+    var antes = [], despues = [], visto = false;
+    b.forEach(function (x) { if (x === np) visto = true; else (visto ? despues : antes).push(x); });
+    a.forEach(function (x) { if (x !== lp) L.removeChild(x); });
+    antes.forEach(function (x) { L.insertBefore(x, lp); });
+    despues.forEach(function (x) { L.appendChild(x); });
+    return true;
+  }
+  window.pintarSuave = function (id) {
+    var vivo = document.getElementById(id), app = document.getElementById('app');
+    if (!vivo || !app || !app.contains(vivo) || document.activeElement !== vivo || !/^[A-Za-z][\w-]*$/.test(id)) { pintar(); return; }
+    var pos = null; try { pos = [vivo.selectionStart, vivo.selectionEnd]; } catch (e) {}
+    var tmp = document.createElement('div'); tmp.className = app.className;
+    tmp.style.cssText = 'position:fixed;left:-200vw;top:0;width:' + app.clientWidth + 'px;visibility:hidden;pointer-events:none';
+    app.id = 'app__vivo'; tmp.id = 'app'; app.parentNode.insertBefore(tmp, app);
+    var ok = false, y = window.scrollY;
+    try { pintar(); ok = true; } catch (e) { console.warn('pintarSuave', e); }
+    tmp.id = 'app__tmp'; app.id = 'app';
+    if (ok) { try { ok = morph(app, tmp, vivo); } catch (e) { ok = false; console.warn('pintarSuave morph', e); } }
+    tmp.remove();
+    if (!ok) { pintar(); return; }
+    if (window.scrollY !== y) window.scrollTo(0, y);
+    if (document.activeElement !== vivo) { try { vivo.focus({ preventScroll: true }); if (pos) vivo.setSelectionRange(pos[0], pos[1]); } catch (e) {} }
+  };
+  /* TECLADO-1223: en el celular, cuando el teclado se baja con «atrás» la caja sigue enfocada y cualquier redibujado lo volvía a subir.
+     Si la pantalla visible crece de golpe (se bajó el teclado), se suelta el foco de la caja. */
+  var vv = window.visualViewport;
+  if (vv && (navigator.maxTouchPoints || 0) > 0) {
+    var h0 = vv.height;
+    vv.addEventListener('resize', function () {
+      var h = vv.height, ae = document.activeElement;
+      if (h - h0 > 120 && ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file|date|time)$/i.test(ae.type || '')))) { try { ae.blur(); } catch (e) {} }
+      h0 = h;
+    });
+  }
+})();
+
 </script>
 </body>
 </html>

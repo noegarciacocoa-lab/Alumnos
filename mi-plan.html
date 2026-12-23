@@ -3897,8 +3897,10 @@ function aftAlimFotoErr(im) {
         var ds = pyStr(T(e.prog.series) ? e.prog.series : '').match(/\d+/g);
         var prog = ds ? num((pyStr(T(e.prog.series) ? e.prog.series : '0').match(/\d+/g) || ['0'])[0]) : num(0);
         var hech = cuenta(e.sets, function (x) { return (hop.call(x, 'reps') && x.reps > 0) || T(x.seg); });
+        if (d.fecha === hoy) prog = Math.min(prog, hech);   // MAPA-HOY-1223: hoy no ha terminado; de hoy solo cuenta lo que ya hizo (no lo marca como faltante)
         Object.keys(gr).forEach(function (k) {
-          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0 });
+          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0, p1: 0.0 });
+          if (gr[k] >= 1) z.p1 += prog;   // MAPA-HOY-1223: series donde ese músculo es el principal
           z.prog += prog * gr[k];
           z.hechas += hech * gr[k];
           z.ton += (+e.tonelaje || 0) * gr[k]; z.sef += (+e.seriesEf || 0) * gr[k];   // TON-GRUPO-1221
@@ -3910,7 +3912,7 @@ function aftAlimFotoErr(im) {
       var s = S[lu], o = {};
       ordenadas(s).forEach(function (k) {
         var v = s[k];
-        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog),
+        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog), solo2: !(v.p1 > 0),   // solo2: solo trabajó como secundario
           color: !T(v.prog) ? null : v.hechas / v.prog >= 0.9 ? 'verde' : v.hechas / v.prog >= 0.7 ? 'amarillo' : v.hechas / v.prog >= 0.4 ? 'naranja' : 'rojo' };
       });
       out[lu] = o;
@@ -5213,7 +5215,7 @@ function render(){document.body.classList.remove('rs-foco');
   else if(live)html+=`<p class="demo">${uno?'Toca un ejercicio para abrirlo y registrar tus series.':'Toca un ejercicio para desplegar el registro de sus series (como en Harbiz).'}</p><button type="button" class="fin" data-fin>🏁 Terminar entrenamiento</button>`;else html+=`<p class="demo">Toca «Iniciar entrenamiento» para registrar. Antes de empezar puedes ver cada ejercicio y su video.</p>`;
   document.getElementById('lista').innerHTML=html;
 }
-function renderSem(){const lun=HOY+semOff*7;const ks=[0,1,2,3,4,5,6].map(x=>lun+x).filter(k=>DIAS[k]);if(!ks.includes(semSel))semSel=ks[0];dia=semSel;const d0=DIAS[ks[0]].dt,d6=DIAS[ks[ks.length-1]].dt;
+function renderSem(){const lun=(typeof lunesDe==='function'?lunesDe(HOY):HOY-((DIAS[HOY].dt.getDay()+6)%7))+semOff*7;/* SEMANA-LUNES-1223: la semana de la agenda va de lunes a domingo */const ks=[0,1,2,3,4,5,6].map(x=>lun+x).filter(k=>DIAS[k]);if(!ks.includes(semSel))semSel=ks[0];dia=semSel;const d0=DIAS[ks[0]].dt,d6=DIAS[ks[ks.length-1]].dt;
   document.getElementById('v_sem').innerHTML=`<div class="aghd"><button type="button" class="flecha" data-semw="-1" aria-label="Semana anterior">‹</button><b>${d0.getDate()} – ${d6.getDate()} ${d6.toLocaleDateString('es-MX',{month:'short'})}${semOff===0?' · esta semana':''}</b><button type="button" class="flecha" data-semw="1" aria-label="Semana siguiente">›</button></div><div class="agstrip">${ks.map(k=>{const d=DIAS[k];return`<button type="button" class="agd${k===semSel?' on':''}${d.cu==='hoy'?' hoy':''}" data-sem="${k}"><small>${d.c}</small><b>${d.n}</b><span class="dots">${puntos(k)}</span>${d.cu==='hoy'?'<em>hoy</em>':''}${(d.chq||(d.chqT||[]).length)?`<i class="chqm" title="${aT('Chequeo')}" aria-label="${aT('Chequeo')}">📋</i>`:''}${typeof solMarca==='function'?solMarca(k):''}</button>`}).join('')}</div>${semOff!==0?'<button type="button" class="ef sm" data-semhoy>↩︎ Volver a hoy</button>':''}`+diaHTML(semSel)}
 function renderBit(){const b=st.bit||[];const auto=[];Object.keys(st).filter(x=>/^\d+_\d+$/.test(x)).forEach(id=>{const c=(st[id]||{}).c;if(c&&(c.t||c.m)){/* BIT-N-1220: si la rutina o el ejercicio de un comentario ya no existe, la bitácora se muestra igual (antes quedaba en blanco) */let e=null;try{const R0=rutDe(+id.split('_')[0]);e=R0&&R0.e?R0.e.filter(x=>!x.b)[+id.split('_')[1]]:null}catch(_){}auto.push({h:'Hoy',tipo:c.m?'😣 Molestia':'💬 Comentario',ej:e&&e.n||'',t:(c.t||'')+(c.m&&c.m.zona?` ${c.m.zona} · ${c.m.tipo||''} · ${c.m.int||'?'}/10`:'')})}});
   const seed=[{h:'Dom 13 · 19:40',tipo:'⚡ Energía',t:'Dormí 5 horas, me sentí sin fuerza en el press.',visto:true},{h:'Sáb 12 · 10:15',tipo:'🏋️ Entreno (automático)',t:'Tren superior completado · RPE promedio 8 · 🏆 récord en remo con barra (45 kg × 10)',visto:true}];
@@ -7887,7 +7889,7 @@ if(rlReal()&&window.parent!==window){
       cardio:s.cardio&&{hechas:s.cardio.hechas,exigibles:s.cardio.exigibles,min:s.cardio.min,kcal:s.cardio.kcal,fcProm:s.cardio.fcProm},pasos:s.pasos&&{promConDato:s.pasos.promConDato,promTodos:s.pasos.promTodos,meta:s.pasos.meta,diasConDato:s.pasos.diasConDato,dias:s.pasos.dias,diasMeta:s.pasos.diasMeta}}));
     const fal=[];(c.dias||[]).forEach(d=>{if(!d||!d.fecha||(per.desde&&d.fecha<per.desde)||d.fecha>hoy)return;(d.tareas||[]).forEach(t=>{if(t&&t.tipo==='pesas'&&t.estado==='falta')fal.push(d.fecha)})});
     const MV=c.mapaVolumen||{},ks=Object.keys(MV).sort();
-    parent.postMessage({ft:'calcVivo',origen:'mi-plan',nip:AFT.nip,planId:AFT.planId||null,hoy,periodo:{desde:per.desde||null,hasta:per.hasta||null},pinocho:c.pinocho||null,faltas:fal,mapa:ks.length?{lunes:ks[ks.length-1],grupos:MV[ks[ks.length-1]]}:null,
+    parent.postMessage({ft:'calcVivo',origen:'mi-plan',nip:AFT.nip,planId:AFT.planId||null,hoy,periodo:{desde:per.desde||null,hasta:per.hasta||null},pinocho:c.pinocho||null,faltas:fal,mapa:ks.length?{lunes:ks[ks.length-1],grupos:(function(G){const o={};Object.keys(G||{}).forEach(k=>{if(G[k]&&!G[k].solo2)o[k]=G[k]});return o})(MV[ks[ks.length-1]])}:null,/* MAPA-HOY-1223: el mapa pinta solo los músculos trabajados como principales */
       uPref:(typeof aftUPref==='function'?aftUPref():'kg'),mujer:/^m|mujer|fem/i.test(String((AFT.alumno||{}).sexo||(AFT.alumno||{}).genero||'')),semanas:S},'*')}catch(e){console.warn('vivo madre',e)}}
   document.addEventListener('aft:calc',()=>setTimeout(vmEnviar,0));setTimeout(vmEnviar,0);
   window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source===window.parent&&d.ft==='pideVivo')vmEnviar()});
