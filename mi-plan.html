@@ -4497,7 +4497,9 @@ function aftAlimFotoErr(im) {
     (Array.isArray(Dt.libres) ? Dt.libres : []).forEach(function (l) { if (l && sinAc(l.dia).slice(0, 3) === w && l.comida) out.push(sinAc(l.comida)); });
     var t = sinAc(Dt.desc), m = t.match(/(desayuno|comida|cena|colacion|snack)[^.\n*]{0,40}?comida libre([^.\n*]{0,60})/);
     if (m) { var dias = m[2]; if (new RegExp('\\b' + ({dom: 'domingo', lun: 'lunes', mar: 'martes', mie: 'miercoles', jue: 'jueves', vie: 'viernes', sab: 'sabado'})[w]).test(dias)) out.push(m[1]); }
-    return out;
+    /* LIBRE-BAT-1222: la comida libre que se adelantó o cambió de día (registros/<f>/dieta/comidas/<i>.libreDe = este día) ya no cuenta aquí: ese día su comida es normal */
+    var usadas = {}; Object.keys(V.registros || {}).forEach(function (f) { var cs = ((((V.registros || {})[f]) || {}).dieta || {}).comidas; if (!cs || typeof cs !== 'object') return; Object.keys(cs).forEach(function (i) { var c = cs[i]; if (c && c.libreDe === d.fecha) usadas[sinAc(c.libreDeComida || 'cena')] = 1; }); });
+    return out.filter(function (l) { return !usadas[l]; });
   }
   function diasDe(X, P, desde, hasta, V) {
     var out = {}, kg = P.kg || 70; V = V || {};
@@ -5029,7 +5031,7 @@ const VSX=()=>(typeof st!=="undefined"&&st&&st.sexo==="h")?["hf","hb"]:["mf","mb
 const RIRS=[['0','Al fallo: no podía hacer ni una más'],['1','Me quedaba 1 repetición'],['2','Me quedaban 2'],['3','Me quedaban 3'],['4+','Muy fácil: me quedaban 4 o más']];
 const modo=(window.AFT&&AFT.listo&&String((AFT.alumno||{}).esfuerzo||'').toUpperCase()==='RPE')?'rpe':'rir'; /* lo asigna el coach por alumno en el Manager (RIR-RPE-1217) */
 let st={};if(window.AFT&&AFT.listo){st=AFT.st0||{};try{const L=JSON.parse(localStorage.getItem('aft_st_'+AFT.nip)||'{}');['bit','reloj','modoReg','sexo','ajustes'].forEach(k=>{if(L[k]!==undefined&&st[k]===undefined)st[k]=L[k]})}catch(e){}}else{try{st=JSON.parse(localStorage.getItem('rs_v3')||'{}')}catch(e){}}
-let _bitN=null;const save=()=>{if(window.AFT&&AFT.listo){try{localStorage.setItem('aft_st_'+AFT.nip,JSON.stringify(st))}catch(e){}aftGuardar(st,dia);const B=st.bit||[];if(_bitN===null)_bitN=B.length;else{B.slice(_bitN).forEach(aftBitacora);_bitN=B.length}return}try{localStorage.setItem('rs_v3',JSON.stringify(st))}catch(e){}};
+let _bitN=(window.AFT&&AFT.listo)?((st.bit||[]).length):null; /* BIT-PRIMERA-1222: arranca con lo que ya había al abrir → la primera nota nueva sí se manda */const save=()=>{if(window.AFT&&AFT.listo){try{localStorage.setItem('aft_st_'+AFT.nip,JSON.stringify(st))}catch(e){}aftGuardar(st,dia);const B=st.bit||[];if(_bitN===null)_bitN=B.length;else{B.slice(_bitN).forEach(aftBitacora);_bitN=B.length}return}try{localStorage.setItem('rs_v3',JSON.stringify(st))}catch(e){}};
 let dia=(window.AFT&&AFT.listo)?AFT.HOY:19,vista='inicio',volverA='inicio';
 /* agenda por fecha: índice k = días desde el 25 nov (HOY = lun 14 dic = 19) */
 const HOY=(window.AFT&&AFT.listo)?AFT.HOY:19,BASE=(window.AFT&&AFT.listo)?new Date(AFT.BASE):new Date(2026,10,25),DN=['D','L','M','M','J','V','S'],DL=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -6115,7 +6117,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   if(d.mov){movAbrir(+d.mov);return}
   if(d.mova){SM.a=+d.mova;SM.err='';movPint();return}
   if(d.movok!==undefined){if(SM.a==null){SM.err='Elige a qué día lo mueves.';return movPint()}if(!SM.mot.trim()){SM.err='Escribe por qué lo mueves.';return movPint()}
-    st.swap=st.swap||{};const r=DIAS[SM.de].r;st.swap[SM.a]=r;st.swap[SM.de]=null;solSt().mov[SM.de]={a:SM.a,mot:SM.mot,cap:Date.now()};(st.bit=st.bit||[]).push({h:hora(Date.now()),tipo:'↔️ Entrenamiento movido',t:'Del '+fD(SM.de)+' al '+fD(SM.a)+' · '+SM.mot});save();
+    st.swap=st.swap||{};const r=DIAS[SM.de].r;st.swap[SM.a]=r;st.swap[SM.de]=null;solSt().mov[SM.de]={a:SM.a,mot:SM.mot,cap:Date.now()};/* MOVER-GUARDA-1222: el cambio queda en la agenda (servidor), no solo en el teléfono */if(window.AFT&&AFT.listo&&typeof aftMoverAgenda==='function'){try{const fDe=fISO(SM.de),fA=fISO(SM.a),rid=r!=null&&typeof RUT!=='undefined'?((RUT[r]||{}).rid||null):null;if(rid){const C={},pl=((AFT.agenda||{})[fA]||{}).plan||((AFT.agenda||{})[fDe]||{}).plan;C[fA]={entreno:rid,motivo:'mover',movidoDe:fDe,adelantoMotivo:SM.mot,tipoMovimiento:'mover'};if(pl)C[fA].plan=pl;C[fDe]={entreno:null,motivo:'mover',movidoA:fA,adelantoMotivo:SM.mot,tipoMovimiento:'mover'};aftMoverAgenda(C)}}catch(e){console.warn('mover agenda',e)}}(st.bit=st.bit||[]).push({h:hora(Date.now()),tipo:'↔️ Entrenamiento movido',t:'Del '+fD(SM.de)+' al '+fD(SM.a)+' · '+SM.mot});save();
     document.getElementById('solB').innerHTML=`<div class="aviso ok">↔️ <b>Listo.</b> Tu entrenamiento del ${fD(SM.de)} quedó el ${fD(SM.a)}. Quedó registrado en tu bitácora.</div><button type="button" class="fin" data-scerrar>Entendido</button>`;render();return}
   if(d.scerrar!==undefined){document.getElementById('dSol').close();return}
   if(d.simall!==undefined){['casa','viaje'].forEach(tp=>{const o=db._get('fittrack_solicitudes_'+tp+'/demo')||{};Object.entries(o).forEach(([id,x])=>{if((x.estado||'pendiente')==='pendiente'){x.estado='cargada';db._put('fittrack_solicitudes_'+tp+'/demo/'+id,x)}})});render();return}
