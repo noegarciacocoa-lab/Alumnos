@@ -13038,6 +13038,9 @@ function chqvSeccion(nip) {
     if (x.tipo === 'libre' || x.tipo === 'libre_cambio') return ['🍕 Registrada', 'p-t', ''];
     if (x.c) return x.c.ok === false || x.c.error ? ['❌ Error', 'p-red', x.c.error || ''] : ['✅ Respondido', 'p-ok', ''];
     var e = x.ev, it = (x._ref && reg[x._ref]) || null, res = e.resultado || {};
+    /* XP-REPETIDO-1222: toques repetidos quitados por el coach (Karen 20 dic) y consultas que se volvieron a procesar (Saide 22 dic) */
+    if (res.omitido === 'repetido' || (typeof e.resultado === 'string' && /duplicad/i.test(e.resultado))) return ['🔁 Repetido · se contó una vez', 'p-t', res.motivo || ''];
+    if (e.reprocesadoComo) return ['🔁 Se reintentó · ✅ respondido', 'p-ok', ''];
     if (it && it.estado === 'calculado') return ['✅ Respondido', 'p-ok', ''];
     if (it && it.estado === 'no_estimable') return ['⚠️ No se pudo calcular', 'p-am', it.motivo || res.motivo || ''];
     if (e.estado === 'hecho') return res.estado === 'no_estimable' ? ['⚠️ No se pudo calcular', 'p-am', res.motivo || ''] : ['✅ Respondido', 'p-ok', ''];
@@ -13099,6 +13102,82 @@ function chqvSeccion(nip) {
   ACT.xpAct = function () { cargar(); pintar(); };
 })();
 
+</script>
+<script id="cal-marcas-1222">
+/* CAL-MARCAS-1222 (Noé 22 dic 20:19 y 20:30 «si … mantén la palomita con el símbolo»): en Planificación cada tarea conserva su ✓ / ½ / ✗
+   y además lleva la marca de CÓMO se registró, con la misma clasificación que usa el chequeo (AFTF: a_tiempo / atrasada / recuperada /
+   adelantada / movida_adelanto y masivo):
+     ⏰ registrada tarde (con su motivo) · 📦 parte de un registro masivo · ⏩ hecha antes de su día · ↪️ movida por adelanto (no es falta).
+   En el día donde hizo un entreno o cardio adelantado: «⏩ Adelantó aquí: …». Al tocar el día: «🕒 Cómo lo registró» con fecha, hora y motivo.
+   Solo lectura: no cambia ninguna cuenta del cumplimiento. */
+(function () {
+  var MK = { atrasada: '⏰', recuperada: '⏰', adelantada: '⏩', movida_adelanto: '↪️' };
+  var NOMT = { pesas: 'Entreno', cardio: 'Cardio', dieta: 'Nutrición', pasos: 'Pasos' };
+  var RG0 = {};
+  function resDe(nip) {
+    var ag = S.ag && S.ag[nip]; if (!window.AFTF || !ag || typeof aftfRes !== 'function') return null;
+    var ks = Object.keys(ag).sort(); if (!ks.length) return null;
+    return aftfRes(nip, ag, (S.rg && S.rg[nip]) || (RG0[nip] = RG0[nip] || {}), ks[0], ks[ks.length - 1]);
+  }
+  function diaDe(res, f) { return res ? (res.dias || []).filter(function (d) { return d.fecha === f })[0] : null }
+  function tarea(d, k, cid) { return d ? (d.tareas || []).filter(function (t) { return t.tipo === k && (k !== 'cardio' || !cid || t.id === cid) })[0] : null }
+  function fD(f) { try { return new Date(String(f).slice(0, 10) + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') } catch (e) { return f } }
+  function fCap(c) { c = String(c || ''); return c.length >= 16 ? fD(c) + ', ' + c.slice(11, 16) : c }
+  function txt(t) {
+    if (!t) return '';
+    if (t.estado === 'atrasada' || t.estado === 'recuperada')
+      return 'Registrada tarde' + (t.capturado ? ': el ' + fCap(t.capturado) : '') + (t.estado === 'atrasada' && t.masivo ? ' · registro masivo (varias tareas de golpe)' : '') +
+        (t.estado === 'recuperada' ? ' · sola, no le baja la confiabilidad' : '') + (t.motivo ? ' · Motivo: «' + t.motivo + '»' : ' · sin motivo');
+    if (t.estado === 'adelantada') return 'Hecha antes de su día' + (t.diaEfectivo ? ': el ' + fD(t.diaEfectivo) : '');
+    if (t.estado === 'movida_adelanto') return 'Movida por adelanto, no cuenta como falta' + (t.adelanto ? ' · «' + t.adelanto + '»' : '');
+    return '';
+  }
+  function marca(t) { if (!t || !MK[t.estado]) return ''; return MK[t.estado] + (t.estado === 'atrasada' && t.masivo ? '📦' : '') }
+  window.calMarcaTxt = txt;   // para pruebas
+  var _f = fPlan2;
+  fPlan2 = function (nip) {
+    var h = _f.apply(this, arguments), res = null;
+    try { res = resDe(nip) } catch (e) { console.warn('cal-marcas', e) }
+    if (!res || typeof h !== 'string') return h;
+    try {
+      h = h.replace(/<span class="tk tk-(\w+)" data-act="tarea" data-f="(\d{4}-\d\d-\d\d)" data-k="([\w-]+)"((?: data-cid="[^"]*")?)([^>]*?) title="([^"]*)"><i class="tkb">([\s\S]*?)<\/i>/g,
+        function (all, e, f, k, cidA, resto, title, tkb) {
+          if (!NOMT[k]) return all;
+          var cid = (cidA.match(/data-cid="([^"]*)"/) || [])[1], t = tarea(diaDe(res, f), k, cid), m = marca(t);
+          if (!m) return all;
+          return '<span class="tk tk-' + e + ' tk-reg" data-act="tarea" data-f="' + f + '" data-k="' + k + '"' + cidA + resto + ' data-reg="' + m + '" title="' + title + ' · ' + esc(txt(t)) + '"><i class="tkb">' + tkb + '</i><i class="tkm">' + m + '</i>';
+        });
+      var hizo = {};
+      (res.dias || []).forEach(function (d) { (d.tareas || []).forEach(function (t) {
+        if (t.hecha && (t.tipo === 'pesas' || t.tipo === 'cardio') && t.estado === 'adelantada' && t.diaEfectivo && t.diaEfectivo < d.fecha)
+          (hizo[t.diaEfectivo] = hizo[t.diaEfectivo] || []).push(NOMT[t.tipo] + ' del ' + fD(d.fecha));
+      }) });
+      h = h.replace(/(data-act="dia" data-f="(\d{4}-\d\d-\d\d)"><span class="n">\d+<\/span>)/g, function (all, a, f) {
+        var L = hizo[f]; return L ? a + '<span class="adec" title="Por adelanto hizo aquí: ' + esc(L.join(' · ')) + '">⏩ Adelantó aquí: ' + esc(L.join(' · ')) + '</span>' : a;
+      });
+      h = h.replace('<span>Sin marca = pendiente</span>', '<span>Sin marca = pendiente</span><span class="lreg">⏰ Registrada tarde</span><span class="lreg">📦 Registro masivo</span><span class="lreg">⏩ Adelantada</span><span class="lreg">↪️ Movida por adelanto</span>');
+    } catch (e) { console.warn('cal-marcas', e) }
+    return h;
+  };
+  var _d = dia;
+  dia = function (nip, p, f) {
+    var h = _d.apply(this, arguments);
+    try {
+      var d = diaDe(resDe(nip), f), L = ((d && d.tareas) || []).filter(function (t) { return NOMT[t.tipo] && MK[t.estado] });
+      if (L.length && typeof h === 'string') {
+        var b = '<div class="calreg"><b>🕒 Cómo lo registró</b>' + L.map(function (t) { return '<div class="small" style="margin-top:4px">' + marca(t) + ' <b>' + NOMT[t.tipo] + '</b>: ' + esc(txt(t)) + '</div>' }).join('') + '</div>';
+        var i = h.lastIndexOf('</div>'); h = i >= 0 ? h.slice(0, i) + b + h.slice(i) : h + b;
+      }
+    } catch (e) { console.warn('cal-marcas dia', e) }
+    return h;
+  };
+  var st = document.createElement('style');
+  st.textContent = '.cal .tk .tkm{font-style:normal;margin:0 2px 0 0;font-size:11px;line-height:1}' +
+    '.cal .d .adec{display:block;font-size:11px;font-weight:700;line-height:1.3;border-radius:6px;padding:1px 4px;margin:2px 0;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.tkley .lreg{white-space:nowrap}.calreg{margin-top:12px;padding:10px 12px;border-radius:10px;background:#F5F7FF;border:1px solid #DCE3FF}' +
+    '@media (max-width:860px){.cal .tk[data-reg]::before{content:attr(data-reg);position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:9px;line-height:1}}';
+  document.head.appendChild(st);
+})();
 </script>
 </body>
 </html>
