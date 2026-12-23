@@ -2064,6 +2064,7 @@ button.chq-cal-d.on.sel{background:#0E8C99;color:#fff}
 .day-tabs button.day-tab{font:inherit;border:0;cursor:pointer}
 #rs .modo{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text2)}#rs .modo button{border:1px solid #D6E4E8;background:var(--surface);color:var(--text);border-radius:20px;padding:6px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:36px}#rs .modo button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 #rs .demo{font-size:12px;color:var(--text3)}#sw-plan span:last-child{white-space:normal;font-size:10.5px;line-height:1.1}#rs .com textarea{width:100%;font:15px DM Sans,sans-serif}</style><style id="btxt-1220">/* BTXT-1220 (Noé 15:52): el recuadro de la nota de bitácora era muy chico */#bTxt{display:block;width:100%;box-sizing:border-box;min-height:34vh;font:inherit;font-size:17px;line-height:1.45;padding:12px 14px;border:1.5px solid #9fc9cf;border-radius:12px;resize:vertical;margin:6px 0 12px}</style>
+<style id="exdel-1223">#rs .res .exdel{flex:none;border:0;background:none;font-size:16px;line-height:1;padding:0 2px 0 6px;cursor:pointer;opacity:.75}#rs .res .exdel.exdel-esp{opacity:.3}#rs .res .exq{flex:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;white-space:nowrap}#rs .res .exq button{border:1px solid #D93025;background:#fff;color:#D93025;border-radius:8px;font:700 12.5px 'DM Sans',sans-serif;padding:4px 8px;cursor:pointer}#rs .res .exq .exq-si{background:#D93025;color:#fff}#rs .res .exq .exq-no{border-color:#9AB0B5;color:#48636A}</style>
 </head><body>
 <div class="device f352 device"><div class="main-app visible">
 <button class="tienda-bn enc-col" id="tienda-bn"><span class="tb-pct">10%</span><span class="tb-txt" data-i18n-html="h_tienda_bn"><b>Descuento exclusivo Team</b> en suplementos de la tienda ArtFit Supplements</span><span class="tb-go" data-i18n="h_ver">Ver ›</span></button>
@@ -4895,7 +4896,7 @@ function aftSubir(st, k) {
   var D = st['dieta' + k]; if (D) { var com = {}; Object.keys(D.c || {}).forEach(function (ci) { var r = D.c[ci] || {}; com[ci] = {opcion: r.op || 0, listo: r.listo || false, otra: r.otra ? {t: r.otra.t || '', kcal: r.otra.kcal == null ? null : +r.otra.kcal, estado: r.otra.kcal == null ? 'pendiente_kcal' : 'registrado', foto: (r.otra.foto && r.otra.foto.url) ? {url: r.otra.foto.url, sto: r.otra.foto.sto || null} : null} : false, marcados: Object.keys(r.it || {}).filter(function (z) { return (r.it[z] || {}).ok; }), horas: Object.keys(r.it || {}).reduce(function (m, z) { if ((r.it[z] || {}).ok) m[z] = r.it[z].hora; return m; }, {}), libreTxt: r.libreTxt || null, libreFoto: (r.libreFoto && r.libreFoto.url) ? {url: r.libreFoto.url, sto: r.libreFoto.sto || null} : null,
         libreDe: aftLibreDe(st, k, ci), libreDeComida: aftLibreDe(st, k, ci, 1)}; });
     var pd = PREV.dieta || {}, hay = Object.keys(com).length || (D.agua !== '' && D.agua != null);
-    o.dieta = {comidas: com, agua: D.agua === '' ? null : +D.agua, extras: D.extras || [], completedDate: hay ? (pd.completedDate || AHORA) : null,
+    o.dieta = {comidas: com, agua: D.agua === '' ? null : +D.agua, extras: (D.extras || []).filter(function (x) { var Q = ((PREV.quitados || {}).extras) || {}; return !(x && x.id && Q[x.id]); }),   /* EXTRA-BORRAR-1223 */ completedDate: hay ? (pd.completedDate || AHORA) : null,
       capturado: hay ? (pd.capturado || pd.completedDate || AHORA) : null, editado: hay ? AHORA : null, atrasado: aftAtr(sd, 'dieta', f, pd.atrasado, AHORA)}; }
   /* día no realizado / justificado (antes solo quedaba en ui): null lo borra si el alumno lo quita */
   o.nohice = sd.nohice ? {motivo: sd.nohice.m, texto: sd.nohice.t || '', capturado: sd.nohice.cap ? new Date(sd.nohice.cap).toISOString() : AHORA, justificado: ['Enfermedad', 'Viaje'].indexOf(sd.nohice.m) >= 0} : null;
@@ -5541,7 +5542,7 @@ function renderDieta(){const D=dS(),simple=D.simple,obj=mpObj(dia,D),reg=kcalReg
     if(lpend)h+=`<div class="aviso w lpendav">⚠️ ${aT('Marcaste «Listo» pero ningún alimento. Marca lo que comiste o toca «Listo» para confirmarlo.')}</div>`;
     h+=listoBtn(i,rV);h+='</div>'});
   h+=`<div class="card"><div class="ch"><b>➕ Agregar lo que comí (extra)</b><span class="chip w">extra</span></div><p class="cdesc">Picoteo, antojo, alcohol, comida de viaje… Con foto o descripción calculo las calorías. Es muy importante para revisar tu avance en tu chequeo.</p><div class="aviso" style="margin:6px 0 10px">ℹ️ ${aT('Extras es para lo que comes ADEMÁS de tu plan. Si comiste algo EN LUGAR de una comida, regístralo en esa comida con «Comí otra cosa» (o usa tu comida libre si te queda).')}</div>
-   ${D.extras.map(x=>`<div class="res"><span>${x.foto&&x.foto.url?`<button type="button" class="avz-exf" data-avzzoom="${esc(x.foto.url)}" data-avzcap="${esc(x.t)}" aria-label="${aT('Ver foto')}"><img src="${esc(x.foto.url)}" alt="" loading="lazy"></button>`:x.foto&&x.foto.subiendo?'📤 ':''}${esc(x.t||'('+aT('foto')+')')}</span><b>${x.kcal==null?'<small>'+aT(x.estado==='no_estimable'?'no se pudo calcular':'kcal por calcular')+'</small>':Math.round(x.kcal)+' kcal'}</b></div>`).join('')}
+   ${D.extras.map((x,xi)=>`<div class="res"><span>${x.foto&&x.foto.url?`<button type="button" class="avz-exf" data-avzzoom="${esc(x.foto.url)}" data-avzcap="${esc(x.t)}" aria-label="${aT('Ver foto')}"><img src="${esc(x.foto.url)}" alt="" loading="lazy"></button>`:x.foto&&x.foto.subiendo?'📤 ':''}${esc(x.t||'('+aT('foto')+')')}</span><b>${x.kcal==null?'<small>'+aT(x.estado==='no_estimable'?'no se pudo calcular':'kcal por calcular')+'</small>':Math.round(x.kcal)+' kcal'}</b>${exDelBtn(x,xi)}</div>`).join('')}
    <div class="grid2"><input class="big" id="exTxt" placeholder="Ej. 2 galletas de avena" value="${esc(EXT)}"><button type="button" class="aplicar" data-extra>➕ Agregar</button></div><label class="ef sm fotob">📸 ${EXF?aT('✓ Foto lista: {n}',{n:esc(EXF.name||aT('foto'))}):aT('Agregar foto (recomendado)')}<input type="file" accept="image/*" hidden id="exFoto"></label><small class="demo">${aT('Con foto calculo mejor las calorías; te aparecen aquí cuando estén.')}</small></div>
    <p class="demo">Dieta real de la librería («${esc(DIETA.n)}»), como ejemplo. Puedes entrar varias veces al día: tu avance se guarda y nunca se borra.</p>`;
   document.getElementById('v_dieta').innerHTML=h}
@@ -5607,6 +5608,26 @@ document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.carfoto){
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.eqtxt){const r=dS().c[t.dataset.eqtxt];r.eqTxt=t.value;save()}});
 function prompt0(){/* lunes = no es día de comida libre → avisa que la adelanta */return 'sábado (la estás adelantando)'}
 
+/* EXTRA-BORRAR-1223 (Noé 23 dic 13:00, caso Maru USA: registró un latte antes de tomárselo y se le cayó; no había cómo quitarlo).
+   Cada extra trae 🗑. Primero pregunta en la misma fila («¿Quitar? Sí, quitar · No», sin ventanas del navegador); al confirmar se quita del día,
+   queda en su bitácora «🗑 Quitó un extra» y se marca registros/<f>/quitados/extras/<id> (lo que ya respeta aftKcalA al abrir y aftSubir al guardar).
+   Un extra cuyas kcal aún se calculan no se deja quitar todavía: la función escribe por posición (dieta/extras/<i>) y quedaría un extra fantasma. */
+var EXQ=null;
+function exDelBtn(x,i){const pend=x&&x.kcal==null&&x.estado!=='no_estimable';
+  if(EXQ&&EXQ.k===dia&&EXQ.i===i)return `<span class="exq">${aT('¿Quitar?')} <button type="button" class="exq-si" data-exdelok="${i}">${aT('Sí, quitar')}</button><button type="button" class="exq-no" data-exdelno="1">${aT('No')}</button></span>`;
+  return `<button type="button" class="exdel${pend?' exdel-esp':''}" data-exdel="${i}" aria-label="${aT('Quitar este extra')}" title="${aT('Quitar este extra')}">🗑</button>`}
+document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-exdel],[data-exdelok],[data-exdelno]');if(!b)return;ev.preventDefault();ev.stopPropagation();const d=b.dataset;
+  if(d.exdelno!==undefined){EXQ=null;render();return}
+  const D=dS(),L=Array.isArray(D.extras)?D.extras:[];
+  if(d.exdel!==undefined){const i=+d.exdel,x=L[i];if(!x)return;if(x.kcal==null&&x.estado!=='no_estimable'){avzToast(aT('Sus calorías se están calculando; en unos segundos ya se puede quitar.'));return}EXQ={k:dia,i};render();return}
+  if(d.exdelok!==undefined){const i=+d.exdelok,x=L[i];if(!x||!EXQ||EXQ.k!==dia||EXQ.i!==i){EXQ=null;render();return}
+    L.splice(i,1);D.extras=L;EXQ=null;const kc=x.kcal!=null?Math.round(x.kcal)+' kcal':aT('no se pudo calcular');
+    (st.bit=st.bit||[]).push({h:hora(Date.now()),tipo:'🗑 '+aT('Quitó un extra'),t:(x.t||aT('foto'))+' · '+kc});
+    if(window.AFT&&AFT.listo&&x.id){try{const f=fISO(dia),RG=AFT.registros[f]=AFT.registros[f]||{},Q=((RG.quitados=RG.quitados||{}).extras=RG.quitados.extras||{});
+      Q[x.id]={t:String(x.t||'').slice(0,200),kcal:x.kcal!=null?x.kcal:null,en:new Date().toISOString(),por:'alumno'};
+      aftPatch('aft/registros/'+AFT.nip+'/'+f+'/quitados/extras/'+x.id,Q[x.id]).catch(e=>console.warn('quitar extra',e))}catch(e){console.warn('quitar extra',e)}}
+    save();render();avzToast(aT('🗑 Quitado: «{t}».',{t:x.t||aT('foto')}));return}
+},true);
 let pend2=null,EXF=null,EXT='';/* EXTRA-TEXTO-FOTO-1222: lo escrito en «Extras» no se borra al elegir la foto */
 document.addEventListener('input',ev=>{if(ev.target&&ev.target.id==='exTxt')EXT=ev.target.value});
 /* extras con foto: la foto (comprimida, ≤ 1600 px) va a Storage aft/<nip>/extras/<fecha>/<ts>.jpg y se avisa a Claude con un evento para calcular las kcal */

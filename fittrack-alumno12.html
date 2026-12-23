@@ -12016,8 +12016,37 @@ function e1rrAv(x, cls){
 // internas): 1) el input queda dentro de su botón (CSS .e1f-pick{position:relative;overflow:hidden}); 2) se regresan a 0 al volver
 // de la cámara/galería (focus, visibilitychange, change, resize, visualViewport) y al hacer scroll en ellos; 3) altura 100dvh donde
 // exista (sigue a la barra del navegador) + espacio del área segura abajo. Aplica a las barras de Entreno, Nutrición y Mis chequeos.
+// TECLADO-IOS-1223 (Noé 23 dic 13:00, video de Karla en iPhone): al tocar un campo, iOS sube la pantalla para dejarlo arriba del teclado;
+// esta protección (fijar html/body/.device/#main-app en 0) y el encabezado que se vuelve a abrir al «regresar hasta arriba» lo deshacían
+// medio segundo después → el campo quedaba detrás del teclado y la alumna escribía sin ver. Mientras alguien escribe (aquí o dentro de Mi plan)
+// no se fija nada ni se mueve el encabezado; al soltar el campo (se cierra el teclado) se fija igual que antes. Lo de la cámara (input file) sigue igual.
+function e1vCampo(el){
+  if (!el || !el.tagName) return false;
+  var t = el.tagName;
+  if (t === 'TEXTAREA' || t === 'SELECT') return true;
+  if (t === 'INPUT') return !/^(file|button|submit|reset|checkbox|radio|range|color|image|hidden)$/i.test(el.type || 'text');
+  return !!el.isContentEditable;
+}
+function e1vEscribiendo(){
+  try{
+    var a = document.activeElement;
+    if (e1vCampo(a)) return true;
+    if (a && a.tagName === 'IFRAME'){ var d = a.contentDocument; if (d && e1vCampo(d.activeElement)) return true; }
+  }catch(e){}
+  return false;
+}
+window.__e1vQuieto = function(){ return e1vEscribiendo() || Date.now() < (window.__e1vHasta || 0); };
+(function(){
+  var antes = false;
+  setInterval(function(){
+    var ahora = e1vEscribiendo();
+    if (antes && !ahora){ window.__e1vHasta = Date.now() + 1200; try{ e1vPronto(); }catch(e){} }
+    antes = ahora;
+  }, 250);
+})();
 var E1V = {fijos: ['html', 'body', '.device', '#main-app'], n: 0};
 function e1vFijar(){
+  if (e1vEscribiendo()) return false;   /* TECLADO-IOS-1223 */
   var hubo = false;
   E1V.fijos.forEach(function(q){ [].forEach.call(document.querySelectorAll(q), function(el){ if (el.scrollTop || el.scrollLeft){ el.scrollTop = 0; el.scrollLeft = 0; hubo = true; } }); });
   try{ var se = document.scrollingElement; if (se && (se.scrollTop || se.scrollLeft)){ se.scrollTop = 0; se.scrollLeft = 0; hubo = true; } if (window.scrollY || window.scrollX){ window.scrollTo(0, 0); hubo = true; } }catch(e){}
@@ -12758,7 +12787,7 @@ function r240Hoja(){
     var hdr=main.querySelector('.app-header'); if(hdr&&hdr.contains(tg)) return;
     var id=tg.__encId||(tg.__encId=Math.random().toString(36).slice(2));
     var max=tg.scrollHeight-tg.clientHeight, y=Math.max(0,Math.min(tg.scrollTop,max));   // rebote de iOS: se ignora lo de fuera
-    if(Date.now()<bloqueo||modalAbierto()){ ultY[id]=y; return; }
+    if(Date.now()<bloqueo||modalAbierto()||(window.__e1vQuieto&&window.__e1vQuieto())){ ultY[id]=y; return; }   /* TECLADO-IOS-1223: mientras escribe, el encabezado no se mueve */
     var prev=ultY[id]; ultY[id]=y; if(prev===undefined) return;
     if(y<=4){ acum=0; poner(false); return; }
     var d=y-prev; if(!d) return;
