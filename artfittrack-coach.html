@@ -1238,7 +1238,7 @@ function fReg(nip,a){var P=S.planes[nip]||{},ids=Object.keys(P).sort(function(x,
       if(flt==='Todo'||flt==='Pesas')c+='<td>'+(x.entreno?(e.hecho?'<span class="ok">✓</span> ':'<span class="mal">✗</span> ')+esc(ru.n||'')+(e.hecho?'<div class="tiny">'+ns+' de '+N+' series · '+esc(horaLocal(e.capturaLocal,e.inicio,z))+'</div>':''):'<span class="tiny">descanso</span>')+'</td>';
       if(flt==='Todo'||flt==='Cardio')c+='<td>'+(lista(x.cardio).length?lista(x.cardio).map(function(k){var q=(r.cardio||{})[k];return q&&q.hecho?'<span class="ok">✓</span> '+(q.min||'—')+' min · '+(q.kcal||'—')+' kcal · '+(q.fcProm||'—')+' lpm':'<span class="mal">✗</span> sin registro'}).join('<br>'):'—')+'</td>';
       if(flt==='Todo'||flt==='Pasos'){var ps=(r.pasos||{}).pasos,mt=(pl.metas||{}).pasos;c+='<td class="mono '+(ps==null?'mal':ps>=mt?'ok':'med')+'">'+(ps==null?'✗':n0(ps))+'</td>'}
-      if(flt==='Todo'||flt==='Nutrición'){var di=r.dieta,k2=di?lista(di.comidas).filter(function(q){return q&&(q.listo||lista(q.marcados).length)}).length:0;c+='<td>'+(di?k2+' comidas'+(di.extras?' <span class="p p-am">extras: '+esc(lista(di.extras).join(', '))+'</span>':''):'<span class="mal">✗</span>')+'</td><td class="mono">'+(di&&di.agua?di.agua+' L':'—')+'</td>'}
+      if(flt==='Todo'||flt==='Nutrición'){var di=r.dieta,k2=di?lista(di.comidas).filter(function(q){return q&&(q.listo||lista(q.marcados).length)}).length:0;c+='<td>'+(di?k2+' comidas'+(di.extras?' <span class="p p-am">extras: '+esc(lista(di.extras).map(function(x){if(x==null)return '';if(typeof x!=='object')return String(x);var n=x.t||x.nombre||x.n||'';return n+(n&&x.kcal?' ('+Math.round(x.kcal)+' kcal)':'')}).filter(Boolean).join(', '))+'</span>':''):'<span class="mal">✗</span>')+'</td><td class="mono">'+(di&&di.agua?di.agua+' L':'—')+'</td>'}
       return '<tr class="cl" data-act="regDia" data-f="'+f+'"><td style="white-space:nowrap"><b style="font-weight:600">'+esc(fc(f))+'</b></td>'+c+'</tr>'}).join('')+'</tbody></table></div>'});
   return h}
 ACT.regF=function(el){S.regF=el.dataset.v;pintar()};
@@ -2363,7 +2363,8 @@ ACT.docVig = function (el) {
     '}';
   document.head.appendChild(st);
   function tarjetas() {
-    if (window.innerWidth > 760) return;
+    /* CEL-1222: por el ancho de la pantalla (matchMedia), no por window.innerWidth, que cambia con el zoom */
+    if (!(window.matchMedia ? window.matchMedia('(max-width:760px)').matches : window.innerWidth <= 760)) return;
     document.querySelectorAll('#app table.t').forEach(function (t) {
       var ths = [].map.call(t.querySelectorAll('thead th'), function (h) { return (h.textContent || '').trim() });
       if (!ths.length) return;
@@ -2375,6 +2376,7 @@ ACT.docVig = function (el) {
         });
       });
     });
+    try { if (window.celMarca) window.celMarca(); } catch (e) {}
     var a = document.querySelector('#app [role=tablist] [aria-selected=true], #app .tabs [aria-current=true], #app .ftabs .on');
     if (a && a.scrollIntoView) try { a.scrollIntoView({ block: 'nearest', inline: 'center' }) } catch (e) {}
   }
@@ -11908,13 +11910,13 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
         return fila(on ? OK : NO, e2(x.nombre || x[0] || ''), e2(n1(x.cant != null ? x.cant : x[1])) + ' ' + e2(x.u || x[2] || ''), kc ? Math.round(kc) + ' kcal' : '');
       }).join('') + '</div>';
       if (rr.otra) { var ok2 = nm(rr.kcal); tk += ok2; h += '<div class="tiny" style="margin-top:4px;color:#9A5B00">🔄 Comió otra cosa' + (rr.otraTxt || rr.otraTexto || rr.texto ? ': «' + e2(rr.otraTxt || rr.otraTexto || rr.texto) + '»' : '') + (ok2 ? ' · ' + Math.round(ok2) + ' kcal' : '') + '</div>'; }
-      if (rr.libreTxt) h += '<div class="tiny" style="margin-top:4px">🍕 Comida libre (en lugar de esta comida): «' + e2(rr.libreTxt) + '»</div>';
+      if (rr.libreTxt) h += '<div class="tiny" style="margin-top:4px">🍕 Comida libre (en lugar de esta comida): «' + e2(rr.libreTxt) + '»</div>' + (rr.libreFoto && /^https:\/\/firebasestorage\.googleapis\.com\//.test(rr.libreFoto.url || '') ? '<a href="' + e2(rr.libreFoto.url) + '" target="_blank" rel="noopener" title="Ver foto"><img src="' + e2(rr.libreFoto.url) + '" alt="Foto de la comida libre" loading="lazy" style="display:block;width:100%;max-width:220px;border-radius:10px;margin-top:6px"></a>' : '');
       h += '</div>';
     });
     var ex = lista(r.extras).filter(Boolean);
     if (ex.length) h += '<div style="border-top:1px solid var(--line,#E3EAED);padding:8px 0"><b>➕ Extras que registró</b>' + ex.map(function (x) {
       var kc = x.kcal != null ? nm(x.kcal) : null; if (kc) tk += kc; tp += nm(x.p); tc += nm(x.c); tg += nm(x.g);
-      return fila(OK, e2(x.texto || x.nombre || x.n || 'Extra'), x.cant ? e2(x.cant) + ' ' + e2(x.u || '') : '', kc != null ? Math.round(kc) + ' kcal' : x.estado === 'no_estimable' ? 'no estimable' : 'calculando…');
+      return fila(OK, e2(x.texto || x.t || x.nombre || x.n || 'Extra') + (x.foto && /^https:\/\/firebasestorage\.googleapis\.com\//.test(x.foto.url || '') ? ' · <a href="' + e2(x.foto.url) + '" target="_blank" rel="noopener">📷 foto</a>' : ''), x.cant ? e2(x.cant) + ' ' + e2(x.u || '') : '', kc != null ? Math.round(kc) + ' kcal' : x.estado === 'no_estimable' ? 'no estimable' : 'calculando…');
     }).join('') + '</div>';
     var pc = function (v, m) { return m ? ' <span class="tiny">/ ' + Math.round(m) + ' (' + Math.round(100 * v / m) + ' %)</span>' : '' };
     var tot = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px">' +
@@ -12782,12 +12784,12 @@ function chqvSeccion(nip) {
     if (e === 'am') return '🟡 Se saltó una revisión. ' + base + ' Si en la siguiente no vuelve a verde, revisa que tu computadora esté prendida y conectada a internet, con Claude y Chrome abiertos.';
     return '⚠️ Mis revisiones automáticas no corren desde las ' + cuando() + ' (hace ' + hace(Date.now() - ult) + '). Revisa que tu computadora esté prendida y conectada a internet, con Claude y Chrome abiertos. En cuanto vuelvan, me pongo al día solo.';
   }
-  function pill(host, corto) {
+  function pill(host, corto, tras) {
     if (!host) return;
     var p = host.querySelector('.aftVigiaPill');
-    if (!p) { p = document.createElement('button'); p.type = 'button'; p.className = 'aftVigiaPill'; p.addEventListener('click', function () { abierto = !abierto; pinta(); }); host.insertBefore(p, host.firstChild); }
+    if (!p) { p = document.createElement('button'); p.type = 'button'; p.className = 'aftVigiaPill'; p.addEventListener('click', function () { abierto = !abierto; pinta(); }); if (tras) tras.insertAdjacentElement('afterend', p); else host.insertBefore(p, host.firstChild); }
     var e = estado(), c = C[e], d = Date.now() - (ult || 0);
-    p.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;margin-right:8px;border-radius:999px;font-weight:600;font-size:12px;line-height:1.2;font-family:inherit;white-space:nowrap;cursor:pointer;background:' + c[0] + ';color:' + c[1] + ';border:1px solid ' + c[2];
+    p.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:4px 10px;' + (tras ? 'margin:0 auto 0 10px;' : 'margin-right:8px;') + 'border-radius:999px;font-weight:600;font-size:12px;line-height:1.2;font-family:inherit;white-space:nowrap;cursor:pointer;background:' + c[0] + ';color:' + c[1] + ';border:1px solid ' + c[2];
     p.textContent = c[3] + ' ' + (e === 'nd' ? (corto ? 'Claude' : 'Claude: sin dato') : e === 'ok' ? (corto ? cuando() : 'Claude en línea · ' + cuando()) : e === 'am' ? (corto ? 'hace ' + hace(d) : 'Claude · hace ' + hace(d)) : (corto ? 'sin revisar' : 'Claude sin revisar · ' + cuando()));
     p.title = detalle(); p.setAttribute('aria-label', detalle()); p.setAttribute('aria-expanded', abierto ? 'true' : 'false');
   }
@@ -12801,7 +12803,7 @@ function chqvSeccion(nip) {
     b.style.cssText = 'margin:10px auto;width:calc(100% - 24px);box-sizing:border-box;max-width:1100px;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.4;background:' + c[0] + ';color:' + c[1] + ';border:1px solid ' + c[2];
     b.textContent = detalle();
   }
-  function pinta() { if (!listo) return; pill(document.querySelector('header.hz .hz-der'), false); pill(document.querySelector('header.hm .hm-der'), true); banda(); }
+  function pinta() { if (!listo) return; pill(document.querySelector('header.hz .hz-der'), false); pill(document.querySelector('header.hm'), true, document.querySelector('header.hm .hm-av')); banda(); }
   async function revisa() {
     try {
       if (typeof get !== 'function') return;
@@ -12813,6 +12815,134 @@ function chqvSeccion(nip) {
   document.addEventListener('visibilitychange', function () { if (!document.hidden) revisa(); });
   window.aftVigiaRevisa = revisa;
 })();
+</script>
+<style id="cel-1222">
+/* CEL-1222 · Coach en celular (Noé 22 dic 17:17): tarjetas claras, botones para el dedo, nada se sale de la pantalla y nada se quita.
+   Todo vive dentro de @media (max-width:760px): en la computadora el Coach se ve igual que antes. */
+#app .lc{display:none}
+@media (max-width:760px){
+ /* ── tarjetas (cada fila de tabla es una tarjeta) ── */
+ #app table.t.tc tr{display:flex!important;flex-direction:column;height:auto!important;padding:12px 14px!important;border-radius:14px!important;box-shadow:0 1px 4px rgba(15,40,60,.07);position:relative;margin:0 0 12px!important}
+ #app table.t.tc td{flex:0 0 auto!important;height:auto!important;min-height:0!important;flex-wrap:wrap;row-gap:6px;font-size:14px!important;padding:6px 0!important;line-height:1.35}
+ #app table.t.tc td:first-child{order:-3;padding:0 0 6px!important;flex-wrap:nowrap;align-items:center}
+ #app table.t.tc td:first-child>*{min-width:0}
+ #app table.t.tc td:first-child a{font-size:16px}
+ #app table.t.tc td:first-child a:not([class]){color:var(--hz-link,#0f82a5);text-decoration:none;font-weight:600;display:inline-block;padding:6px 0}
+ #app table.t.tc td .chev{margin-left:auto;flex:none;font-size:24px;line-height:1;color:#9aa7b0;padding-left:8px}
+ /* lo que sigue / el estado va arriba, resaltado */
+ #app table.t.tc td.est{order:-2;justify-content:flex-start!important;text-align:left!important;background:#f3f7f9;border-radius:10px;padding:9px 11px!important;margin:2px 0 6px;font-size:14.5px!important}
+ #app table.t.tc td.est::before{display:none}
+ /* campos sin dato («—») no ocupan lugar */
+ #app table.t.tc td.vacio{display:none!important}
+ /* chips (Formulario, Fotos…) en renglones */
+ #app table.t.tc td.chips{justify-content:flex-start!important;gap:6px!important;text-align:left!important}
+ #app table.t.tc td.chips::before{flex-basis:100%;max-width:none!important;margin-bottom:2px}
+ #app table.t.tc td .p,#app table.t.tc td .rtk{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+ /* textos largos (motivo, días…) a todo lo ancho */
+ #app table.t.tc td.largo{flex-direction:column!important;align-items:flex-start!important;text-align:left!important;gap:2px!important}
+ #app table.t.tc td.largo::before{max-width:none!important}
+ /* botones de la tarjeta: abajo, en fila, del tamaño del dedo */
+ #app table.t.tc td.acc{order:9;flex-direction:row!important;flex-wrap:wrap!important;justify-content:stretch!important;gap:8px;margin-top:8px;padding-top:12px!important;border-top:1px solid #e9eef1!important}
+ #app table.t.tc td.acc::before{display:none}
+ #app table.t.tc td.acc>button,#app table.t.tc td.acc>a.btn,#app table.t.tc td.acc>.btn{flex:1 1 0;min-width:84px;min-height:44px;font-size:14.5px!important;white-space:nowrap!important;padding:8px 10px!important;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0!important}
+ #app td.acc .lc{display:inline}
+ /* botones chicos: tamaño mínimo para el dedo */
+ #app .kb,#app button.star{min-width:40px;min-height:40px}
+ #app .chipbtn{min-height:34px}
+ #app .circ{min-width:40px;min-height:40px}
+ /* barra de abajo: el nombre de cada sección siempre visible */
+ #bnav{gap:0!important;padding:4px!important}
+ #bnav button{flex:1 1 0!important;min-width:0!important;flex-direction:column!important;justify-content:center;gap:3px!important;min-height:54px;padding:6px 1px!important;border-radius:14px!important}
+ #bnav button span{display:block!important;font-size:10.5px!important;line-height:1.1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip}
+ #bnav button svg{flex:none}
+}
+@media (max-width:380px){
+ #bnav button span{font-size:9.5px!important;letter-spacing:-.1px}
+}
+
+@media (max-width:760px){
+ /* nombres que abren la ficha del alumno (listas, pagos, avisos) y enlaces de video: más fáciles de tocar */
+ #app a[data-abrir],#app a[data-al]{display:inline-block;padding:7px 0}
+ #app a[href*="youtu"]{display:inline-block;padding:8px 0}
+ /* buscadores, selectores y campos: alto cómodo para el dedo */
+ #app input.se,#app input.search,#app select,#app input[type=time],#app input[type=date]{min-height:40px}
+ #app input[type=radio],#app input[type=checkbox]{min-width:20px;min-height:20px}
+ #app .bbr{min-height:36px;padding:6px 12px;font-size:13px}
+ /* filas con selector + botón (p. ej. Archivos): el selector se ajusta al ancho */
+ #app .row>select,#app .row>.sel,#app .row>span>select{min-width:0;max-width:100%;flex:1 1 160px}
+ /* logros largos (chips dentro de una lista): se acomodan en renglones en vez de salirse */
+ #app .row>span{min-width:0;max-width:100%}
+ #app .row>span>.p{white-space:normal;max-width:100%}
+}
+@media (max-width:400px){
+ .fa-band h2{font-size:30px!important}
+}
+@media (max-width:760px){
+ /* listas del equipo: nombre y datos a todo lo ancho; sus etiquetas abajo (antes se enciman) */
+ #app .lst .it{grid-template-columns:44px minmax(0,1fr)!important;row-gap:6px!important;column-gap:10px!important}
+ #app .lst .it>.row{grid-column:2/-1;justify-content:flex-start!important}
+ #app .lst .it a[data-abrir]{color:var(--hz-link,#0f82a5);text-decoration:none}
+ /* tablas compactas que se desplazan de lado (cumplimiento): el nombre del alumno se queda fijo a la izquierda */
+ #app table.mini th:first-child,#app table.mini td:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:6px 0 6px -6px rgba(15,40,60,.18)}
+}
+@media (max-width:760px){
+ /* Ajustes de cuenta: las secciones ya no se salen 6 px a la derecha */
+ #app .aj{grid-template-columns:minmax(0,1fr)!important}
+ #app .aj-sec{box-sizing:border-box;max-width:100%;min-width:0}
+ /* botones de arriba del Manager (Panel · Panel de chequeos · Lista): en renglones, sin texto apretado */
+ #app .lstbar{flex-wrap:wrap;justify-content:flex-start!important;gap:8px}
+ #app .lstbar .btn{flex:1 1 auto;white-space:nowrap;min-height:42px}
+}
+@media (max-width:760px){
+ /* flechas de semana (‹ Semana del … ›): en un solo renglón con el texto en medio */
+ #app .row:has(>[data-act="pnlSem"]){flex-wrap:nowrap}
+ #app .row:has(>[data-act="pnlSem"])>b{min-width:0;flex:1 1 auto;text-align:center}
+ #app [data-act="pnlSem"]{min-width:40px;min-height:40px}
+}
+
+</style>
+<script id="cel-1222-js">
+/* CEL-1222 · marca las partes de cada tarjeta en el celular (lo llama tarjetas() cada vez que se dibuja una pantalla).
+   Solo agrega clases y la flecha › / la palabra «Duplicar»; no quita ni mueve botones, y los clics siguen igual. */
+(function () {
+  function cel() { return window.matchMedia ? window.matchMedia('(max-width:760px)').matches : window.innerWidth <= 760; }
+  var EST = /^(Siguiente|Siguiente acción|Estado)$/i;
+  var ICO = {'⧉': 'Duplicar', '✏️': 'Editar', '✏': 'Editar', '✎': 'Editar', '🗑': 'Borrar', '🗑️': 'Borrar'};
+  window.celMarca = function () {
+    if (!cel()) return;
+    document.querySelectorAll('#app table.t.tc tbody tr').forEach(function (tr) {
+      [].forEach.call(tr.children, function (td, i) {
+        var l = td.getAttribute('data-l') || '';
+        var txt = (td.textContent || '').replace(/\s+/g, ' ').trim();
+        var vacio = i > 0 && (!txt || /^[—–\-\s]+$/.test(txt)) && !td.querySelector('input,select,textarea,button,a,img,svg,video,canvas');
+        td.classList.toggle('vacio', vacio);
+        if (EST.test(l)) td.classList.add('est');
+        var bt = td.querySelectorAll('button,a.btn');
+        if (bt.length && i > 0) {
+          var resto = txt;
+          [].forEach.call(bt, function (b) { resto = resto.replace((b.textContent || '').replace(/\s+/g, ' ').trim(), ''); });
+          if (!resto.replace(/[\s·|]/g, '') && !td.querySelector('input,select,textarea')) td.classList.add('acc');
+          /* botones que solo traen un ícono: se les pone su nombre (solo en la tarjeta del celular) */
+          [].forEach.call(bt, function (b) {
+            if (b.querySelector('.lc')) return;
+            var t0 = (b.textContent || '').trim();
+            if (/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]/.test(t0)) return;
+            var lab = ICO[t0] || b.getAttribute('aria-label') || b.getAttribute('title') || '';
+            if (!lab) return;
+            var s = document.createElement('span'); s.className = 'lc'; s.textContent = String(lab).slice(0, 18); b.appendChild(s);
+          });
+        }
+        if (!td.classList.contains('acc') && td.querySelectorAll('.rtk,.p').length >= 2) td.classList.add('chips');
+        else if (i > 0 && !td.classList.contains('acc') && !td.classList.contains('est') && !td.classList.contains('chips') && txt.length > 28) td.classList.add('largo');
+      });
+      var td0 = tr.children[0];
+      if (td0 && !td0.querySelector('.chev') && (tr.hasAttribute('data-abrir') || tr.classList.contains('cl') || td0.querySelector('[data-abrir]'))) {
+        var c = document.createElement('span'); c.className = 'chev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); td0.appendChild(c);
+      }
+    });
+  };
+})();
+
 </script>
 </body>
 </html>
