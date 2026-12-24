@@ -1651,14 +1651,14 @@ function estadoTarea(nip, f, k, cid, id) {
   return (t && t.e) || 'pen';
 }
 function resultadoPesas(nip, p, f, x) {
-  var r = (S.rg[nip] || {})[f] || {}, e = r.entreno || {}, rut = (p.rutinas || {})[x.entreno] || {}, i = 0, prescr = 0, hechas = 0, filas = '';
+  var r = (S.rg[nip] || {})[f] || {}, e = r.entreno || {}, rut = (p.rutinas || {})[x.entreno] || {}, i = 0, prescr = 0, hechas = 0, filas = '', blkR = '';
   (rut.e || []).forEach(function (z) {
-    if (z.b) { filas += '<div class="tm-blq">' + esc(z.b) + '</div>'; return }
+    if (z.b) { blkR = String(z.b); filas += '<div class="tm-blq">' + esc(z.b) + '</div>'; return }
     var rr = ejAt(e.ej, i); i++; var ss = rr.sets || [];
     /* RP-MANAGER-1221 (Noé): rest pause y dropset se registran por SERIE con solo el peso (sin reps): sus tramos (serie «0_0», «0_1»…) cuentan como una serie */
     var multi = ss.some(function (q) { return /_/.test(String(q && q.serie || '')); });
     if (multi) { var G = {}, ord = []; ss.forEach(function (q) { var k0 = String(q.serie).split('_')[0]; if (!G[k0]) { G[k0] = { serie: k0, reps: null, peso: q.peso, peso_kg: q.peso_kg, u: q.u, soloPeso: true }; ord.push(k0); } else if ((+q.peso_kg || 0) > (+G[k0].peso_kg || 0)) { G[k0].peso = q.peso; G[k0].peso_kg = q.peso_kg; G[k0].u = q.u; } }); ss = ord.map(function (k0) { return G[k0]; }); }
-    prescr += (+z.s || 0); hechas += ss.length;
+    if (!/calenta|activaci/i.test(blkR) && !/calentamiento|automasaje|hipopresiv|movilidad|estiramiento|drenaje|aproximaci/i.test(String(z.n || ''))) { var npC = Math.max(1, parseInt(z.s, 10) || 1); prescr += npC; hechas += Math.min(npC, ss.length); }   /* SERIES-CUMPL-1224: igual que el cumplimiento */
     /* SERIES-MANAGER-1221 (Noé): cada serie con ✅ y su marca, o ❌ si no la registró; abierto para verlo de inmediato */
     var cal = /calentamiento/i.test(z.n || ''), np = +z.s || 0, chip = cal ? (rr.status === 'completed' ? '<span class="p p-ok">Realizado</span>' : '<span class="p p-red">Sin marcar</span>') : !np ? (ss.length ? '<span class="p p-ok">' + ss.length + ' series</span>' : '') : (rr.sinHacer && ss.length < np) ? '<span class="p p-red">✗ ' + (ss.length ? 'No completó · ' + ss.length + ' de ' + np + ' series' : 'No lo hizo · 0 de ' + np) + '</span>' /* BRINCAR-1222: terminó el entrenamiento sin hacerlo */ : ss.length >= np ? '<span class="p p-ok">Completado · ' + ss.length + ' de ' + np + '</span>' : ss.length ? '<span class="p p-am">' + ss.length + ' de ' + np + ' series</span>' : '<span class="p p-red">Sin registrar · 0 de ' + np + '</span>';
     var filasS = ''; if (!cal) { for (var j = 0; j < Math.max(np, ss.length); j++) { var q = ss[j]; filasS += q ? '<div>✅ ' + (j + 1) + 'ª · ' + (q.soloPeso ? '' : esc(q.reps == null ? '—' : q.reps) + ' reps × ') + esc(q.peso_kg == null ? (q.peso == null ? '—' : q.peso) : q.peso_kg) + ' kg' + (q.u === 'lb' && q.peso != null ? ' (' + esc(q.peso) + ' lb)' : '') + (q.rir ? ' · RIR ' + esc(q.rir) : '') + '</div>' : '<div style="color:var(--red,#D93025)">❌ ' + (j + 1) + 'ª · sin registrar</div>' } }
@@ -1671,7 +1671,7 @@ function resultadoPesas(nip, p, f, x) {
   });
   var dur = (e.inicio && e.completedDate) ? Math.round((new Date(e.completedDate) - new Date(e.inicio)) / 60000) : null;
   var stats = '<div class="tm-st"><div><b>' + (prescr ? Math.min(100, Math.round(100 * hechas / prescr)) : 0) + ' %</b><span>Cumplimiento</span></div><div><b>' + (dur == null ? '—' : (Math.floor(dur / 60) + ':' + String(dur % 60).padStart(2, '0'))) + '</b><span>Duración</span></div><div><b>' + (e.esfuerzo != null ? esc(e.esfuerzo) + '/10' : e.rpe != null ? esc(e.rpe) + '/10' : '—') + '</b><span>Esfuerzo</span></div><div><b>' + (e.sensacion ? '★'.repeat(+e.sensacion) : '—') + '</b><span>Valoración</span></div></div>';
-  if (prescr) stats += '<div class="tiny" style="margin:-4px 0 8px"><b>Series registradas: ' + hechas + ' de ' + prescr + '</b>' + (hechas ? '' : ' · no registró ninguna serie') + '</div>';
+  if (prescr) stats += '<div class="tiny" style="margin:-4px 0 8px"><b>Series registradas: ' + hechas + ' de ' + prescr + '</b> (sin calentamiento ni aproximación)' + (hechas ? '' : ' · no registró ninguna serie') + '</div>';
   return { stats: stats, filas: filas, ejec: e.completedDate || e.inicio || null };
 }
 ACT.tarea = function (el, e) {
@@ -1682,7 +1682,7 @@ ACT.tarea = function (el, e) {
   if (k === 'pesas') {
     nom = ((p.rutinas || {})[x.entreno] || {}).n;
     var R = resultadoPesas(nip, p, f, x);
-    if (est === 'ok' || est === 'par') extraTop = R.stats;
+    if (est === 'ok' || est === 'par' || ((((S.rg[nip] || {})[f] || {}).entreno || {}).hecho)) extraTop = R.stats;   /* SERIES-CUMPL-1224: si lo marcó completado sin series, que se vea «0 de N · no registró ninguna serie» */
     cuerpo = '<label class="f">Rutina<select id="eR">' + Object.keys(p.rutinas || {}).map(function (r) { return '<option value="' + r + '"' + (r === x.entreno ? ' selected' : '') + '>' + esc(p.rutinas[r].n) + '</option>' }).join('') + '</select></label><div class="tm-lista">' + R.filas + '</div>';
     if (R.ejec) extraTop += '<div class="tiny" style="margin:-4px 0 10px">Fecha de ejecución: ' + esc(new Date(R.ejec).toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</div>';
   } else if (k === 'cardio') {
@@ -4462,7 +4462,7 @@ function aftCumplDia(nip, f, a, r) {   // → tareas [{t, ic, e:'ok'|'par'|'mal'
   if (window.AFT_FORMULAS && typeof AFT_FORMULAS.cumplimientoDia === 'function') { try { var x = AFT_FORMULAS.cumplimientoDia(nip, f, a, r, nip ? planDe(nip, f) : null); if (x) return x } catch (e) { console.warn('AFT_FORMULAS', e) } }
   var o = [], pas = f < hoy(), P = nip ? planDe(nip, f) : null; r = r || {}; a = a || {};
   function est(v, alg) { return v >= 1 ? 'ok' : v > 0 || alg ? 'par' : pas ? 'mal' : 'pen' }
-  if (a.entreno) { var e = r.entreno || {}, n = 0; lista(e.ej).forEach(function (x) { if (x && x.sets) n += lista(x.sets).length }); var v = e.hecho ? 1 : n ? 0.5 : 0; o.push({ t: 'pesas', ic: '🏋️', e: est(v), val: v }) }
+  if (a.entreno) { var e = r.entreno || {}, v = cfPesasValor(P, a, e); o.push({ t: 'pesas', ic: '🏋️', e: est(v), val: v }) }   /* SERIES-CUMPL-1224 */
   lista(a.cardio).forEach(function (c) { var x = (r.cardio || {})[c], v = x && x.hecho ? 1 : 0; o.push({ t: 'cardio', ic: '🏃', cid: c, e: est(v), val: v }) });
   if (a.dieta) {
     var d = P && P.dieta ? cfDieta(P.dieta, r.dieta, a, f, P) : null, v2;
@@ -5375,8 +5375,12 @@ function compMedidas(M) {
   function pesasDia(rut, r, ui) {
     var ejs = [], ej = or(g(r || {}, 'ej'), {});
     var i = 0, ton = 0.0, sef = 0, sreg = 0;
+    /* SERIES-CUMPL-1224 (Noé 24 dic): el cumplimiento del entrenamiento son sus series registradas ÷ las programadas, como la dieta.
+       No cuentan el bloque de calentamiento/activación ni los ejercicios de video guía (calentamiento, movilidad, estiramientos, automasaje,
+       hipopresivos, drenaje) ni la aproximación. Una serie cuenta si quedó registrada (los tramos «0_1» de rest pause o dropset son una serie). */
+    var blkC = '', sprC = 0, srgC = 0, NOSER = /calentamiento|automasaje|hipopresiv|movilidad|estiramiento|drenaje|aproximaci/;
     lista(g(rut || {}, 'e')).forEach(function (x) {
-      if (tiene(x, 'b')) return;
+      if (tiene(x, 'b')) { blkC = pyStr(or(g(x, 'b'), '')); return; }
       var rr = or(Array.isArray(ej) ? (i < ej.length ? ej[i] : null) : (esObj(ej) ? g(ej, String(i)) : null), {});
       var lh = rangoReps(g(x, 't')), lo = lh[0];
       var excl = EXCLUIR_TON.test(norm(g(x, 'n')));
@@ -5396,9 +5400,14 @@ function compMedidas(M) {
         sefE += 1;
         tE += kg > 0 ? reps * kg : 0;
       });
+      var cuentaC = !/calenta|activaci/.test(norm(blkC)) && !NOSER.test(norm(g(x, 'n')));
+      var nProgC = cuentaC ? Math.max(1, parseInt(pyStr(or(g(x, 's'), '')), 10) || 1) : 0, vistosC = {};
+      lista(g(rr, 'sets')).forEach(function (s, ix) { if (!s) return; var sr = g(s, 'serie'); vistosC[(sr !== undefined && sr !== null && sr !== '') ? pyStr(sr).split('_')[0] : 'i' + ix] = 1; });
+      var nRegC = cuentaC ? Math.min(nProgC, Object.keys(vistosC).length) : 0;
+      sprC += nProgC; srgC += nRegC;
       var mol = g(rr, 'molestia');
       if (!T(mol)) mol = T(ui) ? g(or(g(or(g(ui || {}, 'D_' + i), {}), 'c'), {}), 'm') : null;
-      ejs.push({ i: i, n: g(x, 'n'), prog: { series: g(x, 's'), objetivo: g(x, 't'), descanso: g(x, 'r') },
+      ejs.push({ i: i, n: g(x, 'n'), serProg: nProgC, serReg: nRegC, prog: { series: g(x, 's'), objetivo: g(x, 't'), descanso: g(x, 'r') },
         status: N(or(g(rr, 'status'), T(sets) ? 'completed' : null)), sets: sets, tonelaje: pyRound(tE, 1),
         seriesEf: sefE, excluido: excl ? 'calentamiento/movilidad/cardio' : (iso ? 'isometrico' : null),
         comentario: or(g(rr, 'comentario'), ''), molestia: (esObj(mol) && T(g(mol, 'zona'))) ? mol : null,
@@ -5407,7 +5416,7 @@ function compMedidas(M) {
       sef += sefE;
       i += 1;
     });
-    return { ejercicios: ejs, tonelaje: pyRound(ton, 1), seriesEf: sef, seriesReg: sreg,
+    return { ejercicios: ejs, tonelaje: pyRound(ton, 1), seriesEf: sef, seriesReg: sreg, seriesProgC: sprC, seriesRegC: srgC,
       ejerciciosHechos: cuenta(ejs, function (e) { return e.status === 'completed'; }), ejerciciosTot: ejs.length };
   }
 
@@ -5525,7 +5534,10 @@ function compMedidas(M) {
           pes.ridRegistrado = r.rid;
           faltan['pesas: el registro trae otra rutina que la agenda (intercambio sin mover la agenda)'] = 1;
         }
-        tarea('pesas', a.entreno, r, T(g(r, 'hecho')), { nombre: pes.nombre }, true);
+        var vPesC = pes.seriesProgC > 0 ? Math.min(1, pes.seriesRegC / pes.seriesProgC) : (T(g(r, 'hecho')) ? 1 : 0);   // SERIES-CUMPL-1224
+        if (pes.seriesProgC > 0 && !pes.seriesRegC && T(g(r, 'hecho')) && T(g(R, 'migrado'))) vPesC = 1;   // migrado de Harbiz sin el detalle de sus series: cuenta como antes
+        pes.valor = pyRound(vPesC, 3);
+        tarea('pesas', a.entreno, r, T(g(r, 'hecho')), { nombre: pes.nombre, valor: pes.valor, seriesProg: pes.seriesProgC, seriesReg: pes.seriesRegC }, true);
         if (T(g(r, 'hecho'))) regs.push(tareas[tareas.length - 1]);
       }
       // cardio
@@ -5737,11 +5749,12 @@ function compMedidas(M) {
       var just = cuenta(Tt, function (t) { return t.estado === 'justificada' || t.estado === 'movida_adelanto'; });
       var exig = prog - just;
       var hechas = cuenta(Tt, function (t) { return t.hecha; });
+      var vSum = pySum(Tt.filter(function (t) { return t.estado !== 'justificada' && t.estado !== 'movida_adelanto'; }).map(function (t) { return t.valor !== undefined && t.valor !== null ? +t.valor : (t.hecha ? 1 : 0); }));   // SERIES-CUMPL-1224
       var e = function (s) { return cuenta(Tt, function (t) { return t.estado === s; }); };
       return { programadas: prog, justificadas: just, exigibles: exig, hechas: hechas, aTiempo: e('a_tiempo'), atrasadas: e('atrasada'),
         recuperadas: e('recuperada'), adelantadas: e('adelantada'),
         faltas: cuenta(Tt, function (t) { return t.estado === 'falta' || t.estado === 'no_realizada_avisada'; }),
-        avisadas: e('no_realizada_avisada'), pct: pct(Math.min(hechas, exig), exig) };
+        avisadas: e('no_realizada_avisada'), valor: pyRound(vSum, 3), pct: pct(Math.min(vSum, exig), exig) };
     }
     var pe = bloque('pesas');
     var dp = dias.filter(function (d) { return T(d.pesas) && d.fecha <= hoy; }).map(function (d) { return d.pesas; });
@@ -6410,7 +6423,10 @@ function nipDeAg(ag) { var n = null; Object.keys(S.r30 || {}).some(function (k) 
       if (['pesas', 'cardio', 'dieta', 'pasos'].indexOf(t.tipo) < 0) return;
       var e = t.hecha ? (t.tipo === 'dieta' && t.completa === false ? 'par' : 'ok') : EST[t.estado] || (t.estado ? 'mal' : 'pen');
       if (!t.hecha && t.tipo === 'pesas' && d.pesas && d.pesas.seriesReg) e = 'par';
-      var x = { t: t.tipo, ic: { pesas: '🏋️', cardio: '🏃', dieta: '🥗', pasos: '👣' }[t.tipo], e: e, val: e === 'ok' ? 1 : e === 'par' ? 0.5 : 0, est: t.estado };
+      /* SERIES-CUMPL-1224: las pesas valen sus series registradas ÷ programadas (t.valor del motor), no el «completado» */
+      var vP = (t.tipo === 'pesas' && t.valor != null && t.estado !== 'justificada' && t.estado !== 'movida_adelanto') ? +t.valor : null;
+      if (vP != null) { if (vP >= 1) e = 'ok'; else if (vP > 0) e = 'par'; else if (t.estado !== 'futuro' && t.estado !== 'pendiente') e = 'mal'; else e = 'pen'; }
+      var x = { t: t.tipo, ic: { pesas: '🏋️', cardio: '🏃', dieta: '🥗', pasos: '👣' }[t.tipo], e: e, val: vP != null ? (e === 'pen' ? 0 : vP) : e === 'ok' ? 1 : e === 'par' ? 0.5 : 0, est: t.estado };
       if (t.tipo === 'cardio') x.cid = t.id; if (t.tipo === 'dieta' && d.dieta) { x.n = d.dieta.hechas != null ? d.dieta.hechas : d.dieta.completas; x.comp = d.dieta.completas; x.de = d.dieta.comidas }
       if (t.tipo === 'pasos' && d.pasos) { x.pasos = d.pasos.pasos; x.meta = d.pasos.meta }
       o.push(x);
@@ -10385,6 +10401,27 @@ document.addEventListener('change', function (e) { var t = e.target; if (t.datas
   document.head.appendChild(st);
 })();
 
+/* PROP-APROB-1224 (Noé 24 dic): propuesta de progresión solo en ejercicios aprobados (100 %) si el alumno está en revisión, o en cualquiera
+   si no aplica revisión; y siempre con una marca previa. Nunca en el bloque de calentamiento/activación ni en ejercicios de video guía.
+   La propuesta que Noé escribe a mano (✏️) se respeta siempre. Misma regla que Mi plan. */
+var PR_NOSER = /calentamiento|automasaje|hipopresiv|movilidad|estiramiento|drenaje|aproximaci/i;
+function prVistaAprob(nip) { var t = null; try { t = tipoRevDe(nip) } catch (e) {} if (!t || t === 'no_aplica') return null; var V = null; try { V = apVistaPublica(nip) } catch (e) { V = null } if (!V) V = (S.A[nip] || {}).aprobacion || {}; return V.porEjercicio || {} }
+function prAprobEj(PE, nom) { if (!PE) return 'sin'; var k = apNorm(nom), m = Object.keys(PE).filter(function (z) { return apNorm(z) === k })[0], x = m ? PE[m] : null; if (x && x.fuera) return 'sin'; return x && +x.pct >= 100 ? 'ok' : 'rev' }
+/* SERIES-CUMPL-1224: valor de las pesas del día sin el motor (respaldo de aftCumplDia), con la misma regla del motor */
+function cfPesasValor(P, a, e) {
+  var rut = ((P && P.rutinas) || {})[a && a.entreno], ej = (e && e.ej) || {}, i = 0, pr = 0, rg = 0, blk = '';
+  if (!rut) { var n = 0; lista(ej).forEach(function (x) { if (x && x.sets) n += lista(x.sets).length }); return n ? 0.5 : 0 }
+  lista(rut.e).forEach(function (x) {
+    if (!x) return; if (x.b != null) { blk = String(x.b); return }
+    var rr = (Array.isArray(ej) ? ej[i] : ej[String(i)]) || {}; i++;
+    if (/calenta|activaci/i.test(blk) || PR_NOSER.test(String(x.n || ''))) return;
+    var np = Math.max(1, parseInt(x.s, 10) || 1), v = {};
+    lista(rr.sets).forEach(function (s, ix) { if (!s) return; v[(s.serie != null && s.serie !== '') ? String(s.serie).split('_')[0] : 'i' + ix] = 1 });
+    pr += np; rg += Math.min(np, Object.keys(v).length);
+  });
+  if (!pr) return e && e.hecho ? 1 : 0;
+  return Math.min(1, rg / pr);
+}
 /* ── propuestas de progresión (regla de la app: rango, hist, propuesta) ── */
 function prRango(t) { var m = String(t || '').match(/(\d+)\s*(?:a|-)\s*(\d+)/); return m ? [+m[1], +m[2]] : [8, 12] }
 function prHist(nip, nombreEj, RG) {   // = aftHist de la app: sesiones hechas, la más reciente primero
@@ -10407,15 +10444,20 @@ function prCard(nip) {
   var p = plan(nip); if (!p || !p.id || !p.rutinas) return '';
   var D = segCarga(nip); if (D.cargando) return '<div class="card"><h3>📌 Propuestas de progresión</h3><div class="muted small">Leyendo sus registros del periodo…</div></div>';
   var RG = Object.assign({}, (S.r30[nip] || {}).rg || {}, D.rg || {}), DIA = typeof diasRutAgenda === 'function' ? diasRutAgenda(nip) : {};
+  var VAP = prVistaAprob(nip);   /* PROP-APROB-1224 */
   var rids = Object.keys(p.rutinas).filter(function (rid) { var r = p.rutinas[rid] || {}; return !apTemporal(r) }).sort(function (x, y) { return apDia(p.rutinas[x].dia || DIA[x])[0] - apDia(p.rutinas[y].dia || DIA[y])[0] });
   var h = '<div class="card"><h3>📌 Propuestas de progresión</h3><div class="tiny" style="margin-bottom:8px">Las mismas que ve en su registro de cada ejercicio (con su última marca). Toca ✏️ para cambiar peso o repeticiones, quitarle lo obligatorio o dejarle una nota; su app mostrará la tuya.</div>';
   rids.forEach(function (rid) {
     var r = p.rutinas[rid] || {}, filas = '';
+    var blkP = '';
     lista(r.e).forEach(function (x, i) {
-      if (!x || x.b != null) return; var nom = apNomEj(x.n); if (!nom || AP_CALENT.test(nom)) return;
-      var H = prHist(nip, nom, RG), au = prAuto(x, H), pr = x.prop, ef = pr ? pr : au, h0 = H[0];
+      if (!x) return; if (x.b != null) { blkP = String(x.b); return; }   /* PROP-APROB-1224: el bloque de calentamiento/activación no lleva propuesta */
+      var nom = apNomEj(x.n); if (!nom || AP_CALENT.test(nom) || /calenta|activaci/i.test(blkP) || PR_NOSER.test(nom)) return;
+      var H = prHist(nip, nom, RG), au = prAuto(x, H), pr = x.prop, h0 = H[0], apE = prAprobEj(VAP, nom);
+      var sinP = pr ? '' : apE === 'rev' ? 'rev' : !(h0 && (+h0.reps > 0 || +h0.kg > 0)) ? 'nuevo' : '';
+      var ef = pr ? pr : sinP ? { txt: sinP === 'rev' ? '🎥 En revisión: sin propuesta hasta que apruebes el ejercicio' : 'Sin propuesta: falta su primera marca', sinP: sinP } : au;
       filas += '<tr><td><b>' + esc(nom) + '</b><div class="tiny">' + esc((x.s || '') + ' × ' + (x.t || '')) + '</div></td><td class="small">' + (h0 ? esc(h0.kg + ' kg × ' + h0.reps) + (h0.rir ? ' · RIR ' + esc(h0.rir) : '') + '<div class="tiny">' + esc(fc(h0.f)) + '</div>' : '<span class="tiny">sin marca</span>') + '</td>' +
-        '<td class="small">' + esc(ef.txt || ((ef.kg ? ef.kg + ' kg · ' : '') + ef.reps + ' reps')) + (pr ? '<div class="ped">✏️ editada por ti' + (pr.nota ? ' · «' + esc(pr.nota) + '»' : '') + '</div>' : '') + ((pr ? pr.oblig !== false : true) ? ' <span class="pob">obligatoria</span>' : ' <span class="tiny">opcional</span>') + '</td>' +
+        '<td class="small">' + esc(ef.txt || ((ef.kg ? ef.kg + ' kg · ' : '') + ef.reps + ' reps')) + (pr ? '<div class="ped">✏️ editada por ti' + (pr.nota ? ' · «' + esc(pr.nota) + '»' : '') + '</div>' : '') + (ef.sinP ? '' : ((pr ? pr.oblig !== false : true) ? ' <span class="pob">obligatoria</span>' : ' <span class="tiny">opcional</span>')) + '</td>' +
         '<td style="white-space:nowrap"><button class="btn sm gh" data-act="prEdit" data-rid="' + esc(rid) + '" data-i="' + i + '">✏️</button>' + (pr ? ' <button class="btn sm gh" data-act="prAuto" data-rid="' + esc(rid) + '" data-i="' + i + '" title="Volver a la automática">↺</button>' : '') + '</td></tr>';
     });
     if (filas) h += '<div class="cap" style="margin-top:10px">' + esc(apDia(r.dia || DIA[rid])[1]) + ' · ' + esc(r.n || rid) + '</div><div class="tw"><table class="mini prt"><thead><tr><th>Ejercicio</th><th>Última marca</th><th>Propuesta</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div>';

@@ -595,8 +595,12 @@
   function pesasDia(rut, r, ui) {
     var ejs = [], ej = or(g(r || {}, 'ej'), {});
     var i = 0, ton = 0.0, sef = 0, sreg = 0;
+    /* SERIES-CUMPL-1224 (Noé 24 dic): el cumplimiento del entrenamiento son sus series registradas ÷ las programadas, como la dieta.
+       No cuentan el bloque de calentamiento/activación ni los ejercicios de video guía (calentamiento, movilidad, estiramientos, automasaje,
+       hipopresivos, drenaje) ni la aproximación. Una serie cuenta si quedó registrada (los tramos «0_1» de rest pause o dropset son una serie). */
+    var blkC = '', sprC = 0, srgC = 0, NOSER = /calentamiento|automasaje|hipopresiv|movilidad|estiramiento|drenaje|aproximaci/;
     lista(g(rut || {}, 'e')).forEach(function (x) {
-      if (tiene(x, 'b')) return;
+      if (tiene(x, 'b')) { blkC = pyStr(or(g(x, 'b'), '')); return; }
       var rr = or(Array.isArray(ej) ? (i < ej.length ? ej[i] : null) : (esObj(ej) ? g(ej, String(i)) : null), {});
       var lh = rangoReps(g(x, 't')), lo = lh[0];
       var excl = EXCLUIR_TON.test(norm(g(x, 'n')));
@@ -616,9 +620,14 @@
         sefE += 1;
         tE += kg > 0 ? reps * kg : 0;
       });
+      var cuentaC = !/calenta|activaci/.test(norm(blkC)) && !NOSER.test(norm(g(x, 'n')));
+      var nProgC = cuentaC ? Math.max(1, parseInt(pyStr(or(g(x, 's'), '')), 10) || 1) : 0, vistosC = {};
+      lista(g(rr, 'sets')).forEach(function (s, ix) { if (!s) return; var sr = g(s, 'serie'); vistosC[(sr !== undefined && sr !== null && sr !== '') ? pyStr(sr).split('_')[0] : 'i' + ix] = 1; });
+      var nRegC = cuentaC ? Math.min(nProgC, Object.keys(vistosC).length) : 0;
+      sprC += nProgC; srgC += nRegC;
       var mol = g(rr, 'molestia');
       if (!T(mol)) mol = T(ui) ? g(or(g(or(g(ui || {}, 'D_' + i), {}), 'c'), {}), 'm') : null;
-      ejs.push({ i: i, n: g(x, 'n'), prog: { series: g(x, 's'), objetivo: g(x, 't'), descanso: g(x, 'r') },
+      ejs.push({ i: i, n: g(x, 'n'), serProg: nProgC, serReg: nRegC, prog: { series: g(x, 's'), objetivo: g(x, 't'), descanso: g(x, 'r') },
         status: N(or(g(rr, 'status'), T(sets) ? 'completed' : null)), sets: sets, tonelaje: pyRound(tE, 1),
         seriesEf: sefE, excluido: excl ? 'calentamiento/movilidad/cardio' : (iso ? 'isometrico' : null),
         comentario: or(g(rr, 'comentario'), ''), molestia: (esObj(mol) && T(g(mol, 'zona'))) ? mol : null,
@@ -627,7 +636,7 @@
       sef += sefE;
       i += 1;
     });
-    return { ejercicios: ejs, tonelaje: pyRound(ton, 1), seriesEf: sef, seriesReg: sreg,
+    return { ejercicios: ejs, tonelaje: pyRound(ton, 1), seriesEf: sef, seriesReg: sreg, seriesProgC: sprC, seriesRegC: srgC,
       ejerciciosHechos: cuenta(ejs, function (e) { return e.status === 'completed'; }), ejerciciosTot: ejs.length };
   }
 
@@ -745,7 +754,10 @@
           pes.ridRegistrado = r.rid;
           faltan['pesas: el registro trae otra rutina que la agenda (intercambio sin mover la agenda)'] = 1;
         }
-        tarea('pesas', a.entreno, r, T(g(r, 'hecho')), { nombre: pes.nombre }, true);
+        var vPesC = pes.seriesProgC > 0 ? Math.min(1, pes.seriesRegC / pes.seriesProgC) : (T(g(r, 'hecho')) ? 1 : 0);   // SERIES-CUMPL-1224
+        if (pes.seriesProgC > 0 && !pes.seriesRegC && T(g(r, 'hecho')) && T(g(R, 'migrado'))) vPesC = 1;   // migrado de Harbiz sin el detalle de sus series: cuenta como antes
+        pes.valor = pyRound(vPesC, 3);
+        tarea('pesas', a.entreno, r, T(g(r, 'hecho')), { nombre: pes.nombre, valor: pes.valor, seriesProg: pes.seriesProgC, seriesReg: pes.seriesRegC }, true);
         if (T(g(r, 'hecho'))) regs.push(tareas[tareas.length - 1]);
       }
       // cardio
@@ -951,11 +963,12 @@
       var just = cuenta(Tt, function (t) { return t.estado === 'justificada' || t.estado === 'movida_adelanto'; });
       var exig = prog - just;
       var hechas = cuenta(Tt, function (t) { return t.hecha; });
+      var vSum = pySum(Tt.filter(function (t) { return t.estado !== 'justificada' && t.estado !== 'movida_adelanto'; }).map(function (t) { return t.valor !== undefined && t.valor !== null ? +t.valor : (t.hecha ? 1 : 0); }));   // SERIES-CUMPL-1224
       var e = function (s) { return cuenta(Tt, function (t) { return t.estado === s; }); };
       return { programadas: prog, justificadas: just, exigibles: exig, hechas: hechas, aTiempo: e('a_tiempo'), atrasadas: e('atrasada'),
         recuperadas: e('recuperada'), adelantadas: e('adelantada'),
         faltas: cuenta(Tt, function (t) { return t.estado === 'falta' || t.estado === 'no_realizada_avisada'; }),
-        avisadas: e('no_realizada_avisada'), pct: pct(Math.min(hechas, exig), exig) };
+        avisadas: e('no_realizada_avisada'), valor: pyRound(vSum, 3), pct: pct(Math.min(vSum, exig), exig) };
     }
     var pe = bloque('pesas');
     var dp = dias.filter(function (d) { return T(d.pesas) && d.fecha <= hoy; }).map(function (d) { return d.pesas; });
