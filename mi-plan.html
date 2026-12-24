@@ -4820,7 +4820,7 @@ function aftEntrenoDe(st, kk, rid, pE, f, AHORA) {
       i++; });
     
     return {rid: rid, hecho: !!sd.fin, inicio: sd.ini ? new Date(sd.ini).toISOString() : null, completedDate: sd.fin ? new Date(sd.fin).toISOString() : null,
-      sensacion: sd.cara || null, rpe: sd.rpe != null && sd.rpe !== '' ? +sd.rpe : null, ej: ej, motivo: sd.motivo || null,
+      sensacion: sd.cara || null, rpe: sd.rpe != null && sd.rpe !== '' ? +sd.rpe : null, ej: ej, motivo: ((sd.mot || {}).hoy || {}).m || (sd.mot ? null : (sd.motivo || null)),   /* PASOS-ATRASO-1224: solo el motivo del entreno (antes tomaba el de pasos, dieta o cardio) */
       comentario: [sd.nota, sd.com].filter(Boolean).join(' · ') || pE.comentario || '', capturado: pE.capturado || (sd.ini ? new Date(sd.ini).toISOString() : AHORA), editado: AHORA,
       atrasado: aftAtr(sd, 'hoy', f, pE.atrasado, AHORA), adelantado: sd.adeDe || pE.adelantado || null, cedido: sd.ade || null};
 }
@@ -4877,13 +4877,25 @@ function aftMezclaSrv(o, srv, st, k) {
   if (o.dieta && o.dieta.comidas) Object.keys(o.dieta.comidas).forEach(function (i) { var c = o.dieta.comidas[i], y = ((sd.comidas || {})[i] || {}).otra; if (c && c.otra && y && c.otra.kcal == null && y.kcal != null) { c.otra.kcal = y.kcal; c.otra.estado = y.estado || 'calculado'; if (y.estimado) c.otra.estimado = y.estimado; var r = (D.c || {})[i]; if (r && r.otra) r.otra.kcal = y.kcal; } });
   if (o.cardio) Object.keys(o.cardio).forEach(function (cid) { var y = (srv.cardio || {})[cid] || {}; ['reloj', 'estimado', 'lectura'].forEach(function (c) { if (y[c] != null) o.cardio[cid][c] = y[c]; }); if (y.fcMax != null && o.cardio[cid].fcMax == null) o.cardio[cid].fcMax = y.fcMax; });
 }
+/* PASOS-ATRASO-1224: ¿el alumno tocó el entreno de ese día? (inició, terminó, valoró, comentó, palomeó una serie o lo registró tarde) */
+function aftEntTocado(st, k, sd) { sd = sd || {}; if (sd.ini || sd.fin || sd.cara || (sd.rpe != null && sd.rpe !== '') || sd.nota || sd.com || (sd.mot || {}).hoy || sd.adeDe || sd.ade) return true;
+  var pre = k + '_'; return Object.keys(st).some(function (key) { if (key.indexOf(pre) !== 0) return false; var S = st[key]; if (!S || typeof S !== 'object') return false;
+    return !!(S.hecho || (S.c && (S.c.t || S.c.m)) || Object.keys(S).some(function (z) { return /^\d/.test(z) && S[z] && S[z].ok; })); }); }
+/* compara dos registros como los guarda Firebase (sin null, sin vacíos, listas como objetos), sin «editado» ni la hora del último guardado */
+function aftNormReg(x) { if (x == null || x === '') return undefined; if (Array.isArray(x)) { var o = {}; x.forEach(function (v, i) { var n = aftNormReg(v); if (n !== undefined) o[i] = n; }); return Object.keys(o).length ? o : undefined; }
+  if (typeof x === 'object') { var r = {}; Object.keys(x).sort().forEach(function (kk) { var n = aftNormReg(x[kk]); if (n !== undefined) r[kk] = n; }); return Object.keys(r).length ? r : undefined; } return x; }
+function aftMismoReg(a, b) { var c = function (x) { var y = JSON.parse(JSON.stringify(x || {})); delete y.editado; if (y.atrasado) delete y.atrasado.horaUltimo; return JSON.stringify(aftNormReg(y) || {}); }; return c(a) === c(b); }
 function aftSubir(st, k) {
   var f = AFT.fechas[k], a = AFT.agenda[f] || {}, sd = st['dia' + k] || {}, pre = k + '_', ui = {}, o = {};
   var PREV = AFT.registros[f] || {}, AHORA = new Date().toISOString();
   Object.keys(st).forEach(function (key) { if (key.indexOf(pre) === 0) ui['D_' + key.slice(pre.length)] = st[key]; });
   if (st['dia' + k]) ui.dia = st['dia' + k]; if (st['dieta' + k]) ui.dieta = st['dieta' + k];
   /* ui va como texto (más abajo): Firebase convertiría {"0":..,"1":..} en lista y se perderían datos */
-  if (a.entreno) o.entreno = aftEntrenoDe(st, k, a.entreno, PREV.entreno || {}, f, AHORA);
+  /* PASOS-ATRASO-1224 (recorrido 24 dic): al guardar pasos, cardio o dieta, el entreno del día se reescribía aunque el alumno no lo tocara
+     (con motivo y «editado»). Ahora solo se escribe si lo tocó o si ya existía; si no cambió nada, conserva su «editado». */
+  if (a.entreno && (PREV.entreno || aftEntTocado(st, k, sd))) { var nE = aftEntrenoDe(st, k, a.entreno, PREV.entreno || {}, f, AHORA);
+    if (PREV.entreno && aftMismoReg(nE, PREV.entreno)) { nE.editado = PREV.entreno.editado || nE.editado; if (nE.atrasado && PREV.entreno.atrasado && PREV.entreno.atrasado.horaUltimo) nE.atrasado.horaUltimo = PREV.entreno.atrasado.horaUltimo; }
+    o.entreno = nE; }
   /* ENTRENOS-EXTRA-1219: rutas profundas (entrenosExtra/<rid>) para no pisar los extras que no se tocaron */
   aftExtras(k).forEach(function (x) { var pv = x.vk + '_', tocado = st['dia' + x.vk] != null;
     Object.keys(st).forEach(function (key) { if (key.indexOf(pv) === 0) { ui['X' + x.j + '_' + key.slice(pv.length)] = st[key]; tocado = true; } });
@@ -5081,7 +5093,7 @@ function biMapa(R,d){const out={};if(!R||!R.e)return out;let k=0,blk=null,grp=[]
 function biNom(e){try{return typeof aftFaltaNom==='function'?aftFaltaNom(e):String(e.n||'').split('|')[0].trim()}catch(_){return String((e&&e.n)||'')}}
 function biLin(B){const nom=esc(biNom(B.otroE)),t=B.r?(B.r>=60&&B.r%60===0?(B.r/60)+' min':B.r+' s'):'';
   return `<div class="lin bi">🔗 <b>${aT('Biserie con {x}',{x:nom})}</b><br><small>${B.pos===1?aT('Haz 1 serie de este ejercicio e inmediatamente la misma serie de {x}, sin descanso entre los dos.',{x:nom}):t?aT('Al terminar cada serie descansa {t} y regresa a {x}.',{t:t,x:nom}):aT('Al terminar cada serie regresa a {x}.',{x:nom})}</small></div>`}
-function biFoco(id,i,t){setTimeout(()=>{try{avzToast(t,3500)}catch(_){}const r=document.querySelector('.fila[data-id="'+id+'"][data-k="'+i+'"]');if(r){r.classList.add('bi-sig');try{r.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){r.scrollIntoView()}setTimeout(()=>r.classList.remove('bi-sig'),2600)}},60)}
+function biFoco(id,i,t){setTimeout(()=>{try{avzToast(t,3500);const R=document.getElementById('rest'),ms=document.querySelectorAll('.avz-toast'),m=ms[ms.length-1];if(R&&!R.hidden&&m)m.style.bottom=Math.max(100,Math.round(window.innerHeight-R.getBoundingClientRect().top+10))+'px'}catch(_){}const r=document.querySelector('.fila[data-id="'+id+'"][data-k="'+i+'"]');if(r){r.classList.add('bi-sig');try{r.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){r.scrollIntoView()}setTimeout(()=>r.classList.remove('bi-sig'),2600)}},60)}
 function biSigue(id,k){try{if(String(k).indexOf('_')>=0)return false;const B=biMapa(rutDe(dia),dia)[id];if(!B)return false;const i=parseInt(k,10);if(isNaN(i))return false;
   const sd=st['dia'+dia]=st['dia'+dia]||{},uno=st.modoReg==='uno',So=st[B.otro]||{},nO=Math.max(1,parseInt(B.otroE.s)||1),nom=biNom(B.otroE);
   const abre=t=>{if(uno)sd.pag=t;else{st[t]=st[t]||{};st[t].ab=true}};
