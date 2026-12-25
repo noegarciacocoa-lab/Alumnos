@@ -661,7 +661,7 @@ function dia(nip,p,f){var x=S.ag[nip][f],r=(S.rg[nip]||{})[f]||{};if(!x)return '
   tareas(f,x,r).forEach(function(t){var lb={ok:['Hecho','p-ok'],par:['Parcial','p-am'],mal:['Sin registro','p-red'],pen:['Pendiente','p-g']}[t.e];
     if(t.t==='pesas'){var rut=(p.rutinas||{})[x.entreno]||{},e=r.entreno||{},i=0;h+='<div class="row sp"><b>🏋️ '+esc(rut.n)+'</b><span class="p '+lb[1]+'">'+lb[0]+'</span></div>';
       if(e.inicio)h+='<div class="tiny">'+esc(new Date(e.inicio).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}))+(e.completedDate?' – '+esc(new Date(e.completedDate).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})):'')+(e.sensacion?' · valoración '+e.sensacion+'/5':'')+'</div>';
-      lista(rut.e).forEach(function(z){if(z.b)return;var rr=ejAt(e.ej,i);i++;var s=lista(rr.sets).map(function(q){return q.reps+'×'+q.peso_kg+' kg'+(q.rir?' RIR '+q.rir:'')}).join(' · ');
+      lista(rut.e).forEach(function(z){if(z.b)return;var rr=ejAt(e.ej,i);i++;var s=lista(rr.sets).map(function(q){return q.reps+'×'+q.peso_kg+' kg'+(q.rir?(String(q.escala||(lista(rr.sets).filter(function(z){return z&&z.escala})[0]||{}).escala||'').toUpperCase()==='RPE'?' RPE ':' RIR ')+q.rir:'')}).join(' · ');
         h+='<div style="padding:6px 0;border-top:1px solid var(--bd);font-size:13px"><b>'+esc(z.n)+'</b> <span class="tiny">'+esc(z.s)+' × '+esc(z.t)+'</span>'+(s?'<div style="color:var(--ok);font-weight:600">'+esc(s)+'</div>':'')+(rr.comentario?'<div class="tiny">💬 '+esc(rr.comentario)+'</div>':'')+'</div>'});
       h+='<button class="btn sm" style="margin:8px 0 12px" data-editar="'+esc(x.entreno)+'">✏️ Editar esta rutina</button>'}
     else if(t.t==='cardio'){var c=(p.cardios||{})[t.cid]||{},m=c.meta||{},cr=(r.cardio||{})[t.cid]||{};h+='<div class="row sp" style="margin-top:8px"><b>🏃 Cardio'+(m.min?' '+m.min+' min':'')+'</b><span class="p '+lb[1]+'">'+lb[0]+'</span></div>'+(cr.hecho?'<div class="small" style="color:var(--ok);font-weight:600">'+cr.min+' min · '+cr.fcProm+' lpm · '+cr.kcal+' kcal</div>':'')}
@@ -1661,7 +1661,7 @@ function resultadoPesas(nip, p, f, x) {
     if (!/calenta|activaci/i.test(blkR) && !/calentamiento|automasaje|hipopresiv|movilidad|estiramiento|drenaje|aproximaci/i.test(String(z.n || ''))) { var npC = Math.max(1, parseInt(z.s, 10) || 1); prescr += npC; hechas += Math.min(npC, ss.length); }   /* SERIES-CUMPL-1224: igual que el cumplimiento */
     /* SERIES-MANAGER-1221 (Noé): cada serie con ✅ y su marca, o ❌ si no la registró; abierto para verlo de inmediato */
     var cal = /calentamiento/i.test(z.n || ''), np = +z.s || 0, chip = cal ? (rr.status === 'completed' ? '<span class="p p-ok">Realizado</span>' : '<span class="p p-red">Sin marcar</span>') : !np ? (ss.length ? '<span class="p p-ok">' + ss.length + ' series</span>' : '') : (rr.sinHacer && ss.length < np) ? '<span class="p p-red">✗ ' + (ss.length ? 'No completó · ' + ss.length + ' de ' + np + ' series' : 'No lo hizo · 0 de ' + np) + '</span>' /* BRINCAR-1222: terminó el entrenamiento sin hacerlo */ : ss.length >= np ? '<span class="p p-ok">Completado · ' + ss.length + ' de ' + np + '</span>' : ss.length ? '<span class="p p-am">' + ss.length + ' de ' + np + ' series</span>' : '<span class="p p-red">Sin registrar · 0 de ' + np + '</span>';
-    var filasS = ''; if (!cal) { for (var j = 0; j < Math.max(np, ss.length); j++) { var q = ss[j]; filasS += q ? '<div>✅ ' + (j + 1) + 'ª · ' + (q.soloPeso ? '' : esc(q.reps == null ? '—' : q.reps) + ' reps × ') + esc(q.peso_kg == null ? (q.peso == null ? '—' : q.peso) : q.peso_kg) + ' kg' + (q.u === 'lb' && q.peso != null ? ' (' + esc(q.peso) + ' lb)' : '') + (q.rir ? ' · RIR ' + esc(q.rir) : '') + '</div>' : '<div style="color:var(--red,#D93025)">❌ ' + (j + 1) + 'ª · sin registrar</div>' } }
+    var filasS = ''; if (!cal) { for (var j = 0; j < Math.max(np, ss.length); j++) { var q = ss[j]; filasS += q ? '<div>✅ ' + (j + 1) + 'ª · ' + (q.soloPeso ? '' : esc(q.reps == null ? '—' : q.reps) + ' reps × ') + esc(q.peso_kg == null ? (q.peso == null ? '—' : q.peso) : q.peso_kg) + ' kg' + (q.u === 'lb' && q.peso != null ? ' (' + esc(q.peso) + ' lb)' : '') + (q.rir ? (String(q.escala || ((ss || []).filter(function (z) { return z && z.escala; })[0] || {}).escala || '').toUpperCase() === 'RPE' ? ' · RPE ' : ' · RIR ') + esc(q.rir) : '') + '</div>' : '<div style="color:var(--red,#D93025)">❌ ' + (j + 1) + 'ª · sin registrar</div>' } }
     filas += '<details class="tm-ej" open><summary><span class="tm-n">' + i + '</span><b>' + esc(z.n) + '</b>' + chip + (rr.comentario ? '<span class="tm-com" title="Comentó">💬</span>' : '') + '</summary>'
       + '<div class="tiny">' + esc((z.s || '') + ' series × ' + (z.t || '')) + (z.r ? ' · ' + esc(z.r) + ' de descanso' : '') + '</div>'
       + (function () { var v = String(z.y || z.yt || '').trim(), u = /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(v) ? v : (/^[\w-]{6,20}$/.test(v) ? 'https://youtu.be/' + v : ''); return u ? '<div class="tiny" style="margin:2px 0"><a href="' + esc(u) + '" target="_blank" rel="noopener" style="font-weight:700">▶ Ver el video que ve el alumno</a></div>' : '<div class="tiny" style="color:var(--muted,#8a99a0)">Sin video en la rutina</div>'; })()   /* VIDEO-MANAGER-1222 */
@@ -10437,7 +10437,7 @@ function prHist(nip, nombreEj, RG) {   // = aftHist de la app: sesiones hechas, 
     var e = (RG[f] || {}).entreno; if (!e || !e.hecho) return; var p = planDe(nip, f) || plan(nip), rut = ((p && p.rutinas) || {})[e.rid]; if (!rut) return;
     var i = 0; lista(rut.e).forEach(function (x) { if (!x || x.b) return; var ej = (e.ej || {})[String(i)] || lista(e.ej)[i]; if (String(apNomEj(x.n)).toLowerCase() === n0 && ej && lista(ej.sets).length) {
       var s = lista(ej.sets).map(function (z) { return { kg: +z.peso_kg || 0, reps: z.tipo === 'tiempo' ? (+z.seg || 0) : (+z.reps || 0) } }), top = s.reduce(function (m, z) { return z.kg > m.kg || (z.kg === m.kg && z.reps > m.reps) ? z : m }, s[0]);
-      out.push({ f: f, kg: top.kg, reps: top.reps, rir: String((lista(ej.sets)[0] || {}).rir || ''), sets: s }) } i++ });
+      out.push({ f: f, kg: top.kg, reps: top.reps, rir: String((lista(ej.sets)[0] || {}).rir || ''), escala: String((lista(ej.sets).filter(function (z) { return z && z.escala; })[0] || {}).escala || ''), sets: s }) } i++ });
   });
   return out;
 }
@@ -10460,11 +10460,11 @@ function prCard(nip) {
     lista(r.e).forEach(function (x, i) {
       if (!x) return; if (x.b != null) { blkP = String(x.b); return; }   /* PROP-APROB-1224: el bloque de calentamiento/activación no lleva propuesta */
       var nom = apNomEj(x.n); if (!nom || AP_CALENT.test(nom) || /calenta|activaci/i.test(blkP) || PR_NOSER.test(nom)) return;
-      var H = prHist(nip, nom, RG), au = prAuto(x, H), pr = x.prop, h0 = H[0], apE = prAprobEj(VAP, nom);
+      var H = prHist(nip, nom, RG), au = (typeof progAuto === 'function' && progAuto(nip, x)) || prAuto(x, H), pr = x.prop, h0 = H[0], apE = prAprobEj(VAP, nom);
       var sinP = pr ? '' : apE === 'rev' ? 'rev' : !(h0 && (+h0.reps > 0 || +h0.kg > 0)) ? 'nuevo' : '';
       var ef = pr ? pr : sinP ? { txt: sinP === 'rev' ? '🎥 En revisión: sin propuesta hasta que apruebes el ejercicio' : 'Sin propuesta: falta su primera marca', sinP: sinP } : au;
-      filas += '<tr><td><b>' + esc(nom) + '</b><div class="tiny">' + esc((x.s || '') + ' × ' + (x.t || '')) + '</div></td><td class="small">' + (h0 ? esc(h0.kg + ' kg × ' + h0.reps) + (h0.rir ? ' · RIR ' + esc(h0.rir) : '') + '<div class="tiny">' + esc(fc(h0.f)) + '</div>' : '<span class="tiny">sin marca</span>') + '</td>' +
-        '<td class="small">' + esc(ef.txt || ((ef.kg ? ef.kg + ' kg · ' : '') + ef.reps + ' reps')) + (pr ? '<div class="ped">✏️ editada por ti' + (pr.nota ? ' · «' + esc(pr.nota) + '»' : '') + '</div>' : '') + (ef.sinP ? '' : ((pr ? pr.oblig !== false : true) ? ' <span class="pob">obligatoria</span>' : ' <span class="tiny">opcional</span>')) + '</td>' +
+      filas += '<tr><td><b>' + esc(nom) + '</b><div class="tiny">' + esc((x.s || '') + ' × ' + (x.t || '')) + '</div></td><td class="small">' + (h0 ? esc(h0.kg + ' kg × ' + h0.reps) + (h0.rir ? (String(h0.escala || '').toUpperCase() === 'RPE' ? ' · RPE ' : ' · RIR ') + esc(h0.rir) : '') + '<div class="tiny">' + esc(fc(h0.f)) + '</div>' : '<span class="tiny">sin marca</span>') + '</td>' +
+        '<td class="small">' + esc(ef.txt || ((ef.kg ? ef.kg + ' kg · ' : '') + ef.reps + ' reps')) + (pr ? '<div class="ped">✏️ editada por ti' + (pr.nota ? ' · «' + esc(pr.nota) + '»' : '') + '</div>' : '') + (ef.sinP ? '' : ((pr ? pr.oblig !== false : ef.oblig !== false) ? ' <span class="pob">obligatoria</span>' : ' <span class="tiny">opcional</span>')) + '</td>' +
         '<td style="white-space:nowrap"><button class="btn sm gh" data-act="prEdit" data-rid="' + esc(rid) + '" data-i="' + i + '">✏️</button>' + (pr ? ' <button class="btn sm gh" data-act="prAuto" data-rid="' + esc(rid) + '" data-i="' + i + '" title="Volver a la automática">↺</button>' : '') + '</td></tr>';
     });
     if (filas) h += '<div class="cap" style="margin-top:10px">' + esc(apDia(r.dia || DIA[rid])[1]) + ' · ' + esc(r.n || rid) + '</div><div class="tw"><table class="mini prt"><thead><tr><th>Ejercicio</th><th>Última marca</th><th>Propuesta</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div>';
@@ -13393,6 +13393,108 @@ function chqvSeccion(nip) {
   }
 })();
 
+</script>
+<script id="coach-prog-1225">
+/* COACH-PROG-1225 (Noé 25 dic): propuestas de progresión analizadas en el Coach.
+   · Ficha › Seguimiento: tarjeta «📈 Propuestas de progresión» (indicadores de autoexigencia, uso del RIR/RPE y congruencia, estado por ejercicio,
+     respuesta del alumno e historial) desde aft/coach/progresion/<nip>.
+   · Inicio: «📈 Resumen de propuestas» del último día (aft/coach/progresion/resumen/<fecha>): a quién se le dio, avisos de salud y registros raros.
+   · Interruptor para Noé: aft/config/progresion/visible (lo enciende Claude en el corte, con su sí). */
+(function () {
+  if (typeof get !== 'function') return;
+  S.progN = S.progN || {}; S.progRes = S.progRes || null;
+  var e2 = function (t) { return typeof esc === 'function' ? esc(t) : String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var NIV = { exige_solo: 'Se exige solo', progresa_guia: 'Progresa con guía', cumple_medias: 'Cumple a medias', conformista: 'Conformista', estancado_real: 'Estancado de verdad', sin_datos: 'Sin datos aún' };
+  var TIPO = { subir_peso: '⬆ subir peso', mantener: '➕ repeticiones', consolidar: '➕ consolidar', bajar: '⬇ bajar', tecnica: '⏱ técnica', registro: '📝 registro', salud: '🩺 salud', bateria: '🔋 batería', liberar: '🏁 liberar', liberado: '🏁 liberado', opo: '● área de oportunidad', ninguna: '— sin propuesta' };
+  var RESP = { logre: '✅ Lo logré', nosalio: '💪 Lo intentó y no salió', sinpeso: '🏋️ No tiene ese peso', molestia: '🩺 Le molestó algo' };
+  function carga(nip) {
+    var x = S.progN[nip]; if (x && (x.cargando || Date.now() - x.en < 120000)) return x;
+    S.progN[nip] = { cargando: true, en: Date.now() };
+    Promise.all([get('aft/coach/progresion/' + nip + '/ej'), get('aft/coach/progresion/' + nip + '/vista'), get('aft/coach/progresion/' + nip + '/indicadores'),
+      get('aft/coach/progresion/' + nip + '/historial', '?orderBy=%22$key%22&limitToLast=20')]).then(function (r) {
+      S.progN[nip] = { ej: r[0] || {}, vista: r[1] || {}, ind: r[2] || null, hist: r[3] || {}, en: Date.now() };
+      if (S.sel === nip && !document.querySelector('.modal.on')) pintar();
+    }).catch(function (e) { S.progN[nip] = { err: e.message, en: Date.now() }; });
+    return S.progN[nip];
+  }
+  /* misma clave que Mi plan y el script de preparación */
+  function clave(n) { return String(n == null ? '' : n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/ /g, '_').slice(0, 120) || 'sin_nombre'; }
+  function visible(nip) { var c = (S.cfg && S.cfg.progresion) || {}, pr = String(c.prueba || '').split(/[,\s]+/).filter(Boolean); return c.visible === true || pr.indexOf(String(nip)) >= 0; }
+  /* la tabla «📌 Propuestas de progresión» de Seguimiento muestra lo mismo que ve el alumno: mi propuesta nueva en lugar de la fórmula anterior */
+  window.progAuto = function (nip, x) {
+    if (!visible(nip)) return null;
+    var D = carga(nip); if (D.cargando) return { txt: 'Cargando la propuesta…', sinP: 'carg' };
+    if (D.err) return null;
+    var V = D.vista || {}, v = (V.ej || {})[clave(x && x.n)];
+    if (V.elegible == null && !V.act) return { txt: 'Sin propuesta: todavía no hay revisión para este alumno.', sinP: 'pend' };
+    if (!V.elegible) return { txt: v && v.opo ? '● ' + v.opo : 'No recibe propuestas: solo áreas de oportunidad.', sinP: 'opo' };
+    if (v && v.tipo === 'liberado') return { txt: '🏁 Liberado: progresa por su cuenta.', sinP: 'lib' };
+    if (v && v.txt && v.tipo !== 'opo') return { txt: String(v.txt), kg: v.kg, reps: v.reps, oblig: v.tipo !== 'liberar', nueva: true };
+    return { txt: 'Pendiente: le dejo su propuesta con lo que registre en su próxima sesión.', sinP: 'pend' };
+  };
+  window.progCard = function (nip) {
+    var D = carga(nip), h = '<div class="card" id="progCard"><div class="cap">📈 Autoexigencia y seguimiento de propuestas</div>';
+    if (D.cargando) return h + '<div class="small muted">Cargando…</div></div>';
+    if (D.err) return h + '<div class="warn">No pude leerlas: ' + e2(D.err) + '</div></div>';
+    var ej = D.ej || {}, ks = Object.keys(ej), V = D.vista || {}, I = D.ind;
+    if (!ks.length && !I) return h + '<div class="small muted">Todavía no hay propuestas analizadas para este alumno' + (V.elegible === false ? ' (no recibe propuestas: solo áreas de oportunidad)' : '') + '.</div></div>';
+    h += '<div class="small" style="margin-bottom:6px">' + (V.elegible ? 'Recibe propuestas (Gestión Integral).' : 'Solo áreas de oportunidad.') + (V.act ? ' Última revisión: ' + e2(V.act) + '.' : '') + '</div>';
+    if (I) {
+      h += '<table class="tb"><tr><th>Indicador</th><th>Nivel</th><th>Lo que veo</th></tr>' +
+        '<tr><td>Autoexigencia</td><td><b>' + e2(NIV[I.autoexigencia] || I.autoexigencia || '—') + '</b></td><td class="small">' + e2(I.fraseAutoexigencia || I.frase || '') + '</td></tr>' +
+        '<tr><td>Uso del RIR/RPE</td><td><b>' + e2(I.rir || '—') + '</b></td><td class="small">' + e2(I.fraseRir || '') + '</td></tr>' +
+        '<tr><td>Congruencia</td><td><b>' + e2(I.congruencia || '—') + '</b></td><td class="small">' + e2(I.fraseCongruencia || '') + '</td></tr></table>' +
+        '<div class="tiny">Actualizado el ' + e2(I.fecha || '—') + '.</div>';
+    }
+    if (ks.length) {
+      h += '<table class="tb" style="margin-top:8px"><tr><th>Ejercicio</th><th>Etapa</th><th>Propuestas</th><th>Ahora</th></tr>';
+      ks.sort().forEach(function (k) {
+        var x = ej[k] || {}, v = (V.ej || {})[k] || {};
+        h += '<tr><td>' + e2(k.replace(/_/g, ' ')) + '</td><td>' + e2(x.etapa || '—') + '</td><td>' + (x.dadas || 0) + ' dadas · ' + (x.cumplidas || 0) + ' cumplidas</td><td class="small">' + e2(TIPO[v.tipo] || v.tipo || '') + (v.txt ? '<div class="tiny">' + e2(String(v.txt).slice(0, 160)) + (String(v.txt).length > 160 ? '…' : '') + '</div>' : '') + (v.opo ? '<div class="tiny">' + e2(v.opo) + '</div>' : '') + '</td></tr>';
+      });
+      h += '</table>';
+    }
+    var hs = Object.keys(D.hist || {}).sort().reverse();
+    if (hs.length) {
+      h += '<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Historial (' + hs.length + ')</summary>' + hs.map(function (k) {
+        var x = D.hist[k] || {};
+        return '<div class="small" style="padding:6px 0;border-top:1px solid var(--line,#e5e7eb)"><b>' + e2(x.fecha || '') + ' · ' + e2(x.ejercicio || '') + '</b> · ' + e2(TIPO[x.tipo] || x.tipo || '') + (x.cumplio === true ? ' · cumplió la anterior' : x.cumplio === false ? ' · no cumplió la anterior' : '') +
+          '<div>' + e2(x.txt || '') + '</div>' + (x.porque ? '<div class="tiny">Por qué: ' + e2(x.porque) + '</div>' : '') + '</div>';
+      }).join('') + '</details>';
+    }
+    return h + '</div>';
+  };
+  if (typeof fSeg === 'function') { var _fs = fSeg; fSeg = function (nip) { var h = _fs.apply(this, arguments); try { h = String(h) + progCard(nip); } catch (e) {} return h; }; }
+
+  /* Inicio: resumen del día */
+  function cargaRes() {
+    if (S.progRes && (S.progRes.cargando || Date.now() - S.progRes.en < 300000)) return S.progRes;
+    S.progRes = { cargando: true, en: Date.now() };
+    get('aft/coach/progresion/resumen', '?orderBy=%22$key%22&limitToLast=1').then(function (r) {
+      var k = Object.keys(r || {})[0]; S.progRes = { fecha: k || null, r: k ? r[k] : null, en: Date.now() }; if (S.v === 'inicio' && !document.querySelector('.modal.on')) pintar();
+    }).catch(function () { S.progRes = { r: null, en: Date.now() }; });
+    return S.progRes;
+  }
+  function resHtml() {
+    var D = cargaRes(); if (D.cargando || !D.r) return '';
+    var r = D.r, av = r.avisos || [], h = '<div class="card" id="progRes" style="margin-top:12px"><div class="cap">📈 Resumen de propuestas · ' + e2(D.fecha) + '</div>' +
+      '<div class="small">' + (r.alumnos || 0) + ' alumnos · ' + (r.propuestas || 0) + ' propuestas' + (r.opo ? ' · ' + r.opo + ' áreas de oportunidad' : '') + (r.pendientes ? ' · ' + r.pendientes + ' pendientes' : '') + '</div>';
+    if (av.length) h += '<div style="margin-top:6px">' + av.map(function (a) { return '<div class="small" style="padding:4px 0;border-top:1px solid var(--line,#e5e7eb)">' + e2(a) + '</div>'; }).join('') + '</div>';
+    if (r.nota) h += '<div class="tiny" style="margin-top:6px">' + e2(r.nota) + '</div>';
+    return h + '</div>';
+  }
+  if (typeof vInicio === 'function') {
+    var _vi = vInicio;
+    vInicio = function () {
+      var h = _vi.apply(this, arguments), x = ''; try { x = resHtml(); } catch (e) {}
+      if (!x || typeof h !== 'string') return h;
+      var g = h.indexOf('<div class="g21">'); if (g >= 0) return h.slice(0, g) + x + h.slice(g);   /* después de los accesos rápidos y los números */
+      var m = '<h1 class="t">Inicio</h1>', i = h.indexOf(m);
+      return i >= 0 ? h.slice(0, i + m.length) + x + h.slice(i + m.length) : x + h;
+    };
+    if (typeof VIEWS === 'object' && VIEWS) VIEWS.inicio = vInicio;   /* pintar() usa VIEWS */
+  }
+})();
 </script>
 </body>
 </html>
