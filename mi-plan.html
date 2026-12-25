@@ -3673,11 +3673,18 @@ function aftAlimFotoErr(im) {
       var exig = prog - just;
       var hechas = cuenta(Tt, function (t) { return t.hecha; });
       var vSum = pySum(Tt.filter(function (t) { return t.estado !== 'justificada' && t.estado !== 'movida_adelanto'; }).map(function (t) { return t.valor !== undefined && t.valor !== null ? +t.valor : (t.hecha ? 1 : 0); }));   // SERIES-CUMPL-1224
+      /* SERIES-SEM-1224 (Noé 24 dic): en pesas la semana cuenta el TOTAL de series registradas ÷ programadas (cada serie pesa igual, no cada
+         entrenamiento). Si algún entrenamiento exigible no trae sus series programadas, se queda el promedio por entrenamiento de arriba. */
+      var serP = 0, serR = 0, todasSer = tipo === 'pesas';
+      Tt.forEach(function (t) { if (!todasSer || t.estado === 'justificada' || t.estado === 'movida_adelanto') return; var p = +t.seriesProg || 0; if (p <= 0) { todasSer = false; return; }
+        serP += p; serR += Math.min(p, Math.max(0, Math.round((t.valor !== undefined && t.valor !== null ? +t.valor : (t.hecha ? 1 : 0)) * p))); });
+      if (!(serP > 0)) todasSer = false;
       var e = function (s) { return cuenta(Tt, function (t) { return t.estado === s; }); };
       return { programadas: prog, justificadas: just, exigibles: exig, hechas: hechas, aTiempo: e('a_tiempo'), atrasadas: e('atrasada'),
         recuperadas: e('recuperada'), adelantadas: e('adelantada'),
         faltas: cuenta(Tt, function (t) { return t.estado === 'falta' || t.estado === 'no_realizada_avisada'; }),
-        avisadas: e('no_realizada_avisada'), valor: pyRound(vSum, 3), pct: pct(Math.min(vSum, exig), exig) };
+        avisadas: e('no_realizada_avisada'), valor: pyRound(vSum, 3), pct: todasSer ? pct(serR, serP) : pct(Math.min(vSum, exig), exig),
+        seriesProg: todasSer ? serP : null, seriesReg: todasSer ? serR : null };
     }
     var pe = bloque('pesas');
     var dp = dias.filter(function (d) { return T(d.pesas) && d.fecha <= hoy; }).map(function (d) { return d.pesas; });
