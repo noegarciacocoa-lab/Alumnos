@@ -13464,7 +13464,8 @@ function chqvSeccion(nip) {
     }
     return h + '</div>';
   };
-  if (typeof fSeg === 'function') { var _fs = fSeg; fSeg = function (nip) { var h = _fs.apply(this, arguments); try { h = String(h) + progCard(nip); } catch (e) {} return h; }; }
+  /* SEG-1225: con el interruptor encendido, la tabla vieja «Progresiones (regla 347)» (fórmula) se cambia, en su mismo lugar, por la tarjeta de mis propuestas */
+  if (typeof fSeg === 'function') { var _fs = fSeg; fSeg = function (nip) { var h = String(_fs.apply(this, arguments)); try { var pc = progCard(nip), re = /<div class="card"><h3>Progresiones \(regla 347\)<\/h3>[\s\S]*?(?=<div class="card"><h3>⌚ Reloj vinculado<\/h3>)/; if (visible(nip) && re.test(h)) return h.replace(re, function () { return pc; }); h = h + pc; } catch (e) {} return h; }; }
 
   /* Inicio: resumen del día */
   function cargaRes() {
