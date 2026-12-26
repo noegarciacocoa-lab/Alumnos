@@ -13516,5 +13516,97 @@ function chqvSeccion(nip) {
   }
 })();
 </script>
+<script id="ing-comprobante-1226">
+/* ING-COMP-1226 (Noé 26 dic 01:49, «Si»): en las tarjetas de nuevo ingreso (Manager › «alumno nuevo por la página y el test» y
+   Mis clientes › «Ingresos e invitaciones»): «📎 Ver comprobante» (la foto o el PDF que subió en el test) y «✓ Confirmar pago»
+   (con su «sí»: queda confirmado en su inscripción, su ficha y su comprobante; antes se respalda en aft/coach/respaldos). */
+(function () {
+  var C = {}, P = {}, T = 0;
+  function datos(nip, fresco) {
+    if (C[nip] && !fresco) return Promise.resolve(C[nip]);
+    if (P[nip] && !fresco) return P[nip];
+    var b = 'fittrack_ingreso/_inscripciones/' + nip + '/';
+    return P[nip] = Promise.all([get(b + 'pago').catch(function () { return null }), get(b + 'ref').catch(function () { return null }), get(b + 'datos').catch(function () { return null })]).then(function (r) {
+      var pg = r[0] || {}, d = r[2] || {}, A = (S.A && S.A[nip]) || {};
+      C[nip] = { pg: pg, ref: pg.ref || r[1] || (A.ingreso || {}).ref || '', ins: !!(r[0] || r[1]), nombre: A.nombre || ((d.nombres || d.nombre || '') + ' ' + (d.apellidos || '')).trim() || ('NIP ' + nip) };
+      delete P[nip]; return C[nip];
+    });
+  }
+  function botones(nip, d) {
+    if (!d.ins) return '';
+    var est = String(d.pg.estado || ''), conf = /confirm|pagad|paid/i.test(est), comp = d.ref && (/comprobante/.test(est) || !!d.pg.comprobante || d.pg.metodo === 'tr' || d.pg.metodo === 'remitly');
+    return (comp ? '<button class="btn sm gh" data-ingcomp="' + esc(nip) + '">📎 Ver comprobante</button>' : '') +
+      (conf ? '<span class="p p-ok">✓ Pago confirmado</span>' : (est && est !== 'sin_aviso' && est !== 'pendiente' ? '<button class="btn sm" data-ingconf="' + esc(nip) + '">✓ Confirmar pago</button>' : ''));
+  }
+  function inyecta() {
+    document.querySelectorAll('[data-ingok],[data-act="ingEnl"]').forEach(function (b) {
+      var nip = b.getAttribute('data-ingok') || b.getAttribute('data-nip');
+      if (!nip || b.getAttribute('data-ingcx')) return;
+      b.setAttribute('data-ingcx', '1');
+      var sp = document.createElement('span'); sp.className = 'ingcx'; sp.setAttribute('data-ingnip', nip);
+      sp.style.cssText = 'display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center';
+      b.insertAdjacentElement('afterend', sp);
+      datos(nip).then(function (d) { sp.innerHTML = botones(nip, d); }).catch(function () {});
+    });
+  }
+  function refresca(nip) { document.querySelectorAll('.ingcx[data-ingnip="' + nip + '"]').forEach(function (sp) { sp.innerHTML = botones(nip, C[nip]); }); }
+  function verComp(nip) {
+    modal('<h3>📎 Comprobante</h3><div class="muted">Cargando…</div>', '720px');
+    datos(nip).then(function (d) {
+      var b = 'fittrack_ingreso/_comprobantes/' + d.ref + '/';
+      return Promise.all([get(b + 'archivo'), get(b + 'tipo').catch(function () { return null }), get(b + 'monto').catch(function () { return null }), get(b + 'en').catch(function () { return null }), get(b + 'metodo').catch(function () { return null })]).then(function (r) {
+        var a = String(r[0] || ''), cab = '<h3>📎 Comprobante · ' + esc(d.nombre) + '</h3><div class="tiny" style="margin-bottom:10px">' +
+          (r[3] ? 'Lo subió el ' + esc(new Date(r[3]).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ' · ' : '') +
+          (r[2] ? 'esperado $' + esc(Number(r[2]).toLocaleString('es-MX')) + ' MXN · ' : '') + esc({ tr: 'transferencia en México', remitly: 'transferencia internacional' }[r[4]] || r[4] || '') + '</div>';
+        if (/^data:image\//.test(a)) return modal(cab + '<img src="' + a + '" alt="Comprobante" style="display:block;max-width:100%;max-height:75vh;margin:0 auto;border-radius:10px;border:1px solid var(--bd,#E3EAED)">' + pie(nip), '720px');
+        if (/^data:application\/pdf/.test(a)) return fetch(a).then(function (x) { return x.blob() }).then(function (bl) { var u = URL.createObjectURL(bl);
+          modal(cab + '<iframe src="' + u + '" style="width:100%;height:70vh;border:1px solid var(--bd,#E3EAED);border-radius:10px"></iframe><div class="tiny" style="margin-top:6px"><a href="' + u + '" target="_blank" rel="noopener">Abrir el PDF en otra pestaña ›</a></div>' + pie(nip), '720px'); });
+        modal(cab + '<div class="muted">No encontré el archivo del comprobante.</div>', '720px');
+      });
+    }).catch(function (e) { modal('<h3>📎 Comprobante</h3><div class="muted">No se pudo abrir: ' + esc(e.message) + '</div>'); });
+  }
+  function pie(nip) { var d = C[nip] || {}, conf = /confirm|pagad|paid/i.test(String((d.pg || {}).estado || ''));
+    return '<div class="row" style="margin-top:12px;gap:8px">' + (conf ? '<span class="p p-ok">✓ Pago confirmado</span>' : '<button class="btn pri" data-ingconf="' + esc(nip) + '">✓ Confirmar pago</button>') + '</div>'; }
+  function pregunta(nip) {
+    datos(nip).then(function (d) {
+      var m = d.pg.monto ? '$' + Number(d.pg.monto).toLocaleString('es-MX') + ' MXN' : 'su pago';
+      modal('<h3>✓ Confirmar pago · ' + esc(d.nombre) + '</h3><p>¿Ya revisaste en tu banco que te llegó ' + esc(m) + '?</p><div class="tiny" style="margin-bottom:12px">Su pago queda como confirmado en su inscripción del test, en su ficha de ArtFitTrack y en su comprobante. Antes guardo un respaldo.</div>' +
+        '<div class="row" style="gap:8px"><button class="btn pri" data-ingconfsi="' + esc(nip) + '">Sí, ya me llegó</button>' + (d.ref ? '<button class="btn gh" data-ingcomp="' + esc(nip) + '">📎 Ver comprobante</button>' : '') + '</div>', '520px');
+    });
+  }
+  function confirma(nip, el) {
+    if (el) { el.disabled = true; el.textContent = 'Guardando…'; }
+    var t = ahora(), d0;
+    datos(nip, true).then(function (d) {
+      d0 = d;
+      return get('aft/alumnos/' + nip + '/pago').catch(function () { return null }).then(function (ap) {
+        var bk = { inscripcionPago: d.pg || {}, en: t }; if (ap) bk.alumnoPago = ap;
+        return patch('aft/coach/respaldos/pago_' + nip + '_' + t.replace(/[^0-9]/g, '').slice(0, 14), bk).then(function () { return ap; });
+      });
+    }).then(function (ap) {
+      var c = { estado: 'confirmado', confirmadoEn: t, confirmadoPor: 'Noé (Coach)' }, w = [patch('fittrack_ingreso/_inscripciones/' + nip + '/pago', c)];
+      w.push(get('fittrack_ingreso/_inscripciones/' + nip + '/estado').then(function (e) { if (e === 'activo_por_confirmar' || e === 'por_activar') return patch('fittrack_ingreso/_inscripciones/' + nip, { estado: 'activo' }); }).catch(function () {}));
+      if (d0.ref && (/comprobante/.test(String(d0.pg.estado || '')) || d0.pg.comprobante)) w.push(patch('fittrack_ingreso/_comprobantes/' + d0.ref, { estado: 'confirmado', revisadoEn: t, revisadoPor: 'Noé (Coach)' }).catch(function () {}));
+      if (ap || (S.A && S.A[nip])) { w.push(patch('aft/alumnos/' + nip + '/pago', { estado: 'confirmado', pagado: true, confirmadoEn: t }));
+        if (!(((S.A || {})[nip] || {}).ingreso || {}).pago) w.push(patch('aft/alumnos/' + nip + '/ingreso', { pago: hoy() }).catch(function () {})); }
+      return Promise.all(w);
+    }).then(function () { return get('fittrack_ingreso/_inscripciones/' + nip + '/pago/estado'); }).then(function (e) {
+      if (e !== 'confirmado') throw new Error('al releer no quedó confirmado');
+      if (C[nip]) C[nip].pg = Object.assign({}, C[nip].pg, { estado: 'confirmado', confirmadoEn: t });
+      if (S.A && S.A[nip]) { S.A[nip].pago = Object.assign({}, S.A[nip].pago || {}, { estado: 'confirmado', pagado: true, confirmadoEn: t }); }
+      cerrarModal(); aviso('✓ Pago de ' + d0.nombre + ' confirmado'); refresca(nip);
+      try { pintar(); } catch (e2) {}
+    }).catch(function (e) { if (el) { el.disabled = false; el.textContent = 'Sí, ya me llegó'; } aviso('No se pudo confirmar: ' + e.message, 1); });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-ingcomp]'), b = e.target.closest && e.target.closest('[data-ingconf]'), s = e.target.closest && e.target.closest('[data-ingconfsi]');
+    if (!a && !b && !s) return;
+    e.preventDefault(); e.stopPropagation();
+    if (s) confirma(s.getAttribute('data-ingconfsi'), s); else if (b) pregunta(b.getAttribute('data-ingconf')); else verComp(a.getAttribute('data-ingcomp'));
+  }, true);
+  new MutationObserver(function () { if (T) return; T = setTimeout(function () { T = 0; inyecta(); }, 120); }).observe(document.body, { childList: true, subtree: true });
+  inyecta();
+})();
+</script>
 </body>
 </html>
