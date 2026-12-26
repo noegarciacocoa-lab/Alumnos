@@ -1,0 +1,26 @@
+{
+ "id": "./artfittrack-coach.html",
+ "name": "ArtFitTrack Manager",
+ "short_name": "AFT Manager",
+ "description": "ArtFitTrack Manager · Coach Noé García Ibarra",
+ "lang": "es-MX",
+ "start_url": "./artfittrack-coach.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0897B0",
+ "theme_color": "#0897B0",
+ "icons": [
+  {
+   "src": "biblioteca/icono-manager.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "biblioteca/icono-manager.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
