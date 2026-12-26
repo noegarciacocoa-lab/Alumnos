@@ -14248,5 +14248,57 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
   };
 })();
 </script>
+<script id="chq-actividad-1226">
+/* CHQ-ACTIVIDAD-1226 (Noé 26 dic 10:30–10:36 «Si»): tarjeta «Actividad (pasos)» en Tus resultados › Cumplimiento del reporte de chequeo.
+   % de días del periodo en la meta de pasos (misma cuenta que la barra de pasos del calendario del Coach), cuántos días registró y el
+   promedio SOLO de los días registrados, para que se vea si le falta compromiso con el registro. Por ahora los pasos son los que registra
+   a mano (el reloj entra cuando las apps estén en las tiendas). Dato: fittrack_chequeos/<nip>/items/<id>.actividad =
+   {pct, enMeta, dias, con, prom, meta, desde, hasta}. Sin ese dato no se muestra nada. Autogestión: color neutral. */
+(function () {
+  var K = {
+    es: ['Actividad (pasos)', 'Meta alcanzada {en} de {d} días · Pasos registrados {c} de {d} días · Promedio de {p} pasos en los días registrados · Meta {m}', 'Sin pasos registrados en el periodo · Meta {m}'],
+    en: ['Activity (steps)', 'Goal reached on {en} of {d} days · Steps logged on {c} of {d} days · Average of {p} steps on logged days · Goal {m}', 'No steps logged this period · Goal {m}'],
+    pt: ['Atividade (passos)', 'Meta atingida em {en} de {d} dias · Passos registrados em {c} de {d} dias · Média de {p} passos nos dias registrados · Meta {m}', 'Nenhum passo registrado no período · Meta {m}'],
+    it: ['Attività (passi)', 'Obiettivo raggiunto {en} giorni su {d} · Passi registrati {c} giorni su {d} · Media di {p} passi nei giorni registrati · Obiettivo {m}', 'Nessun passo registrato nel periodo · Obiettivo {m}'],
+    fr: ['Activité (pas)', 'Objectif atteint {en} jours sur {d} · Pas enregistrés {c} jours sur {d} · Moyenne de {p} pas les jours enregistrés · Objectif {m}', 'Aucun pas enregistré sur la période · Objectif {m}'],
+    de: ['Aktivität (Schritte)', 'Ziel erreicht an {en} von {d} Tagen · Schritte eingetragen an {c} von {d} Tagen · Durchschnittlich {p} Schritte an eingetragenen Tagen · Ziel {m}', 'Keine Schritte im Zeitraum eingetragen · Ziel {m}'],
+    ru: ['Активность (шаги)', 'Цель достигнута: {en} из {d} дн. · Шаги записаны: {c} из {d} дн. · В среднем {p} шагов в дни с записью · Цель {m}', 'Шаги за период не записаны · Цель {m}'],
+    pl: ['Aktywność (kroki)', 'Cel osiągnięty: {en} z {d} dni · Kroki zapisane: {c} z {d} dni · Średnio {p} kroków w dni z zapisem · Cel {m}', 'Brak zapisanych kroków w tym okresie · Cel {m}'],
+    ar: ['النشاط (الخطوات)', 'تحقق الهدف في {en} من {d} يومًا · سُجّلت الخطوات في {c} من {d} يومًا · متوسط {p} خطوة في الأيام المسجّلة · الهدف {m}', 'لم تُسجَّل خطوات خلال الفترة · الهدف {m}'],
+    zh_cn: ['活动（步数）', '{d} 天中 {en} 天达到目标 · {d} 天中 {c} 天记录了步数 · 记录日平均 {p} 步 · 目标 {m}', '本周期未记录步数 · 目标 {m}'],
+    zh_tw: ['活動（步數）', '{d} 天中 {en} 天達到目標 · {d} 天中 {c} 天記錄了步數 · 記錄日平均 {p} 步 · 目標 {m}', '本週期未記錄步數 · 目標 {m}']
+  };
+  try { Object.keys(K).forEach(function (l) { if (typeof LANGS !== 'undefined' && LANGS[l]) { LANGS[l].chq_act = K[l][0]; LANGS[l].chq_act_d = K[l][1]; LANGS[l].chq_act_0 = K[l][2]; } }); } catch (e) {}
+  try { var st = document.createElement('style'); st.textContent = '.chq-tile.chq-act{grid-column:1/-1}'; (document.head || document.documentElement).appendChild(st); } catch (e) {}
+  var LOC = { es: 'es-MX', en: 'en-US', pt: 'pt-BR', it: 'it-IT', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', pl: 'pl-PL', ar: 'ar', zh_cn: 'zh-CN', zh_tw: 'zh-TW' };
+  function num(x) { try { return Math.round(+x).toLocaleString(LOC[typeof currentLang !== 'undefined' ? currentLang : 'es'] || 'es-MX'); } catch (e) { return String(Math.round(+x)); } }
+  function tile(it, m) {
+    var A = it && it.actividad; if (!A || typeof _pctChip !== 'function') return '';
+    var d = +A.dias || 0, c = +A.con || 0; if (!d) return '';
+    var pct = A.pct != null && !isNaN(+A.pct) ? Math.round(+A.pct) : Math.round(100 * (+A.enMeta || 0) / d);
+    var det = c ? t('chq_act_d', { en: +A.enMeta || 0, d: d, c: c, p: A.prom != null ? num(A.prom) : '—', m: num(A.meta || 0) }) : t('chq_act_0', { m: num(A.meta || 0) });
+    var h = _pctChip(t('chq_act'), pct, m, det);
+    return h.replace('<div class="chq-tile', '<div class="chq-tile chq-act');
+  }
+  function finGrid(h, i) {   // índice del </div> que cierra la rejilla que abre en i
+    var dep = 0, re = /<div\b|<\/div>/g, x; re.lastIndex = i;
+    while ((x = re.exec(h))) { if (x[0] === '</div>') { dep--; if (dep === 0) return x.index; } else dep++; }
+    return -1;
+  }
+  if (typeof _chqDetalle !== 'function') return;
+  var _d = _chqDetalle;
+  _chqDetalle = function (it) {
+    var h = _d.apply(this, arguments);
+    try {
+      if (it && !it.reto && it.actividad) {
+        var m = _metaDe(it); try { if (typeof _agSinEval === 'function' && _agSinEval()) m = 'neu'; } catch (e) {}
+        var g = tile(it, m), mk = '<div class="chq-sub">' + t('chq_cumpl') + '</div>', i = h.indexOf(mk), j = i >= 0 ? h.indexOf('<div class="chq-tiles', i) : -1, k = j >= 0 ? finGrid(h, j) : -1;
+        if (g && k > 0) h = h.slice(0, k) + g + h.slice(k);
+      }
+    } catch (e) { console.warn('CHQ-ACTIVIDAD-1226', e); }
+    return h;
+  };
+})();
+</script>
 </body>
 </html>

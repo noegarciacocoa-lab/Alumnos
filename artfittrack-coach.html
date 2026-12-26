@@ -1636,7 +1636,7 @@ function pasosPeriodo(nip) {
     var h = base(nip, a, p);
     if (h.indexOf('<div class="cal">') < 0) return h;
     var P = pasosPeriodo(nip);
-    var bloque = !P.con ? '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>Sin pasos registrados</b> en el periodo (meta ' + n0(P.meta) + ')<div class="tiny">Si usa reloj vinculado, sus pasos llegan del reloj y la tarea no se toma en cuenta.</div></div></div>' : '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>' + (P.pct == null ? '—' : P.pct + ' %') + '</b> de los días del periodo en su meta de pasos (' + n0(P.meta) + ')'
+    var bloque = !P.con ? '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>Sin pasos registrados</b> en el periodo (meta ' + n0(P.meta) + ')<div class="tiny">Por ahora los pasos se registran a mano; el reloj se tomará en cuenta cuando las apps estén en las tiendas.</div></div></div>' : '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>' + (P.pct == null ? '—' : P.pct + ' %') + '</b> de los días del periodo en su meta de pasos (' + n0(P.meta) + ')'
       + '<div class="tiny">' + P.enMeta + ' de ' + P.dias + ' días del periodo (' + esc(fc(P.desde)) + ' – ' + esc(fc(P.hasta)) + ')' + (P.cargando ? ' · calculando todo el periodo…' : '') + ' · registró ' + P.con + ' · promedio ' + (P.prom == null ? '—' : n0(P.prom)) + ' pasos</div></div>'
       + '<div class="pz-prog"><i style="width:' + (P.pct || 0) + '%;background:' + TK.pasos[1] + '"></i></div></div>';
     h = h.replace('<div class="cal">', bloque + '<div class="cal">');
@@ -9568,7 +9568,7 @@ fPlan2 = function (nip, a, p) {
   }
   var mesTxt = pri.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }); mesTxt = mesTxt.charAt(0).toUpperCase() + mesTxt.slice(1);
   var P = null, espera = (S.mesVuelo || {})[nip]; if (!espera) try { P = pasosPeriodo(nip) } catch (e) {}   // el periodo de pasos se pide cuando ya llegó el mes
-  var bloque = espera ? '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div class="small muted">Calculando sus pasos del periodo…</div></div>' : !P ? '' : !P.con ? '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>Sin pasos registrados</b> en el periodo (meta ' + n0(P.meta) + ')<div class="tiny">Si usa reloj vinculado, sus pasos llegan del reloj y la tarea no se toma en cuenta.</div></div></div>' :
+  var bloque = espera ? '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div class="small muted">Calculando sus pasos del periodo…</div></div>' : !P ? '' : !P.con ? '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>Sin pasos registrados</b> en el periodo (meta ' + n0(P.meta) + ')<div class="tiny">Por ahora los pasos se registran a mano; el reloj se tomará en cuenta cuando las apps estén en las tiendas.</div></div></div>' :
     '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div><b>' + (P.pct == null ? '—' : P.pct + ' %') + '</b> de los días del periodo en su meta de pasos (' + n0(P.meta) + ')<div class="tiny">' + P.enMeta + ' de ' + P.dias + ' días del periodo (' + esc(fc(P.desde)) + ' – ' + esc(fc(P.hasta)) + ')' + (P.cargando ? ' · calculando todo el periodo…' : '') + ' · registró ' + P.con + ' · promedio ' + (P.prom == null ? '—' : n0(P.prom)) + ' pasos</div></div><div class="pz-prog"><i style="width:' + (P.pct || 0) + '%;background:' + TK.pasos[1] + '"></i></div></div>';
   var venc = ok + sin, pct = venc ? Math.round((ok + par * 0.5) * 100 / venc) : null;
   return '<div class="row sp" style="margin:2px 0 12px"><div class="row"><button class="circ" data-mes="-1" aria-label="Mes anterior">‹</button><button class="circ" data-mes="1" aria-label="Mes siguiente">›</button><button class="btn sm gh" data-hoy="1">Hoy</button><b style="font-size:19px;font-weight:600;margin-left:8px">' + esc(mesTxt) + '</b></div>' +
@@ -13630,6 +13630,90 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     return { pct: n ? Math.round((ok + par * 0.5) * 100 / n) : null, ok: ok, par: par, mal: mal, n: n, desde: pri || desde, hasta: ult || hasta, periodo: { desde: desde, hasta: hasta }, en: ahora() };
   });
 };
+</script>
+<script id="aft-act-autog-1226">
+/* AFT-ACT-AUTOG-1226 (Noé 26 dic 10:30–10:36 «Si»)
+   1) actividadPeriodo(nip, desde, hasta): actividad (pasos) del periodo para el reporte de chequeo, con la misma cuenta que la barra de
+      pasos del calendario (pasosPeriodo): días del periodo con agenda (hoy no cuenta), días en su meta, días que registró y promedio SOLO
+      de los días registrados. Por ahora los pasos son los que registra a mano. No escribe nada: el resultado va en
+      fittrack_chequeos/<nip>/items/<id>.actividad (motor/enviar_chequeo.py, campo «actividad»).
+   2) Autogestión (S.A[nip].mod === 'autogestion'): no se le monitorea ni le afecta no registrar. En Planificación: sin % de cumplimiento
+      ni ✗ rojos (las tareas sin registro quedan como programadas; ✓ solo en las registradas), pasos sin % de meta. En el Manager y la
+      campana: sin avisos de «sin registrar» ni «semana X %», columnas de cumplimiento «no se mide». El aviso automático por días sin
+      registrar (MG_EVAL.sinRegistro usa mgSinReg) tampoco les llega. */
+(function () {
+  function esAG(nip) { try { return ((S.A || {})[nip] || {}).mod === 'autogestion' } catch (e) { return false } }
+  window.esAutogestion1226 = esAG;
+
+  window.actividadPeriodo = function (nip, desde, hasta) {
+    nip = String(nip); if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || desde > hasta) return Promise.reject(new Error('fechas inválidas'));
+    var R = rango(desde, hasta), necesitaPlanes = !(S.planes && S.planes[nip]);
+    return Promise.all([get('aft/agenda/' + nip, R), get('aft/registros/' + nip, R), necesitaPlanes ? get('aft/planes/' + nip) : Promise.resolve(null)]).then(function (r) {
+      if (necesitaPlanes && r[2] && !S.planes[nip]) S.planes[nip] = r[2];
+      var p = {}; try { p = plan(nip) || {} } catch (e) {}
+      var meta = +((p.metas || {}).pasos) || 7000, ag = r[0] || {}, rg = r[1] || {}, h = hoy(), dias = 0, enMeta = 0, con = 0, suma = 0, pri = null, ult = null;
+      Object.keys(ag).sort().forEach(function (f) {
+        if (f < desde || f > hasta || f >= h) return;   // hoy no cuenta (puede registrar en la noche)
+        dias++; if (!pri) pri = f; ult = f;
+        var z = +(((rg[f] || {}).pasos || {}).pasos || 0); if (z) { con++; suma += z; if (z >= meta) enMeta++ }
+      });
+      return { pct: dias ? Math.round(100 * enMeta / dias) : null, enMeta: enMeta, dias: dias, con: con, prom: con ? Math.round(suma / con) : null, meta: meta, desde: pri || desde, hasta: ult || hasta, periodo: { desde: desde, hasta: hasta }, fuente: 'manual', en: ahora() };
+    });
+  };
+
+  function finDiv(h, i) { var dep = 0, re = /<div\b|<\/div>/g, x; re.lastIndex = i; while ((x = re.exec(h))) { if (x[0] === '</div>') { dep--; if (dep === 0) return x.index + 6 } else dep++ } return -1 }
+  function trozo(h, marca, nuevo) { var i = h.indexOf(marca); if (i < 0) return h; var j = finDiv(h, i); return j < 0 ? h : h.slice(0, i) + nuevo + h.slice(j) }
+  var st = document.createElement('style');
+  st.textContent = '.ag-nota{background:var(--bg2,#EEF5F8);border-radius:12px;padding:10px 14px;margin:0 0 12px}.ag-nota b{font-weight:600}.cal .tk.tk-ag{opacity:.6}.tkley .lag{color:var(--mu,#6B7A85)}';
+  document.head.appendChild(st);
+
+  var _f = fPlan2;
+  fPlan2 = function (nip) {
+    var h = _f.apply(this, arguments);
+    if (!esAG(nip) || typeof h !== 'string' || h.indexOf('<div class="cal">') < 0) return h;
+    try {
+      var cnt = {}, orden = [];
+      h = h.replace(/<span class="tk tk-(ok|par|mal)"([^>]*)>(<i class="tkb">)([^<]*)(<\/i>)/g, function (all, e, at, i0, ic, i1) {
+        var k = (at.match(/data-k="([^"]*)"/) || [])[1] || '';
+        if (k === 'chequeo') return all;   // el chequeo sí se reporta en autogestión
+        if (e === 'mal') return '<span class="tk tk-mal tk-ag"' + at.replace(/ · No cumplida"/, ' · Sin registro (autogestión: no se evalúa)"') + '>' + i0 + i1;
+        if (!cnt[k]) { cnt[k] = 0; orden.push(k) } cnt[k]++;
+        if (e === 'par') return '<span class="tk tk-ok"' + at.replace(/ · Parcial"/, ' · Registrada"') + '>' + i0 + '✓' + i1;
+        return '<span class="tk tk-ok"' + at.replace(/ · Cumplida"/, ' · Registrada"') + '>' + i0 + ic + i1;
+      });
+      var reg = orden.map(function (k) { return esc((TK[k] || [k])[0]) + ' ' + cnt[k] }).join(' · ');
+      h = trozo(h, '<div class="row" style="gap:28px;margin-bottom:12px">', '<div class="ag-nota">🧭 <b>Autogestión: no se mide su cumplimiento</b><div class="tiny">' + (reg ? 'Registró este mes: ' + reg : 'Este mes no ha registrado tareas') + ' · no registrar no le afecta</div></div>');
+      var P = null; try { P = pasosPeriodo(nip) } catch (e) {}
+      if (P && h.indexOf('<div class="pz-bar">') >= 0 && h.indexOf('Calculando sus pasos del periodo') < 0) {
+        h = trozo(h, '<div class="pz-bar">', '<div class="pz-bar"><span class="pz-ic" style="background:' + TK.pasos[1] + '">👣</span><div>' + (P.con ? '<b>Pasos registrados:</b> ' + P.con + ' de ' + P.dias + ' días del periodo · promedio ' + (P.prom == null ? '—' : n0(P.prom)) + ' pasos' : '<b>Sin pasos registrados</b> en el periodo') +
+          '<div class="tiny">Su meta: ' + n0(P.meta) + ' · en autogestión no se evalúa · por ahora los pasos se registran a mano' + (P.cargando ? ' · calculando todo el periodo…' : '') + '</div></div></div>');
+      }
+      h = h.replace(/<div class="tkley">([\s\S]*?)<\/div>/, function (all, x) {
+        x = x.replace('<i>✓</i>Cumplida', '<i>✓</i>Registrada').replace(/<span class="lpar">[\s\S]*?<\/span>/, '').replace(/<span class="lmal">[\s\S]*?<\/span>/, '')
+          .replace('<span>Sin marca = pendiente</span>', '<span class="lag">Sin marca = programada (autogestión: no se evalúa)</span>').replace(/<span class="tiny">\(misma fórmula que el chequeo\)<\/span>/, '');
+        return '<div class="tkley">' + x + '</div>';
+      });
+    } catch (e) { console.warn('AUTOG-CAL-1226', e) }
+    return h;
+  };
+
+  if (typeof mgSinReg === 'function') { var _sr = mgSinReg; mgSinReg = function (k) { return esAG(k) ? null : _sr.apply(this, arguments) } }
+  if (typeof mgAlertas === 'function') { var _al = mgAlertas; mgAlertas = function (k) { var o = _al.apply(this, arguments); return esAG(k) && Array.isArray(o) ? o.filter(function (x) { return !/^(sin registrar|semana )/.test(String(x)) }) : o } }
+  if (typeof alertas === 'function') { var _a = alertas; alertas = function () { var o = _a.apply(this, arguments); return Array.isArray(o) ? o.filter(function (x) { return !(x && x.e === '⏰' && x.abrir && esAG(x.abrir)) }) : o } }
+  if (typeof vManager === 'function') {
+    var _vm = vManager;
+    vManager = function () {
+      var h = _vm.apply(this, arguments);
+      try {
+        h = h.replace(/(<div class="mgr" data-abrir="([^"]+)">(?:(?!<div class="mgr")[\s\S])*?)<span data-l="Cumpl\. semana">(?:(?!<span data-l="Aprobación">)[\s\S])*?(?=<span data-l="Aprobación">)/g, function (all, pre, k) {
+          return esAG(k) ? pre + '<span data-l="Cumpl. semana">—<span class="sub">no se mide</span></span><span data-l="Cumpl. 30 d">—<span class="sub">no se mide</span></span>' : all;
+        });
+      } catch (e) { console.warn('AUTOG-MG-1226', e) }
+      return h;
+    };
+    try { VIEWS.manager = vManager } catch (e) {}
+  }
+})();
 </script>
 </body>
 </html>
