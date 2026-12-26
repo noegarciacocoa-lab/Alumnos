@@ -6631,14 +6631,15 @@ ACT.lsRetoma = function (el) { var k = el.dataset.nip; lsCambia(k, 'activo', { r
 /* ── 2) NIP libre en el alta ── */
 function nipsOcupados() {
   var u = {}; Object.keys(S.A || {}).forEach(function (k) { u[k] = 1 });
-  return Promise.all(['aft/alumnos', 'fittrack_ingreso', 'fittrack_data/alumnos'].map(function (r) { return get(r, '?shallow=true').catch(function () { return null }) })).then(function (R) { R.forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (/^\d{4}$/.test(k)) u[k] = 1 }) }); return u });
+  /* NIP-TEST-1226 (Noé 26 dic 01:14, «Si»): también los NIP que ya apartó o inscribió el test de ingreso y los de farmacología */
+  return Promise.all(['aft/alumnos', 'fittrack_ingreso', 'fittrack_data/alumnos', 'fittrack_ingreso/_nips', 'fittrack_ingreso/_inscripciones', 'fittrack_farma'].map(function (r) { return get(r, '?shallow=true').catch(function () { return null }) })).then(function (R) { R.forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (/^\d{4}$/.test(k)) u[k] = 1 }) }); return u });
 }
 function genNip(u) { var n, t = 0; do { n = String(1000 + Math.floor(Math.random() * 8999)); t++ } while (u[n] && t < 5000); return u[n] ? '' : n }
 (function () {
   var _n = ACT.nuevoAlumno;
   ACT.nuevoAlumno = function () {
     _n.apply(this, arguments); var b = document.querySelector('#mbox [data-act="creaAlumno"]'); if (!b) return;
-    b.insertAdjacentHTML('beforebegin', '<div class="fg" style="margin-top:10px"><label class="f">NIP (4 dígitos, verificado libre)<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="aNip" inputmode="numeric" maxlength="4" pattern="\\d{4}" style="font-weight:700;letter-spacing:.2em" placeholder="buscando…"><button type="button" class="btn sm gh" data-act="nipOtro">🎲 Otro</button></div></label><div class="tiny" id="aNipMsg" style="align-self:end">Revisa aft/alumnos, fittrack_ingreso y fittrack_data.</div></div>');
+    b.insertAdjacentHTML('beforebegin', '<div class="fg" style="margin-top:10px"><label class="f">NIP (4 dígitos, verificado libre)<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="aNip" inputmode="numeric" maxlength="4" pattern="\\d{4}" style="font-weight:700;letter-spacing:.2em" placeholder="buscando…"><button type="button" class="btn sm gh" data-act="nipOtro">🎲 Otro</button></div></label><div class="tiny" id="aNipMsg" style="align-self:end">Revisa aft/alumnos, fittrack_ingreso (y los NIP del test), fittrack_data y farmacología.</div></div>');
     ACT.nipOtro();
   };
   ACT.nipOtro = function () { var i = document.getElementById('aNip'), m = document.getElementById('aNipMsg'); if (m) m.textContent = 'Buscando un NIP libre…'; nipsOcupados().then(function (u) { S.nipsOc = u; var n = genNip(u); if (i) i.value = n; if (m) m.textContent = n ? 'Libre en ArtFitTrack, ingresos y FitTrack.' : 'No encontré NIP libre.' }) };
