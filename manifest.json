@@ -1,27 +1,17 @@
 {
- "id": "./mi-plan.html",
- "name": "ArtFitTrack",
- "short_name": "ArtFitTrack",
- "description": "¡Haz arte con tu cuerpo! · Coach Noé García Ibarra",
- "lang": "es-MX",
- "start_url": "./mi-plan.html",
- "scope": "./",
- "display": "standalone",
- "orientation": "portrait",
- "background_color": "#FFFFFF",
- "theme_color": "#0F8F9C",
- "icons": [
-  {
-   "src": "biblioteca/icono-artfittrack.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "biblioteca/icono-artfittrack.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
- ]
+  "name": "FitTrack",
+  "short_name": "FitTrack",
+  "description": "Haz arte con tu cuerpo — Coach Noé García Ibarra",
+  "start_url": "./fittrack-alumno12.html",
+  "display": "standalone",
+  "background_color": "#F4F8FA",
+  "theme_color": "#0891B2",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

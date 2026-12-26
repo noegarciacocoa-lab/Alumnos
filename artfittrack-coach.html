@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest-coach.json"><meta name="theme-color" content="#0897B0"><link rel="apple-touch-icon" href="biblioteca/icono-manager.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AFT Manager"><meta name="apple-mobile-web-app-status-bar-style" content="default"><title>ArtFitTrack Coach</title>
+<title>ArtFitTrack Coach</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style id="css">
 /* ArtFitTrack Coach: tu Coach de hoy (encabezado y colores) con la forma de Harbiz Manager (menú y Clientes), en computadora y celular */
@@ -13713,75 +13713,6 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     };
     try { VIEWS.manager = vManager } catch (e) {}
   }
-})();
-</script>
-<script id="pwa-1226">window.__PWA_APP="coach";
-/* PWA-1226 (Noé 26 dic 2026 13:46): aviso para instalar ArtFitTrack como app (alumnos) o ArtFitTrack Manager (coach).
-   - No sale dentro de un iframe (Mi plan dentro de la app madre), ni si ya se abrió como app instalada.
-   - Android / computadora (Chrome, Edge): botón «Instalar» con el aviso del navegador (beforeinstallprompt).
-   - iPhone / iPad: Apple no deja botón de instalar; se muestran los pasos (Compartir → «Agregar a inicio»).
-   - «Ahora no» lo esconde el resto del día; vuelve a salir otro día. Al instalarla ya no vuelve a salir. */
-(function () {
-  var APP = window.__PWA_APP || 'alumnos';
-  try { if (window.self !== window.top) return; } catch (e) { return; }
-  var standalone = false;
-  try { standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) {}
-  var K_INST = 'aft_pwa_instalada_' + APP, K_AHORA = 'aft_pwa_ahora_' + APP;
-  var ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
-  if (standalone) { ls(K_INST, new Date().toISOString()); return; }
-  var hoy = function () { var d = new Date(Date.now() - 6 * 36e5); return d.toISOString().slice(0, 10); };
-  var ua = navigator.userAgent || '';
-  var esIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var TX = {
-    es: {t: '📲 ArtFitTrack como app', b: 'Con ícono en la pantalla de inicio y en pantalla completa.', i: 'Instalar', n: 'Ahora no', ios: 'En Safari: Compartir ⬆️ (o ··· → Compartir) → «Agregar a inicio».'},
-    en: {t: '📲 ArtFitTrack as an app', b: 'Home-screen icon and full screen.', i: 'Install', n: 'Not now', ios: 'In Safari: Share ⬆️ (or ··· → Share) → “Add to Home Screen”.'},
-    pt: {t: '📲 ArtFitTrack como app', b: 'Ícone na tela inicial e em tela cheia.', i: 'Instalar', n: 'Agora não', ios: 'No Safari: Compartilhar ⬆️ (ou ··· → Compartilhar) → «Adicionar à Tela de Início».'},
-    it: {t: '📲 ArtFitTrack come app', b: 'Icona nella schermata Home e a schermo intero.', i: 'Installa', n: 'Non ora', ios: 'In Safari: Condividi ⬆️ (o ··· → Condividi) → «Aggiungi alla schermata Home».'},
-    fr: {t: '📲 ArtFitTrack en application', b: 'Icône sur l’écran d’accueil et plein écran.', i: 'Installer', n: 'Plus tard', ios: 'Dans Safari : Partager ⬆️ (ou ··· → Partager) → « Sur l’écran d’accueil ».'},
-    de: {t: '📲 ArtFitTrack als App', b: 'Symbol auf dem Home-Bildschirm und Vollbild.', i: 'Installieren', n: 'Nicht jetzt', ios: 'In Safari: Teilen ⬆️ (oder ··· → Teilen) → „Zum Home-Bildschirm“.'},
-    ru: {t: '📲 ArtFitTrack как приложение', b: 'Значок на главном экране и полноэкранный режим.', i: 'Установить', n: 'Не сейчас', ios: 'В Safari: Поделиться ⬆️ (или ··· → Поделиться) → «На экран «Домой»».'},
-    ar: {t: '📲 ArtFitTrack كتطبيق', b: 'أيقونة على الشاشة الرئيسية وملء الشاشة.', i: 'تثبيت', n: 'ليس الآن', ios: 'في Safari: مشاركة ⬆️ (أو ··· ← مشاركة) ← «إضافة إلى الشاشة الرئيسية».'},
-    zh_cn: {t: '📲 将 ArtFitTrack 用作应用', b: '主屏幕图标，全屏显示。', i: '安装', n: '以后再说', ios: '在 Safari 中：分享 ⬆️（或 ··· → 分享）→「添加到主屏幕」。'},
-    zh_tw: {t: '📲 將 ArtFitTrack 當作 App', b: '主畫面圖示，全螢幕顯示。', i: '安裝', n: '稍後再說', ios: '在 Safari 中：分享 ⬆️（或 ··· → 分享）→「加入主畫面」。'},
-    pl: {t: '📲 ArtFitTrack jako aplikacja', b: 'Ikona na ekranie głównym i pełny ekran.', i: 'Zainstaluj', n: 'Nie teraz', ios: 'W Safari: Udostępnij ⬆️ (lub ··· → Udostępnij) → „Do ekranu początkowego”.'}
-  };
-  if (APP === 'coach') TX = {es: {t: '📲 ArtFitTrack Manager como app', b: 'Con su propio ícono y su propia ventana, sin pestañas del navegador.', i: 'Instalar', n: 'Ahora no', ios: TX.es.ios}};
-  function idioma() {
-    var L = 'es';
-    try { if (APP !== 'coach' && typeof aftLang === 'function') L = String(aftLang() || 'es'); else if (APP !== 'coach') L = (navigator.language || 'es').toLowerCase().replace('-', '_'); } catch (e) {}
-    if (/^es/.test(L)) return 'es';
-    if (TX[L]) return L;
-    if (/^zh_(tw|hk|hant)/.test(L)) return TX.zh_tw ? 'zh_tw' : 'es';
-    if (/^zh/.test(L)) return TX.zh_cn ? 'zh_cn' : 'es';
-    var b = L.slice(0, 2); return TX[b] ? b : (TX.en ? 'en' : 'es');
-  }
-  var evento = null, caja = null;
-  function cerrar(ahora) { if (caja) { caja.remove(); caja = null; } if (ahora) ls(K_AHORA, hoy()); }
-  function mostrar() {
-    if (caja || ls(K_INST) || ls(K_AHORA) === hoy()) return;
-    if (!evento && !esIOS) return;
-    var L = idioma(), T = TX[L] || TX.es, rtl = L === 'ar';
-    var st = document.getElementById('pwa-aviso-css');
-    if (!st) { st = document.createElement('style'); st.id = 'pwa-aviso-css';
-      st.textContent = '#pwa-aviso{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2147483000;max-width:460px;margin:0 auto;background:#fff;color:#0C2427;border-radius:16px;box-shadow:0 10px 34px rgba(6,40,48,.28);padding:14px 14px 12px;display:flex;gap:12px;align-items:flex-start;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;border:1px solid #D6E6E9}#pwa-aviso img{width:46px;height:46px;border-radius:11px;flex:none;border:1px solid #E3ECEE}#pwa-aviso .pw-t{font-weight:800;font-size:15px;margin:1px 0 3px}#pwa-aviso .pw-b{color:#3D5A60}#pwa-aviso .pw-a{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#pwa-aviso button{border:0;border-radius:10px;padding:9px 14px;font:700 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}#pwa-aviso .pw-i{background:#0F8F9C;color:#fff}#pwa-aviso .pw-n{background:#EEF4F5;color:#2F4B51}';
-      document.head.appendChild(st); }
-    caja = document.createElement('div'); caja.id = 'pwa-aviso'; caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-label', T.t); if (rtl) caja.dir = 'rtl';
-    var img = document.createElement('img'); img.alt = ''; img.src = APP === 'coach' ? 'biblioteca/icono-manager.png' : 'biblioteca/icono-artfittrack.png';
-    var cuerpo = document.createElement('div'); cuerpo.style.flex = '1';
-    var t = document.createElement('div'); t.className = 'pw-t'; t.textContent = T.t;
-    var b = document.createElement('div'); b.className = 'pw-b'; b.textContent = esIOS && !evento ? T.ios : T.b;
-    var a = document.createElement('div'); a.className = 'pw-a';
-    if (evento) { var bi = document.createElement('button'); bi.className = 'pw-i'; bi.textContent = T.i;
-      bi.onclick = function () { var e = evento; evento = null; cerrar(false); try { e.prompt(); e.userChoice.then(function (r) { if (r && r.outcome === 'accepted') ls(K_INST, new Date().toISOString()); else ls(K_AHORA, hoy()); }); } catch (x) {} };
-      a.appendChild(bi); }
-    var bn = document.createElement('button'); bn.className = 'pw-n'; bn.textContent = T.n; bn.onclick = function () { cerrar(true); }; a.appendChild(bn);
-    cuerpo.appendChild(t); cuerpo.appendChild(b); cuerpo.appendChild(a); caja.appendChild(img); caja.appendChild(cuerpo);
-    document.body.appendChild(caja);
-  }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evento = e; setTimeout(mostrar, 2500); });
-  window.addEventListener('appinstalled', function () { ls(K_INST, new Date().toISOString()); cerrar(false); });
-  if (esIOS) setTimeout(mostrar, 3500);
-  window.__pwaAviso = {mostrar: mostrar, cerrar: cerrar, estado: function () { return {app: APP, standalone: standalone, ios: esIOS, evento: !!evento, instalada: ls(K_INST), ahora: ls(K_AHORA), idioma: idioma()}; }};
 })();
 </script>
 </body>
