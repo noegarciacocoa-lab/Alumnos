@@ -1,0 +1,25 @@
+{
+ "name": "ArtFitTrack (prueba)",
+ "short_name": "AFT prueba",
+ "description": "Prueba · Coach Noé García Ibarra",
+ "lang": "es-MX",
+ "start_url": "../mi-plan-prueba.html",
+ "scope": "../mi-plan-prueba.html",
+ "display": "standalone",
+ "background_color": "#FFFFFF",
+ "theme_color": "#0F8F9C",
+ "icons": [
+  {
+   "src": "icono-artfittrack.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icono-artfittrack.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
