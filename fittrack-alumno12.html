@@ -14202,5 +14202,51 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
   setInterval(function(){ revisar(); },20000);
 })();
 </script>
+<script id="chq-tareas-1226">
+/* CHQ-TAREAS-1226 (Noé 26 dic 09:51 «Si»): en el reporte de chequeo (Tus resultados › Cumplimiento) el cumplimiento GENERAL del periodo
+   (todas las tareas), con la misma fórmula del calendario del Coach: cumplidas + parciales como media ÷ tareas que ya vencieron.
+   Dato: fittrack_chequeos/<nip>/items/<id>.tareas = {pct, ok, par, mal, n, desde, hasta}. Los reportes sin ese dato no muestran nada. */
+(function () {
+  var K = {
+    es: { chq_gen_t: 'Cumplimiento general del periodo', chq_gen_d: '{ok} cumplidas · {par} parciales · {mal} sin cumplir, de {n} tareas (las parciales cuentan como media)' },
+    en: { chq_gen_t: 'Overall compliance for the period', chq_gen_d: '{ok} completed · {par} partial · {mal} not completed, out of {n} tasks (partial ones count as half)' },
+    pt: { chq_gen_t: 'Cumprimento geral do período', chq_gen_d: '{ok} cumpridas · {par} parciais · {mal} não cumpridas, de {n} tarefas (as parciais contam como metade)' },
+    it: { chq_gen_t: 'Aderenza generale del periodo', chq_gen_d: '{ok} completate · {par} parziali · {mal} non completate, su {n} attività (le parziali contano metà)' },
+    fr: { chq_gen_t: 'Respect global du plan sur la période', chq_gen_d: '{ok} réalisées · {par} partielles · {mal} non réalisées, sur {n} tâches (les partielles comptent pour moitié)' },
+    de: { chq_gen_t: 'Gesamterfüllung im Zeitraum', chq_gen_d: '{ok} erledigt · {par} teilweise · {mal} nicht erledigt, von {n} Aufgaben (teilweise erledigte zählen zur Hälfte)' },
+    ru: { chq_gen_t: 'Общее выполнение за период', chq_gen_d: 'Выполнено: {ok} · частично: {par} · не выполнено: {mal} из {n} задач (частично выполненные считаются за половину)' },
+    pl: { chq_gen_t: 'Ogólna realizacja planu w okresie', chq_gen_d: 'Wykonane: {ok} · częściowo: {par} · niewykonane: {mal} z {n} zadań (częściowo wykonane liczą się jako połowa)' },
+    ar: { chq_gen_t: 'الالتزام العام خلال الفترة', chq_gen_d: '{ok} مكتملة · {par} جزئية · {mal} غير مكتملة، من أصل {n} مهمة (المهام الجزئية تُحسب نصفًا)' },
+    zh_cn: { chq_gen_t: '本周期总体达成率', chq_gen_d: '已完成 {ok} · 部分完成 {par} · 未完成 {mal}，共 {n} 项任务（部分完成按一半计算）' },
+    zh_tw: { chq_gen_t: '本週期整體達成率', chq_gen_d: '已完成 {ok} · 部分完成 {par} · 未完成 {mal}，共 {n} 項任務（部分完成按一半計算）' }
+  };
+  try { Object.keys(K).forEach(function (l) { if (typeof LANGS !== 'undefined' && LANGS[l]) Object.keys(K[l]).forEach(function (k) { LANGS[l][k] = K[l][k]; }); }); } catch (e) {}
+  function fd(f) { try { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f || ''))) return ''; var loc = { es: 'es-MX', en: 'en-US', pt: 'pt-BR', it: 'it-IT', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', pl: 'pl-PL', ar: 'ar', zh_cn: 'zh-CN', zh_tw: 'zh-TW' }[typeof currentLang !== 'undefined' ? currentLang : 'es'] || 'es-MX'; return new Date(f + 'T12:00:00').toLocaleDateString(loc, { day: 'numeric', month: 'short' }); } catch (e) { return ''; } }
+  function rg(T) { var a = fd(T.desde), b = fd(T.hasta); return a && b ? ' · ' + (a === b ? a : a + ' – ' + b) : ''; }
+  function gen(it, m) {
+    var T = it && it.tareas; if (!T || T.pct == null || isNaN(+T.pct)) return '';
+    var v = Math.round(+T.pct), c, bg;
+    if (m === 'neu') { c = 'var(--text)'; bg = 'var(--surface)'; }
+    else { c = v >= m ? 'var(--green)' : v >= m - 15 ? 'var(--amber)' : 'var(--red)'; bg = v >= m ? 'var(--green-light)' : v >= m - 15 ? 'var(--amber-light)' : 'var(--red-light)'; }
+    var n = +T.n || ((+T.ok || 0) + (+T.par || 0) + (+T.mal || 0));
+    return '<div class="chq-gen" style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:' + bg + ';margin:4px 0 10px">' +
+      '<b style="font-size:26px;line-height:1;color:' + c + ';flex:0 0 auto">' + v + '%</b><div style="min-width:0"><div style="font-weight:600;font-size:14px;color:var(--text)">' + t('chq_gen_t') + '</div>' +
+      '<div style="font-size:12px;color:var(--text2);line-height:1.4;margin-top:2px">' + t('chq_gen_d', { ok: +T.ok || 0, par: +T.par || 0, mal: +T.mal || 0, n: n }) + rg(T) + '</div></div></div>';
+  }
+  if (typeof _chqDetalle !== 'function') return;
+  var _d = _chqDetalle;
+  _chqDetalle = function (it) {
+    var h = _d.apply(this, arguments);
+    try {
+      if (it && !it.reto && it.tareas) {
+        var m = _metaDe(it); try { if (typeof _agSinEval === 'function' && _agSinEval()) m = 'neu'; } catch (e) {}
+        var g = gen(it, m), mk = '<div class="chq-sub">' + t('chq_cumpl') + '</div>', i = h.indexOf(mk);
+        if (g && i >= 0) h = h.slice(0, i + mk.length) + g + h.slice(i + mk.length);
+      }
+    } catch (e) { console.warn('CHQ-TAREAS-1226', e); }
+    return h;
+  };
+})();
+</script>
 </body>
 </html>

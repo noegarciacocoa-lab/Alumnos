@@ -13608,5 +13608,28 @@ function chqvSeccion(nip) {
   inyecta();
 })();
 </script>
+<script id="chq-tareas-1226">
+/* CHQ-TAREAS-1226 (Noé 26 dic 09:51 «Si»): cumplimiento GENERAL del periodo para el reporte de chequeo del alumno.
+   Misma fórmula que el calendario de Planificación: cumplidas + parciales como media ÷ tareas que ya vencieron (las pendientes no cuentan).
+   cumplTareasPeriodo(nip, 'AAAA-MM-DD', 'AAAA-MM-DD') → Promise {pct, ok, par, mal, n, desde, hasta (días con tareas vencidas), periodo:{desde,hasta} (lo pedido), en}. No escribe nada:
+   el resultado va en fittrack_chequeos/<nip>/items/<id>.tareas al armar el reporte (motor/enviar_chequeo.py, campo «tareas»). */
+window.cumplTareasPeriodo = function (nip, desde, hasta) {
+  nip = String(nip); if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || desde > hasta) return Promise.reject(new Error('fechas inválidas'));
+  var R = rango(desde, hasta), necesitaPlanes = !(S.planes && S.planes[nip]);
+  return Promise.all([get('aft/agenda/' + nip, R), get('aft/registros/' + nip, R), get('aft/chequeos/' + nip).catch(function () { return null }), necesitaPlanes ? get('aft/planes/' + nip) : Promise.resolve(null)]).then(function (r) {
+    if (necesitaPlanes && r[3] && !S.planes[nip]) S.planes[nip] = r[3];
+    var sAg = S.ag[nip], sRg = S.rg[nip], hadChq = Object.prototype.hasOwnProperty.call(S.CHQ, nip), sChq = S.CHQ[nip], prev = CF_NIP, ok = 0, par = 0, mal = 0, pri = null, ult = null;
+    S.ag[nip] = r[0] || {}; S.rg[nip] = r[1] || {}; S.CHQ[nip] = r[2] || {}; CF_NIP = nip;
+    try {
+      for (var f = desde; f <= hasta; f = sumaDias(f, 1)) {
+        tareasDia(nip, f).forEach(function (t) { var e = tkEstado(nip, f, t); if (e === 'ok') ok++; else if (e === 'par') par++; else if (e === 'mal') mal++; else return; if (!pri) pri = f; ult = f; });
+      }
+    } finally { S.ag[nip] = sAg; S.rg[nip] = sRg; if (hadChq) S.CHQ[nip] = sChq; else delete S.CHQ[nip]; CF_NIP = prev; }
+    var n = ok + par + mal;
+    // desde/hasta = días que de verdad tienen tareas vencidas en ArtFitTrack (lo anterior a la mudanza, en Harbiz, no está aquí)
+    return { pct: n ? Math.round((ok + par * 0.5) * 100 / n) : null, ok: ok, par: par, mal: mal, n: n, desde: pri || desde, hasta: ult || hasta, periodo: { desde: desde, hasta: hasta }, en: ahora() };
+  });
+};
+</script>
 </body>
 </html>
