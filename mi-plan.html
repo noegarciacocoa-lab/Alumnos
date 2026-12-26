@@ -4597,6 +4597,38 @@ function aftEsIso(n) { /* BIBLIO-I18N-1219: manda el tipo de registro de la bibl
 function aftISO(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); }
 function aftGet(p) { return fetch(AFT_DB + p + '.json', {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }); }
 function aftPatch(p, o) { return fetch(AFT_DB + p + '.json', {method: 'PATCH', body: JSON.stringify(o)}).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }); }
+/* ALTA-TEST-1226 (Noé 26 dic 00:59, «Si claro»): quien entra con el NIP que le dio el test de ingreso y todavía no está dado de alta
+   en ArtFitTrack se da de alta solo, con el mismo formato que usa Claude (Crystell 4060), para que vea de inmediato su registro de
+   nuevo ingreso (formulario, peso y medidas, 4 fotos). Si algo falla, sigue como antes («No encontré ese NIP»). */
+function aftAltaTest(nip) {
+  nip = String(nip || '');
+  if (!/^\d{4}$/.test(nip) || ['9999', '7780', '7781', '9054'].indexOf(nip) >= 0) return Promise.resolve(null);
+  return aftGet('aft/alumnos/' + nip + '/nombre').then(function (n) {
+    if (n) return null;
+    return aftGet('fittrack_ingreso/_inscripciones/' + nip).then(function (cr) {
+      if (!cr || !cr.datos || cr.prueba || String(cr.nip || nip) !== nip) return null;
+      var d = cr.datos || {}, pg = cr.pago || {}, now = new Date(), ahora = now.toISOString();
+      var ymd = function (x) { var z = new Date(x.getTime() - x.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
+      var lun = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (((8 - now.getDay()) % 7) || 7));
+      var f0 = String(cr.fecha || ahora).slice(0, 10), clave = String(d.whatsapp || '').split(' ')[0];
+      var met = {st: 'tarjeta (Stripe)', tr: 'transferencia en México', regalo: 'tarjeta de regalo'}[pg.metodo] || (pg.metodo === 'remitly' ? (clave === '+1' ? 'Remitly u otra app (EE. UU.)' : 'transferencia internacional') : (pg.metodo || ''));
+      var perfil = {telefono: d.whatsapp || '', email: d.correo || '', genero: d.sexo || ''};
+      Object.keys(perfil).forEach(function (k) { if (!perfil[k]) delete perfil[k]; });
+      var pago = {precio8: +((cr.plan || {}).precio || pg.monto || 2800), moneda: 'MXN', tipo: pg.metodo === 'st' ? 'suscripcion' : 'transferencia', metodo: met, estado: pg.estado || 'sin_aviso'};
+      if (/comprobante/.test(pago.estado) && cr.ref) pago.comprobante = cr.ref;
+      if (pg.folio) pago.folio = pg.folio;
+      var ing = {test: f0, cuenta: f0, origen: 'test de ingreso', ref: cr.ref || ''};
+      if (pg.en && pg.estado && pg.estado !== 'sin_aviso' && pg.estado !== 'pendiente') ing.pago = String(pg.en).slice(0, 10);
+      var o = {nombre: ((d.nombres || d.nombre || '') + ' ' + (d.apellidos || '')).trim(), perfil: perfil, estado: 'ingreso',
+        mod: /auto/i.test(String(((cr.test || {}).etapa1 || {}).modalidad || '')) ? 'autogestion' : 'gestion', idioma: cr.idioma || 'es',
+        trato: cr.trato === 'usted' ? 'usted' : 'tu', creadoEn: ahora, creadoPor: 'mi plan · alta automática desde el test de ingreso',
+        chequeo: {formulario: 'ingreso_registro', tipo: 'ingreso', abiertoYa: true, proximo: ymd(lun), proximoProvisional: true, nota: 'Fecha provisional: elige en su formulario el lunes en que inicia'},
+        ingreso: ing, pago: pago};
+      if (!o.nombre) return null;
+      return aftPatch('aft/alumnos/' + nip, o);
+    });
+  }).catch(function (e) { console.warn('alta desde el test', e); return null; });
+}
 function aftDieta(d) {
   if (!d || !d.comidas) return null;
   var kc = function (a) { return +((a && (a.kcalTot != null ? a.kcalTot : (a.energy || 0))) || 0); };
@@ -8371,7 +8403,7 @@ if(q.get('maqueta')==='1'){aftArrancar();return}   /* MIPLAN-REAL-1219: la maque
 function pantalla(msg,conForm){var d=document.getElementById('aft-login');if(!d){d=document.createElement('div');d.id='aft-login';document.body.appendChild(d)}
 /* BRINCO-1220: dentro de la app madre la carga es discreta y clara (sin el recuadro oscuro que brincaba) */if(!conForm&&/[?&]embed=1/.test(location.search)){d.style.background='#f6f8f9';d.innerHTML='<p style="font:600 15px system-ui,sans-serif;color:#5b7377">'+(msg||'')+'</p>';return}d.innerHTML='<div class="aftl-box"><div class="aftl-logo">ArtFitTrack</div><h2>Mi plan y registros</h2>'+(msg?'<p class="aftl-msg">'+msg+'</p>':'')+(conForm?'<form id="aftl-f"><label for="aftl-nip">Tu NIP</label><input id="aftl-nip" inputmode="numeric" autocomplete="off" maxlength="6" required><button type="submit">Entrar</button></form>':'')+'</div>';
 var f=document.getElementById('aftl-f');if(f)f.onsubmit=function(ev){ev.preventDefault();var v=(document.getElementById('aftl-nip').value||'').replace(/\D/g,'');if(v)entrar(v)};}
-function entrar(nip){pantalla('Cargando tu plan…',false);/* AFT-SESION-1222: primero su sesión (si no se puede, sigue como hoy) */(window.AFTSES?AFTSES.ft.entrar(nip):Promise.resolve(null)).then(function(){return aftCargar(nip)}).then(function(A){
+function entrar(nip){pantalla('Cargando tu plan…',false);/* AFT-SESION-1222: primero su sesión (si no se puede, sigue como hoy) */(window.AFTSES?AFTSES.ft.entrar(nip):Promise.resolve(null)).then(function(){return aftAltaTest(nip)}).then(function(){return aftCargar(nip)}).then(function(A){
  if(!A.alumno||!A.alumno.nombre){pantalla('No encontré ese NIP en ArtFitTrack. Revisa el número que te dio tu coach.',true);return}
  if((A.alumno.estado!=='activo'&&A.alumno.estado!=='ingreso')||!A.plan){pantalla('Tu plan todavía no está en ArtFitTrack. Sigue usando tu app de siempre; tu coach te avisa cuando quede listo.',true);return}
  try{localStorage.setItem('aft_nip',nip)}catch(e){}var d=document.getElementById('aft-login');if(d)d.remove();
