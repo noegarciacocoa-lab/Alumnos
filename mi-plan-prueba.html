@@ -8642,8 +8642,8 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     if (a === 'ext-tarjeta') { pagar({tipo: 'extension', ext: k}); return; }
     if (a === 'ext-transf') { X.extTrf = X.extTrf === k ? null : k; chqPintar(); return; }
     if (a === 'ext-enviar') { enviarComp(k); return; }
-  });
-  document.addEventListener('change', function (ev) { var t = ev.target; if (!t || !t.dataset || t.dataset.chqxfile == null) return; var f = t.files && t.files[0], k = t.dataset.chqxfile; t.value = ''; if (f) elegirComp(k, f); });
+  }, true);   /* captura: «Mis chequeos» (#chqv) detiene la propagación de clic y change */
+  document.addEventListener('change', function (ev) { var t = ev.target; if (!t || !t.dataset || t.dataset.chqxfile == null) return; var f = t.files && t.files[0], k = t.dataset.chqxfile; t.value = ''; if (f) elegirComp(k, f); }, true);
   /* al regresar de Stripe (?chq=1): abre «Mis chequeos» y, si pagó, espera la confirmación */
   try { if (/[?&]chq=1(&|$)/.test(location.search)) { var t0 = Date.now(), iv = setInterval(function () {
     if (window.AFT && AFT.listo && document.getElementById('sc-rutina')) { clearInterval(iv); var sw = document.getElementById('sw-chq'); try { if (sw && sw.offsetParent !== null) sw.click(); else chqAbrir(); } catch (e) {} if (/[?&]pago=ok/.test(location.search)) esperar(); }
