@@ -13787,5 +13787,173 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
   }
 })();
 </script>
+<script id="auto-1227">
+/* AUTO-1227 (Noé 27 dic 13:51): lo que el sistema hace solo, sin esperar a Noé; a él solo le llega el aviso (aft/eventos con txt, que el vigía
+   le manda al celular):
+   1) EXTENSIÓN: se aplica sola al confirmarse el pago (aftExtCore, la misma función que usa Mi plan). Tarjeta: si el alumno no regresó a la app,
+      la aplica este Coach (al abrirse o cuando el vigía llama aftAuto1227). Transferencia: al autorizar Noé el comprobante.
+      El pago queda también en aft/negocio/pagos (Pagado). Si a los 3 días no ha pagado, aviso (ext_sin_pago).
+   2) PAUSA VENCIDA → BAJA: estado 'pausa', pausa.hasta < hoy, sin «Quiero regresar» → estado 'baja' y aviso para sacarla del grupo de WhatsApp.
+   3) PAUSA: la aplica sola Mi plan (aquí solo se ve como «Pausa automática»). */
+(function () {
+  if (typeof get !== 'function' || typeof DB === 'undefined') return;
+  /* EXT-AUTO-1227 (Noé 27 dic 13:51: «la programación de extensión aplica al momento de la confirmación del pago»): la extensión se aplica SOLA
+     cuando su pago queda confirmado (tarjeta: el webhook de Stripe; transferencia: cuando Noé autoriza el comprobante). Es la MISMA función en
+     Mi plan y en el Coach. Recorre el chequeo w semanas, alarga el periodo y llena los días nuevos repitiendo su última semana (sin viajes,
+     movimientos ni tareas del chequeo); los días que ya existían no se tocan. io = {get(ruta, query), put(ruta, valor), patch(cambios en la raíz)}. */
+  function aftExtCore(io, nip, id, por) {
+    var dd = function (n) { return ('0' + n).slice(-2); }, ymd = function (d) { return d.getFullYear() + '-' + dd(d.getMonth() + 1) + '-' + dd(d.getDate()); };
+    var mas = function (f, n) { var d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+    var corta = function (f) { var d = new Date(f + 'T12:00:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]; };
+    var lst = function (x) { return Array.isArray(x) ? x.filter(Boolean) : (x && typeof x === 'object' ? Object.keys(x).map(function (k) { return x[k]; }).filter(Boolean) : []); };
+    var CHQT = {formulario: 1, medidas: 1, fotos: 1, metricas: 1}, ahora = new Date().toISOString(), tok = por + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    var a, e, w, pr, nuevo, eb = 'aft/alumnos/' + nip + '/extensiones/' + id;
+    return io.get('aft/alumnos/' + nip).then(function (A) {
+      a = A || {}; e = (a.extensiones || {})[id];
+      if (!e) throw new Error('No existe la extensión ' + id);
+      if (e.estado === 'aplicada') return {ya: true, a: e.a, de: e.de};
+      if (!(e.pago && e.pago.estado === 'pagado')) throw new Error('La extensión todavía no está pagada');
+      if (e.aplicando && !e.aplicando.fin && Date.now() - Date.parse(e.aplicando.en || 0) < 120000) return {ocupado: true};
+      return io.put(eb + '/aplicando', {tok: tok, en: ahora}).then(function () { return io.get(eb + '/aplicando'); }).then(function (L) {
+        if (!L || L.tok !== tok) return {ocupado: true};
+        var p8 = +((a.pago || {}).precio8) || 0;
+        w = Math.min(4, Math.max(1, Math.round(+e.semanas || 1)));
+        if (p8 && +e.pago.monto > 0) { var w2 = Math.round(+e.pago.monto * 8 / p8); if (w2 >= 1 && w2 <= 4) w = w2; }   /* lo que de verdad pagó manda */
+        pr = e.de || (a.chequeo || {}).proximo;
+        if (!/^\d{4}-\d\d-\d\d$/.test(String(pr || ''))) throw new Error('Sin fecha de chequeo');
+        nuevo = mas(pr, 7 * w);
+        return io.get('aft/agenda/' + nip, '?orderBy=%22$key%22&startAt=%22' + mas(pr, -6) + '%22&endAt=%22' + nuevo + '%22').then(function (AG) {
+          AG = AG || {};
+          var usados = {}; Object.keys(AG).forEach(function (f) { if (AG[f] && AG[f].plan) usados[AG[f].plan] = 1; });
+          return Promise.all(Object.keys(usados).map(function (p) {
+            return Promise.all([io.get('aft/planes/' + nip + '/' + p + '/variante').catch(function () { return null; }), io.get('aft/planes/' + nip + '/' + p + '/de').catch(function () { return null; })]).then(function (v) { return [p, v[0], v[1]]; });
+          })).then(function (VV) {
+            var baseDe = {}; VV.forEach(function (x) { var v = x[1], de = (v && typeof v === 'object' && v.de) ? v.de : (v ? x[2] : null); baseDe[x[0]] = de || x[0]; });
+            var src = {}, mov = [], cam = {}, n = 0, B = function (f) { return 'aft/agenda/' + nip + '/' + f; };
+            for (var i = -6; i <= 0; i++) { var f0 = mas(pr, i); if (AG[f0]) src[f0] = AG[f0]; }
+            if (!Object.keys(src).length) throw new Error('No hay agenda de su última semana para repetir');
+            Object.keys(src).forEach(function (f) { var d = src[f], ex = lst(d.extra), qu = ex.filter(function (t) { return !CHQT[t.tipo]; });
+              if (qu.length !== ex.length) { mov = mov.concat(ex.filter(function (t) { return CHQT[t.tipo]; })); var y = JSON.parse(JSON.stringify(d)); if (qu.length) y.extra = qu; else delete y.extra; cam[B(f)] = y; } });
+            var limpio = function (d) { var y = JSON.parse(JSON.stringify(d || {}));
+              if (y.entrenoOriginal) y.entreno = y.entrenoOriginal;
+              if (Array.isArray(y.cardioOriginal)) y.cardio = y.cardioOriginal;
+              if (y.pasosMetaOriginal != null) y.pasosMeta = y.pasosMetaOriginal; else if (y.motivo === 'viaje' && +y.pasosMeta === 0) delete y.pasosMeta;
+              if (y.motivo === 'viaje' && y.dieta === false) y.dieta = true;
+              ['entrenoOriginal', 'cardioOriginal', 'pasosMetaOriginal', 'motivo', 'movidoA', 'movidoDe', 'adelantoMotivo', 'tipoMovimiento'].forEach(function (k) { delete y[k]; });
+              var ex2 = lst(y.extra).filter(function (t) { return !CHQT[t.tipo]; }); if (ex2.length) y.extra = ex2; else delete y.extra;
+              if (y.plan && baseDe[y.plan] && baseDe[y.plan] !== y.plan) { y.plan = baseDe[y.plan]; delete y.pasosMeta; }
+              return y; };
+            for (var k = 1; k <= 7 * w; k++) { var f = mas(pr, k), s = mas(pr, k - 7 * Math.ceil(k / 7)); if (AG[f] && AG[f].plan) continue; if (!src[s]) continue; cam[B(f)] = limpio(src[s]); n++; }
+            if (mov.length) { var fF = mas(nuevo, -1), dF = cam[B(fF)] || (AG[fF] ? JSON.parse(JSON.stringify(AG[fF])) : {dieta: true}); dF.extra = lst(dF.extra).concat(mov); cam[B(fF)] = dF; }
+            var pid = (src[pr] || AG[pr] || {}).plan; if (pid && baseDe[pid]) pid = baseDe[pid];
+            return (pid ? io.get('aft/planes/' + nip + '/' + pid + '/hasta').catch(function () { return null; }) : Promise.resolve(null)).then(function (h) {
+              if (pid && (!h || h < nuevo)) cam['aft/planes/' + nip + '/' + pid + '/hasta'] = nuevo;
+              var ch = a.chequeo || {}, P = 'aft/alumnos/' + nip, met = e.pago.metodo === 'stripe' ? 'con tarjeta' : e.pago.metodo === 'transferencia' ? 'por transferencia' : '';
+              cam[P + '/chequeo/proximo'] = nuevo;
+              if (typeof ch.periodo === 'number') cam[P + '/chequeo/periodo'] = ch.periodo + 7 * w;
+              if (typeof ch.dias === 'number') cam[P + '/chequeo/dias'] = ch.dias + 7 * w;
+              cam[P + '/chequeo/extensiones/' + id] = {de: pr, a: nuevo, semanas: w, costo: e.costo || null, moneda: e.moneda || 'MXN', estadoPago: 'pagado', metodoPago: e.pago.metodo || null, en: ahora, auto: true, por: por};
+              cam[eb + '/estado'] = 'aplicada'; cam[eb + '/aplicadaEn'] = ahora; cam[eb + '/aplicadaPor'] = por; cam[eb + '/de'] = pr; cam[eb + '/a'] = nuevo; cam[eb + '/semanas'] = w;
+              cam[eb + '/aplicando'] = {tok: tok, en: ahora, fin: true};
+              if (e.solicitud && /^\d{4}-\d\d-\d\d$/.test(e.solicitud)) { var sp = 'aft/chequeos/' + nip + '/' + e.solicitud + '/solicitud/'; cam[sp + 'estado'] = 'autorizada'; cam[sp + 'resueltoEn'] = ahora; cam[sp + 'por'] = 'automática (pagó)'; cam[sp + 'ext'] = id; cam[sp + 'semanasAutorizadas'] = w; }
+              var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' pagó su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + (e.costo ? ' ($' + Number(e.costo).toLocaleString('es-MX') + ' MXN' + (met ? ', ' + met : '') + ')' : '') + ': su chequeo pasó del ' + corta(pr) + ' al ' + corta(nuevo) + '.';
+              cam['aft/eventos/extension_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)] = {nip: String(nip), tipo: 'extension', en: ahora, ref: {ext: id, de: pr, a: nuevo, semanas: w}, txt: txt};
+              return io.patch(cam).then(function () { return {ok: true, de: pr, a: nuevo, semanas: w, dias: n, txt: txt, cam: cam}; });
+            });
+          });
+        });
+      });
+    });
+  }
+
+  var IO = {get: function (p, q) { return get(p, q); },
+    put: function (p, v) { return fetch(DB + p + '.json', {method: 'PUT', body: JSON.stringify(v)}).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }); },
+    patch: function (cam) { return fetch(DB + '.json', {method: 'PATCH', body: JSON.stringify(cam)}).then(function (r) { if (!r.ok) throw new Error('guardar ' + r.status); return r.json(); }); }};
+  function hoyMX() { try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Mexico_City'}).format(new Date()); } catch (e) { return hoy(); } }
+  function corta(f) { if (!f) return '—'; var d = new Date(f + 'T12:00:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]; }
+  function rnd() { return Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
+  function pesos(x) { return '$' + Number(x || 0).toLocaleString('es-MX') + ' MXN'; }
+  function local(nip, r) { /* refleja en el Coach lo que escribió aftExtCore */
+    return get('aft/alumnos/' + nip).then(function (A) { if (A && S.A) S.A[nip] = A;
+      if (r && r.cam && S.ag) Object.keys(r.cam).forEach(function (k) { var m = k.match(/^aft\/agenda\/[^/]+\/(\d{4}-\d{2}-\d{2})$/); if (m) (S.ag[nip] = S.ag[nip] || {})[m[1]] = r.cam[k]; });
+    }).catch(function () {}); }
+  window.aftExtAplicar = function (nip, id, por) { return aftExtCore(IO, String(nip), id, por || 'coach').then(function (r) { return local(nip, r).then(function () { return r; }); }); };
+  /* el pago de la extensión en las finanzas del Manager */
+  function negocioExt(nip, id, a, e) {
+    return get('aft/negocio/pagos').then(function (PG) { var i = Array.isArray(PG) ? PG.length : Object.keys(PG || {}).reduce(function (m, k) { return Math.max(m, (+k || 0) + 1); }, 0), cam = {}, w = +e.semanas || 1;
+      var o = {nip: String(nip), fecha: (e.pago && e.pago.fecha) || hoyMX(), monto: +((e.pago && e.pago.monto) || e.costo || 0), metodo: (e.pago && e.pago.metodo) === 'stripe' ? 'Tarjeta (Stripe)' : 'Transferencia', estado: 'Pagado', concepto: 'Extensión ' + w + ' semana' + (w > 1 ? 's' : ''), ext: id};
+      cam['aft/negocio/pagos/' + i] = o; cam['aft/alumnos/' + nip + '/extensiones/' + id + '/negPago'] = i;
+      return IO.patch(cam).then(function () { if (S.N) { S.N.pagos = lista(S.N.pagos); S.N.pagos[i] = o; } if (S.A && S.A[nip] && S.A[nip].extensiones && S.A[nip].extensiones[id]) S.A[nip].extensiones[id].negPago = i; }); });
+  }
+  function bajaAuto(nip, a) {
+    var pz = a.pausa || {}, ahora = new Date().toISOString(), h = hoyMX(), P = 'aft/alumnos/' + nip, cam = {}, ella = /^f/i.test(String(a.sexo || (a.perfil || {}).genero || ''));
+    var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' quedó de baja: se le venció su pausa (del ' + corta(pz.desde) + ' al ' + corta(pz.hasta) + ') sin pedir regresar. ' + (ella ? 'Sácala' : 'Sácalo') + ' del grupo de WhatsApp.';
+    return IO.put('aft/coach/respaldos/bajaauto_' + nip + '_' + h.replace(/-/g, ''), {en: ahora, estado: a.estado || null, estadoDesde: a.estadoDesde || null, motivoEstado: a.motivoEstado || null, pausa: pz}).then(function () {
+      cam[P + '/estado'] = 'baja'; cam[P + '/estadoDesde'] = h; cam[P + '/motivoEstado'] = 'Baja automática: venció su pausa de 8 semanas (del ' + pz.desde + ' al ' + pz.hasta + ') sin pedir regresar';
+      cam[P + '/pausa/finEn'] = ahora; cam[P + '/pausa/finEstado'] = 'baja'; cam[P + '/pausa/bajaAuto'] = true;
+      cam['aft/eventos/baja_auto_' + rnd()] = {nip: String(nip), tipo: 'baja_auto', en: ahora, ref: {desde: pz.desde || null, hasta: pz.hasta || null}, txt: txt};
+      return IO.patch(cam); }).then(function () {
+      if (S.A && S.A[nip]) { var x = S.A[nip]; x.estado = 'baja'; x.estadoDesde = h; x.motivoEstado = cam[P + '/motivoEstado']; x.pausa = Object.assign({}, pz, {finEn: ahora, finEstado: 'baja', bajaAuto: true}); }
+      try { if (typeof bit === 'function') bit(nip, 'estado', 'pausa', 'baja · pausa vencida (' + pz.hasta + ')'); } catch (e) {}
+      return txt; });
+  }
+  window.aftAuto1227 = function () {
+    var out = [], ahora = new Date().toISOString(), h = hoyMX();
+    return get('aft/coach/auto1227').then(function (L) {
+      if (L && L.en && !L.fin && Date.now() - Date.parse(L.en) < 90000) return {ocupado: true, out: out};
+      return IO.put('aft/coach/auto1227', {en: ahora, fin: false}).then(function () { return get('aft/alumnos'); }).then(function (A) {
+        A = A || {}; var T = [];
+        Object.keys(A).forEach(function (nip) { var a = A[nip] || {}; if (['7780', '7781', '9054'].indexOf(nip) >= 0) return;
+          Object.keys(a.extensiones || {}).forEach(function (id) { var e = a.extensiones[id] || {}, pag = e.pago && e.pago.estado === 'pagado';
+            if (e.auto && pag && e.estado !== 'aplicada') T.push(function () { return window.aftExtAplicar(nip, id, 'coach').then(function (r) { if (r && r.ok) out.push(r.txt); }).catch(function (er) { out.push('⚠️ No pude aplicar la extensión pagada de ' + a.nombre + ': ' + er.message); }); });
+            if (pag && e.negPago == null) T.push(function () { return get('aft/alumnos/' + nip + '/extensiones/' + id).then(function (e2) { if (e2 && e2.negPago == null) return negocioExt(nip, id, a, e2); }); });
+            if (e.auto && !pag && e.estado === 'por_pagar' && !e.avisoSinPago && e.en && Date.now() - Date.parse(e.en) > 3 * 864e5) T.push(function () {
+              var txt = String(a.nombre || nip).trim() + ' pidió una extensión de ' + e.semanas + (+e.semanas === 1 ? ' semana' : ' semanas') + (e.costo ? ' (' + pesos(e.costo) + ')' : '') + ' hace 3 días y no la ha pagado; su chequeo sigue el ' + corta((a.chequeo || {}).proximo) + '.', cam = {};
+              cam['aft/alumnos/' + nip + '/extensiones/' + id + '/avisoSinPago'] = new Date().toISOString();
+              cam['aft/eventos/ext_sin_pago_' + rnd()] = {nip: String(nip), tipo: 'ext_sin_pago', en: new Date().toISOString(), ref: {ext: id}, txt: txt};
+              return IO.patch(cam).then(function () { out.push(txt); }); });
+          });
+          var pz = a.pausa || {};
+          if (a.estado === 'pausa' && /^\d{4}-\d\d-\d\d$/.test(String(pz.hasta || '')) && pz.hasta < h && !pz.regresoPedido && !pz.finEn) T.push(function () { return bajaAuto(nip, a).then(function (t) { out.push(t); }); });
+        });
+        return T.reduce(function (p, f) { return p.then(f).catch(function (er) { console.warn('auto1227', er); }); }, Promise.resolve());
+      }).then(function () { return IO.put('aft/coach/auto1227', {en: new Date().toISOString(), fin: true, hechos: out.length}); }).then(function () { if (out.length) try { pintar(); } catch (e) {} return {ok: true, out: out}; });
+    });
+  };
+  /* transferencia: al autorizar el comprobante, el pago queda y la extensión se aplica sola */
+  ACT.chqExtPago = function (el) {
+    var q = el.dataset; get('aft/alumnos/' + q.nip + '/extensiones/' + q.ext).then(function (R0) { extPagoOk(q, R0 || {}); }).catch(function (x) { aviso(x.message, 1) });
+  };
+  function extPagoOk(q, R) {   /* R se lee fresco: la extensión pudo pedirse después de abrir el Coach */
+    var X0 = ((S.CHQ || {})[q.nip] || {})[q.f] || {}, e = (X0.extPago || {})[q.ext] || {}, a = S.A[q.nip] || {}, t = ahora(), cam = {}, b = 'aft/chequeos/' + q.nip + '/' + q.f + '/extPago/' + q.ext + '/';
+    cam[b + 'estado'] = 'autorizado'; cam[b + 'autorizadoEn'] = t; cam[b + 'autorizadoPor'] = apQuien();
+    var pago = { estado: 'pagado', metodo: 'transferencia', monto: R.costo || e.monto || null, fecha: hoy(), autorizadoPor: apQuien(), en: t };
+    cam['aft/alumnos/' + q.nip + '/extensiones/' + q.ext + '/pago'] = pago;
+    if (!R.auto) cam['aft/alumnos/' + q.nip + '/chequeo/extensiones/' + q.ext + '/estadoPago'] = 'pagado';
+    if (R.negPago != null) { cam['aft/negocio/pagos/' + R.negPago + '/estado'] = 'Pagado'; cam['aft/negocio/pagos/' + R.negPago + '/metodo'] = 'Transferencia' }
+    IO.patch(cam).then(function () {
+      chqLocal(q.nip, q.f, { ['extPago/' + q.ext + '/estado']: 'autorizado', ['extPago/' + q.ext + '/autorizadoEn']: t });
+      a.extensiones = Object.assign({}, a.extensiones); a.extensiones[q.ext] = Object.assign({}, R, { pago: pago });
+      var PG = (S.N || {}).pagos; if (R.negPago != null && PG && PG[R.negPago]) { PG[R.negPago].estado = 'Pagado'; PG[R.negPago].metodo = 'Transferencia' }
+      bit(q.nip, 'extension_pago', null, 'transferencia autorizada · ' + q.ext);
+      var sig = R.negPago == null ? negocioExt(q.nip, q.ext, a, Object.assign({}, R, { pago: pago })) : Promise.resolve();
+      return sig.then(function () { if (!R.auto || R.estado === 'aplicada') { aviso('✓ Pago de la extensión autorizado'); pintar(); return; }
+        return window.aftExtAplicar(q.nip, q.ext, 'Noé (transferencia)').then(function (r) { aviso(r && r.ok ? '✓ Pago autorizado: la extensión quedó aplicada, chequeo el ' + fc(r.a) : '✓ Pago autorizado'); pintar(); }); });
+    }).catch(function (x) { aviso(x.message, 1) });
+  }
+  /* en la tarjeta del chequeo: solicitudes automáticas */
+  if (typeof chqTarjeta === 'function') { var _t2 = chqTarjeta;
+    chqTarjeta = function (nip, f, c) { var h = _t2.apply(this, arguments), so = c && c.solicitud; if (!so || !so.auto) return h;
+      var a = S.A[nip] || {}, e = (a.extensiones || {})[so.ext] || {}, ln = '';
+      if (so.tipo === 'extension') ln = e.estado === 'aplicada' ? '📆 Extensión de ' + e.semanas + ' sem pagada' + ((e.pago || {}).metodo === 'stripe' ? ' con tarjeta' : (e.pago || {}).metodo === 'transferencia' ? ' por transferencia' : '') + ' y aplicada sola: chequeo el ' + fc(e.a)
+        : (e.pago && e.pago.estado === 'pagado') ? '📆 Extensión pagada: se aplica sola en unos minutos' : '⏳ Pidió extensión de ' + so.semanas + ' sem' + (so.costo ? ' (' + pesos(so.costo) + ')' : '') + ': se aplica sola cuando pague';
+      else if (so.tipo === 'pausa') ln = '⏸️ Pausa automática del ' + fc(so.desde || (a.pausa || {}).desde) + ' al ' + fc(so.hasta || (a.pausa || {}).hasta);
+      return ln ? h.replace(/<\/div>\s*$/, '<div class="tiny" style="margin-top:6px">' + esc(ln) + '</div></div>') : h; }; }
+  try { if (typeof EVT_TIPO === 'object' && EVT_TIPO) { EVT_TIPO.extension = '📆 Extensión pagada'; EVT_TIPO.pausa = '⏸️ Se pausó'; EVT_TIPO.baja_auto = '🔴 Baja por pausa vencida'; EVT_TIPO.ext_sin_pago = '⏳ Extensión sin pagar'; } } catch (e) {}
+  /* al abrir el Coach (cuando ya cargó a los alumnos) */
+  var n0 = 0, iv = setInterval(function () { if (++n0 > 60) return clearInterval(iv); if (!S || !S.A || !Object.keys(S.A).length) return; clearInterval(iv);
+    setTimeout(function () { window.aftAuto1227().then(function (r) { if (r && r.out && r.out.length) console.log('AUTO-1227', r.out); }).catch(function (e) { console.warn('AUTO-1227', e); }); }, 2500); }, 1000);
+})();
+</script>
 </body>
 </html>

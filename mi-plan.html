@@ -4660,7 +4660,7 @@ function aftDieta(d) {
         var al = (o.alim || o.a || o || []);
         /* BIBLIO-I18N-1219: se conservan nombre y preparación de la receta (antes se perdían) para mostrarlos con su foto */
         /* FOTOS-ALIM-1221: platC = platillo de la comida para la opción base (solo para saber si ya tiene foto o video, como la madre: receta de la comida o, si no hay, su nombre; no se pinta) */
-        return {a: (Array.isArray(al) ? al : []).map(function (x) { return Array.isArray(x) ? x : [x.nombre, x.cant, x.u || '', kc(x)]; }), r: [], nom: o.nombre || '', nomRec: o.nombreReceta || '', rec: o.receta || '', recId: o.recetaId || '', platC: o === _base ? {nom: c.nombreReceta || '', id: c.recetaId || '', rec: c.preparacion || c.receta || '', nomC: (c.nombreReceta || o.nombreReceta) ? '' : (c.nombre || '')} : null};
+        return {a: (Array.isArray(al) ? al : []).map(function (x) { if (Array.isArray(x)) return x; var m5 = [x.p, x.c, x.g].every(function (v) { return typeof v === 'number' && isFinite(v); }) ? [x.p, x.c, x.g] : null; return m5 ? [x.nombre, x.cant, x.u || '', kc(x), m5] : [x.nombre, x.cant, x.u || '', kc(x)]; }),   /* MACROS-PLAN-1227: P/C/G de cada alimento vienen del plan */ r: [], nom: o.nombre || '', nomRec: o.nombreReceta || '', rec: o.receta || '', recId: o.recetaId || '', platC: o === _base ? {nom: c.nombreReceta || '', id: c.recetaId || '', rec: c.preparacion || c.receta || '', nomC: (c.nombreReceta || o.nombreReceta) ? '' : (c.nombre || '')} : null};
       })};
     })};
 }
@@ -5614,7 +5614,7 @@ function mpOmitHTML(c,i,tc,R){const fin=!!(R&&R.rg&&R.rg.findeSinPrePost&&[0,6].
 "Hoy comí lo de mi plan (sin comida libre)":{es_usted:"Hoy comí lo de mi plan (sin comida libre)",en:"I ate my plan meal today (no free meal)",pt:"Hoje comi o do meu plano (sem refeição livre)",it:"Oggi ho mangiato il pasto del piano (senza pasto libero)",fr:"Aujourd'hui j'ai mangé mon repas du plan (sans repas libre)",de:"Heute habe ich mein Planessen gegessen (ohne freie Mahlzeit)",ru:"Сегодня я ел по плану (без свободного приёма пищи)",ar:"تناولت وجبة خطتي اليوم (بدون وجبة حرة)",zh_tw:"今天我吃了計畫裡的餐（不用自由餐）",zh_cn:"今天我吃了计划里的餐（不用自由餐）",pl:"Dziś zjadłem posiłek z planu (bez wolnego posiłku)"},
 "Puedes cambiarlas a otra comida o adelantarlas a otro día.":{es_usted:"Puede cambiarlas a otra comida o adelantarlas a otro día.",en:"You can move them to another meal or to an earlier day.",pt:"Você pode trocá-las para outra refeição ou antecipá-las para outro dia.",it:"Puoi spostarli a un altro pasto o anticiparli a un altro giorno.",fr:"Tu peux les déplacer vers un autre repas ou les avancer à un autre jour.",de:"Du kannst sie auf eine andere Mahlzeit legen oder auf einen früheren Tag vorziehen.",ru:"Можно перенести их на другой приём пищи или на более ранний день.",ar:"يمكنك نقلها إلى وجبة أخرى أو تقديمها إلى يوم آخر.",zh_tw:"你可以把它們換到另一餐，或提前到另一天。",zh_cn:"你可以把它们换到另一餐，或提前到另一天。",pl:"Możesz przenieść je na inny posiłek albo na wcześniejszy dzień."}};
   try{if(typeof AFT_TX!=='undefined')Object.keys(X).forEach(k=>Object.keys(X[k]).forEach(L=>{const T=AFT_TX[L];if(T&&!Object.prototype.hasOwnProperty.call(T,k))T[k]=X[k][L]}))}catch(e){}})();
-const macA=a=>{const m=MAC[a[0]]||[0,0,0],q=+a[1]||0;return m.map(v=>v*q)};
+const macA=a=>{if(Array.isArray(a[4]))return a[4].slice();const m=MAC[a[0]]||[0,0,0],q=+a[1]||0;return m.map(v=>v*q)};   /* MACROS-PLAN-1227 */
 const macOp=o=>o.a.reduce((s,a)=>{const m=macA(a);return s.map((v,t)=>v+m[t])},[0,0,0]);
 /* OP-FIX-1221 (Karen): una opción guardada que ya no existe en el plan actual (días viejos con otro plan) cae en la opción 1 en vez de tronar la pantalla */
 function opOk(o,r){return o[(r&&r.op)||0]||o[0]||{a:[],r:[]}}
@@ -8423,7 +8423,8 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
 
 /* ===== CHQ-PAGOS-1227 · dentro de aftArrancar (ve chqPPago, chqEnviar, avzFn…) ===== */
 /* CHQ-PAGOS-1227 (Noé 27 dic 11:59 y 12:05): la sección de pagos de «Mis chequeos».
-   1) EXTENSIÓN de 1 a 4 semanas (antes 1–8). El alumno la pide; Noé la autoriza en el Coach (= la aplica con esas semanas) y queda en
+   EXT-AUTO-1227 (Noé 13:51): la extensión ya no espera a Noé: se pide, se paga y se aplica sola al confirmarse el pago; la pausa se aplica sola.
+   1) EXTENSIÓN de 1 a 4 semanas (antes 1–8). Antes: el alumno la pedía; Noé la autorizaba en el Coach (= la aplicaba con esas semanas) y quedaba en
       aft/alumnos/<nip>/extensiones/<id>. Aquí se paga con tarjeta (crearCobro: Stripe cobra precio8 × semanas ÷ 8, lo calcula el servidor)
       o por transferencia (datos de Noé + comprobante en aft/chequeos/<nip>/<fecha>/extPago/<id>; Noé lo autoriza en el Coach).
    2) SUSCRIPCIÓN en el pago del chequeo: si es de suscripción y no la tiene activa en ArtFitTrack (los que venían de Harbiz),
@@ -8455,7 +8456,7 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
       X.trf = R[0] || X.trf || null; var a = chqA();
       if (R[1] !== undefined) a.suscripcion = R[1] || null;
       if (R[2] !== undefined) a.extensiones = R[2] || null;
-      X.cargado = true; return X;
+      X.cargado = true; setTimeout(extAuto, 0); return X;
     });
     return X.cargando;
   }
@@ -8468,7 +8469,7 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
   function esperar() {
     clearInterval(X.esperaT); var n0 = 0, antes = JSON.stringify([sus().estado || '', chqA().extensiones || null]);
     X.esperaT = setInterval(function () { n0++; if (n0 > 30) { clearInterval(X.esperaT); return; }
-      cargar().then(function () { var ahora = JSON.stringify([sus().estado || '', chqA().extensiones || null]); if (ahora !== antes) { clearInterval(X.esperaT); if (CHQ.abierto) chqPintar(); } }); }, 6000);
+      cargar().then(function () { var ahora = JSON.stringify([sus().estado || '', chqA().extensiones || null]); if (ahora !== antes) { clearInterval(X.esperaT); if (CHQ.abierto) chqPintar(); extAuto(); } }); }, 6000);
   }
 
   /* ── datos de transferencia (Manager) ── */
@@ -8539,12 +8540,12 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     var E0 = chqA().extensiones || {}, h = '';
     Object.keys(E0).sort().forEach(function (k) {
       var e = E0[k] || {}; if (!(+e.semanas > 0)) return;
-      if (e.pago && e.pago.estado === 'pagado') { if (e.a === CHQ.fecha) h += '<div class="chq-card ok"><b>✓ Tu extensión está pagada</b></div>'; return; }
+      if (e.pago && e.pago.estado === 'pagado') { if (e.auto && e.estado !== 'aplicada') h += '<div class="chq-card ok"><b>✓ Recibí tu pago</b><p class="chq-mu">Aplicando tu extensión…</p></div>'; else if (e.a === CHQ.fecha) h += '<div class="chq-card ok"><b>✓ Tu extensión está pagada</b>' + (e.auto ? '<p class="chq-mu"><span>Tu chequeo pasó al</span> <b data-noi18n>' + E(fechaTxt(e.a)) + '</b></p>' : '') + '</div>'; return; }
       var ep = ((CHQ.doc || {}).extPago || {})[k] || {}, abierto = X.extTrf === k, c = X.comp[k], sb = X.sub[k];
       h += '<div class="chq-card cp-ext"><div class="chq-row"><h3>' + E(+e.semanas === 1 ? '➕ Tu extensión de 1 semana' : '➕ Tu extensión de ' + (+e.semanas) + ' semanas') + '</h3>' + (e.costo ? '<b class="chq-monto" data-noi18n>' + E(mxn(e.costo)) + '</b>' : '') + '</div>' +
-        (e.a ? '<p class="chq-mu"><span>Noé la autorizó. Tu chequeo pasó al</span> <b data-noi18n>' + E(fechaTxt(e.a)) + '</b></p>' : '') +
+        (e.a ? (e.auto ? '<p class="chq-mu"><span>En cuanto se confirme tu pago, tu chequeo pasa al</span> <b data-noi18n>' + E(fechaTxt(e.a)) + '</b></p>' : '<p class="chq-mu"><span>Noé la autorizó. Tu chequeo pasó al</span> <b data-noi18n>' + E(fechaTxt(e.a)) + '</b></p>') : '') +
         '<p class="chq-mu">Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.</p>' +
-        (ep.comprobante && ep.estado !== 'autorizado' ? '<p class="chq-okt">Comprobante enviado · Noé lo autoriza</p>' : '') +
+        (ep.comprobante && ep.estado !== 'autorizado' ? '<p class="chq-okt">' + (e.auto ? 'Comprobante enviado · en cuanto Noé confirme tu pago, se aplica tu extensión' : 'Comprobante enviado · Noé lo autoriza') + '</p>' : '') +
         '<button type="button" class="chq-big on" data-chqx="ext-tarjeta" data-ext="' + E(k) + '">💳 Pagar con tarjeta</button>' +
         '<button type="button" class="chq-btn ghost full" data-chqx="ext-transf" data-ext="' + E(k) + '" aria-expanded="' + abierto + '">Pagar por transferencia</button>';
       if (abierto) {
@@ -8615,24 +8616,130 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     }).catch(function (er) { delete X.sub[k]; chqPintar(); chqToast('No se pudo enviar: ' + (er.message || er)); });
   }
 
-  /* ── solicitud de pausa o extensión: 1 a 4 semanas + aviso a Noé ── */
+  /* EXT-AUTO-1227 (Noé 27 dic 13:51: «la programación de extensión aplica al momento de la confirmación del pago»): la extensión se aplica SOLA
+     cuando su pago queda confirmado (tarjeta: el webhook de Stripe; transferencia: cuando Noé autoriza el comprobante). Es la MISMA función en
+     Mi plan y en el Coach. Recorre el chequeo w semanas, alarga el periodo y llena los días nuevos repitiendo su última semana (sin viajes,
+     movimientos ni tareas del chequeo); los días que ya existían no se tocan. io = {get(ruta, query), put(ruta, valor), patch(cambios en la raíz)}. */
+  function aftExtCore(io, nip, id, por) {
+    var dd = function (n) { return ('0' + n).slice(-2); }, ymd = function (d) { return d.getFullYear() + '-' + dd(d.getMonth() + 1) + '-' + dd(d.getDate()); };
+    var mas = function (f, n) { var d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+    var corta = function (f) { var d = new Date(f + 'T12:00:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]; };
+    var lst = function (x) { return Array.isArray(x) ? x.filter(Boolean) : (x && typeof x === 'object' ? Object.keys(x).map(function (k) { return x[k]; }).filter(Boolean) : []); };
+    var CHQT = {formulario: 1, medidas: 1, fotos: 1, metricas: 1}, ahora = new Date().toISOString(), tok = por + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    var a, e, w, pr, nuevo, eb = 'aft/alumnos/' + nip + '/extensiones/' + id;
+    return io.get('aft/alumnos/' + nip).then(function (A) {
+      a = A || {}; e = (a.extensiones || {})[id];
+      if (!e) throw new Error('No existe la extensión ' + id);
+      if (e.estado === 'aplicada') return {ya: true, a: e.a, de: e.de};
+      if (!(e.pago && e.pago.estado === 'pagado')) throw new Error('La extensión todavía no está pagada');
+      if (e.aplicando && !e.aplicando.fin && Date.now() - Date.parse(e.aplicando.en || 0) < 120000) return {ocupado: true};
+      return io.put(eb + '/aplicando', {tok: tok, en: ahora}).then(function () { return io.get(eb + '/aplicando'); }).then(function (L) {
+        if (!L || L.tok !== tok) return {ocupado: true};
+        var p8 = +((a.pago || {}).precio8) || 0;
+        w = Math.min(4, Math.max(1, Math.round(+e.semanas || 1)));
+        if (p8 && +e.pago.monto > 0) { var w2 = Math.round(+e.pago.monto * 8 / p8); if (w2 >= 1 && w2 <= 4) w = w2; }   /* lo que de verdad pagó manda */
+        pr = e.de || (a.chequeo || {}).proximo;
+        if (!/^\d{4}-\d\d-\d\d$/.test(String(pr || ''))) throw new Error('Sin fecha de chequeo');
+        nuevo = mas(pr, 7 * w);
+        return io.get('aft/agenda/' + nip, '?orderBy=%22$key%22&startAt=%22' + mas(pr, -6) + '%22&endAt=%22' + nuevo + '%22').then(function (AG) {
+          AG = AG || {};
+          var usados = {}; Object.keys(AG).forEach(function (f) { if (AG[f] && AG[f].plan) usados[AG[f].plan] = 1; });
+          return Promise.all(Object.keys(usados).map(function (p) {
+            return Promise.all([io.get('aft/planes/' + nip + '/' + p + '/variante').catch(function () { return null; }), io.get('aft/planes/' + nip + '/' + p + '/de').catch(function () { return null; })]).then(function (v) { return [p, v[0], v[1]]; });
+          })).then(function (VV) {
+            var baseDe = {}; VV.forEach(function (x) { var v = x[1], de = (v && typeof v === 'object' && v.de) ? v.de : (v ? x[2] : null); baseDe[x[0]] = de || x[0]; });
+            var src = {}, mov = [], cam = {}, n = 0, B = function (f) { return 'aft/agenda/' + nip + '/' + f; };
+            for (var i = -6; i <= 0; i++) { var f0 = mas(pr, i); if (AG[f0]) src[f0] = AG[f0]; }
+            if (!Object.keys(src).length) throw new Error('No hay agenda de su última semana para repetir');
+            Object.keys(src).forEach(function (f) { var d = src[f], ex = lst(d.extra), qu = ex.filter(function (t) { return !CHQT[t.tipo]; });
+              if (qu.length !== ex.length) { mov = mov.concat(ex.filter(function (t) { return CHQT[t.tipo]; })); var y = JSON.parse(JSON.stringify(d)); if (qu.length) y.extra = qu; else delete y.extra; cam[B(f)] = y; } });
+            var limpio = function (d) { var y = JSON.parse(JSON.stringify(d || {}));
+              if (y.entrenoOriginal) y.entreno = y.entrenoOriginal;
+              if (Array.isArray(y.cardioOriginal)) y.cardio = y.cardioOriginal;
+              if (y.pasosMetaOriginal != null) y.pasosMeta = y.pasosMetaOriginal; else if (y.motivo === 'viaje' && +y.pasosMeta === 0) delete y.pasosMeta;
+              if (y.motivo === 'viaje' && y.dieta === false) y.dieta = true;
+              ['entrenoOriginal', 'cardioOriginal', 'pasosMetaOriginal', 'motivo', 'movidoA', 'movidoDe', 'adelantoMotivo', 'tipoMovimiento'].forEach(function (k) { delete y[k]; });
+              var ex2 = lst(y.extra).filter(function (t) { return !CHQT[t.tipo]; }); if (ex2.length) y.extra = ex2; else delete y.extra;
+              if (y.plan && baseDe[y.plan] && baseDe[y.plan] !== y.plan) { y.plan = baseDe[y.plan]; delete y.pasosMeta; }
+              return y; };
+            for (var k = 1; k <= 7 * w; k++) { var f = mas(pr, k), s = mas(pr, k - 7 * Math.ceil(k / 7)); if (AG[f] && AG[f].plan) continue; if (!src[s]) continue; cam[B(f)] = limpio(src[s]); n++; }
+            if (mov.length) { var fF = mas(nuevo, -1), dF = cam[B(fF)] || (AG[fF] ? JSON.parse(JSON.stringify(AG[fF])) : {dieta: true}); dF.extra = lst(dF.extra).concat(mov); cam[B(fF)] = dF; }
+            var pid = (src[pr] || AG[pr] || {}).plan; if (pid && baseDe[pid]) pid = baseDe[pid];
+            return (pid ? io.get('aft/planes/' + nip + '/' + pid + '/hasta').catch(function () { return null; }) : Promise.resolve(null)).then(function (h) {
+              if (pid && (!h || h < nuevo)) cam['aft/planes/' + nip + '/' + pid + '/hasta'] = nuevo;
+              var ch = a.chequeo || {}, P = 'aft/alumnos/' + nip, met = e.pago.metodo === 'stripe' ? 'con tarjeta' : e.pago.metodo === 'transferencia' ? 'por transferencia' : '';
+              cam[P + '/chequeo/proximo'] = nuevo;
+              if (typeof ch.periodo === 'number') cam[P + '/chequeo/periodo'] = ch.periodo + 7 * w;
+              if (typeof ch.dias === 'number') cam[P + '/chequeo/dias'] = ch.dias + 7 * w;
+              cam[P + '/chequeo/extensiones/' + id] = {de: pr, a: nuevo, semanas: w, costo: e.costo || null, moneda: e.moneda || 'MXN', estadoPago: 'pagado', metodoPago: e.pago.metodo || null, en: ahora, auto: true, por: por};
+              cam[eb + '/estado'] = 'aplicada'; cam[eb + '/aplicadaEn'] = ahora; cam[eb + '/aplicadaPor'] = por; cam[eb + '/de'] = pr; cam[eb + '/a'] = nuevo; cam[eb + '/semanas'] = w;
+              cam[eb + '/aplicando'] = {tok: tok, en: ahora, fin: true};
+              if (e.solicitud && /^\d{4}-\d\d-\d\d$/.test(e.solicitud)) { var sp = 'aft/chequeos/' + nip + '/' + e.solicitud + '/solicitud/'; cam[sp + 'estado'] = 'autorizada'; cam[sp + 'resueltoEn'] = ahora; cam[sp + 'por'] = 'automática (pagó)'; cam[sp + 'ext'] = id; cam[sp + 'semanasAutorizadas'] = w; }
+              var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' pagó su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + (e.costo ? ' ($' + Number(e.costo).toLocaleString('es-MX') + ' MXN' + (met ? ', ' + met : '') + ')' : '') + ': su chequeo pasó del ' + corta(pr) + ' al ' + corta(nuevo) + '.';
+              cam['aft/eventos/extension_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)] = {nip: String(nip), tipo: 'extension', en: ahora, ref: {ext: id, de: pr, a: nuevo, semanas: w}, txt: txt};
+              return io.patch(cam).then(function () { return {ok: true, de: pr, a: nuevo, semanas: w, dias: n, txt: txt, cam: cam}; });
+            });
+          });
+        });
+      });
+    });
+  }
+  /* ── EXT-AUTO-1227 + PAUSA-SOLA-1227 (Noé 27 dic 13:51): sin esperar a Noé. La EXTENSIÓN se pide aquí y se paga de inmediato; se
+     aplica sola al confirmarse el pago (aftExtCore). La PAUSA se aplica sola (8 semanas desde su chequeo, o desde hoy si ya pasó).
+     A Noé le llega el aviso (aft/eventos tipo extension | pausa, con txt). ── */
+  var IO = {get: function (p, q) { return fetch(AFT_DB + p + '.json' + (q || ''), {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }); },
+    put: function (p, v) { return fetch(AFT_DB + p + '.json', {method: 'PUT', body: JSON.stringify(v)}).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }); },
+    patch: function (cam) { return fetch(AFT_DB + '.json', {method: 'PATCH', body: JSON.stringify(cam)}).then(function (r) { if (!r.ok) throw new Error('guardar ' + r.status); return r.json(); }); }};
+  function masD(f, n) { var d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return aftISO(d); }
+  function cortaF(f) { var d = new Date(f + 'T12:00:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]; }
+  /* pagada y sin aplicar → se aplica aquí mismo (si el alumno no regresa, la aplica el Coach o el vigía) */
+  function extAuto() {
+    if (X.aplicando || !(window.AFT && AFT.listo)) return;
+    var E0 = chqA().extensiones || {}, k = Object.keys(E0).filter(function (k) { var e = E0[k] || {}; return e.auto && e.estado !== 'aplicada' && e.pago && e.pago.estado === 'pagado'; })[0];
+    if (!k) return; X.aplicando = k;
+    aftExtCore(IO, nip(), k, 'app').then(function (r) { X.aplicando = null;
+      if (r && (r.ok || r.ya)) { chqToast('✓ Tu extensión quedó aplicada'); setTimeout(function () { location.reload(); }, 2200); }
+      else if (r && r.ocupado) setTimeout(function () { cargar().then(function () { if (CHQ.abierto) chqPintar(); extAuto(); }); }, 9000);
+    }).catch(function (er) { X.aplicando = null; console.warn('extensión', er && er.message); });
+  }
+  function pedirExt(sem, cos, motivo) {
+    var a = chqA(), id = 'e' + String(CHQ.fecha).replace(/-/g, ''), ex = (a.extensiones || {})[id], pr = (a.chequeo || {}).proximo || CHQ.fecha, t = new Date().toISOString();
+    if (ex && ex.pago && ex.pago.estado === 'pagado') { chqToast('Ya pagaste una extensión de este chequeo'); return Promise.resolve(false); }
+    var e = {de: pr, a: masD(pr, 7 * sem), semanas: sem, costo: cos, moneda: (CHQ.precio || {}).moneda || 'MXN', en: t, estado: 'por_pagar', auto: true, solicitud: CHQ.fecha};
+    var so = {tipo: 'extension', semanas: sem, costo: cos, motivo: motivo || '', en: t, estado: 'por_pagar', auto: true, ext: id};
+    return IO.put('aft/alumnos/' + nip() + '/extensiones/' + id, e).then(function () { a.extensiones = Object.assign({}, a.extensiones); a.extensiones[id] = e; return chqGuardar({solicitud: so}, true); });
+  }
+  function pausaAuto(motivo) {
+    var a = chqA(), h = hoyMX(), d0 = CHQ.fecha && CHQ.fecha > h ? CHQ.fecha : h, hasta = masD(d0, 56), t = new Date().toISOString(), P = 'aft/alumnos/' + nip(), cam = {}, m = String(motivo || '').slice(0, 500);
+    var pz = {desde: d0, hasta: hasta, solicitud: CHQ.fecha || null, autorizadaEn: t, por: 'automática (la pidió en su app)', motivo: m};
+    if (a.pausa && a.pausa.desde && a.pausa.desde !== d0) cam[P + '/pausasAnteriores/' + a.pausa.desde] = a.pausa;
+    cam[P + '/pausa'] = pz; cam[P + '/estado'] = 'pausa'; cam[P + '/estadoDesde'] = h; cam[P + '/motivoEstado'] = 'Pausa (la pidió en su app): ' + m.slice(0, 300);
+    cam['aft/eventos/pausa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)] = {nip: nip(), tipo: 'pausa', en: t, ref: {desde: d0, hasta: hasta, chequeo: CHQ.fecha || null},
+      txt: String(a.nombre || ('NIP ' + nip())).trim() + ' se pausó del ' + cortaF(d0) + ' al ' + cortaF(hasta) + ' (8 semanas para regresar). Motivo: ' + m};
+    return IO.patch(cam).then(function () { a.pausa = pz; a.estado = 'pausa'; a.estadoDesde = h;
+      return chqGuardar({solicitud: {tipo: 'pausa', motivo: m, en: t, estado: 'autorizada', auto: true, resueltoEn: t, por: 'automática', desde: d0, hasta: hasta}}, true).then(function () { return {d0: d0, hasta: hasta, hoy: d0 <= h}; }); });
+  }
   function avisoNoe(o) {
     if (typeof avzEvento !== 'function') return;
     avzEvento('sol_' + CHQ.fecha + '_' + o.tipo + '_' + Date.now(), {tipo: o.tipo, detalle: (o.tipo === 'extension' ? o.semanas + ' semana' + (o.semanas === 1 ? '' : 's') + (o.costo ? ' · ' + mxn(o.costo) : '') + ' · ' : '') + (o.motivo || '') + ' · chequeo ' + CHQ.fecha});
   }
   chqDlgSolicitud = function () {
     var p8 = (CHQ.precio || {}).precio8, d = chqDlg('<h2>Pausa o extensión</h2><div class="chq-ops"><button type="button" data-soltipo="pausa" aria-pressed="false">⏸️ Pausa</button><button type="button" data-soltipo="extension" aria-pressed="false">➕ Extensión</button></div><div id="solB"></div>');
-    var tipo = null, sem = 2;
+    var tipo = null, sem = Math.min(4, Math.max(1, +(((CHQ.doc || {}).solicitud || {}).semanas) || 2)), enviando = false;
     function pinta() { var b = d.querySelector('#solB'); d.querySelectorAll('[data-soltipo]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.soltipo === tipo); });
       if (!tipo) { b.innerHTML = '<p class="chq-mu">Elige una opción.</p>'; return; }
-      var cos = p8 ? Math.round(p8 * sem / 8) : 0;
-      b.innerHTML = (tipo === 'pausa' ? '<p class="chq-red">Durante la pausa NO tendrás acceso a la app.</p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="3" id="solM" placeholder="Cuéntale a Noé por qué"></textarea></label>' :
-        '<p>Programación extra con tu programa actual y monitoreo: tu periodo se alarga y tu chequeo se recorre.</p><p class="chq-mu">Puedes extender de 1 a 4 semanas como máximo.</p><label class="chq-lbl">Semanas<select class="chq-in" id="solS">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === sem ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label><p>' + (cos ? 'Costo: <b>$' + cos.toLocaleString('es-MX') + ' ' + (CHQ.precio.moneda || 'MXN') + '</b> <span class="chq-mu">(calculado sobre el precio con el que ingresaste)</span>' : 'Te confirmo el costo por WhatsApp.') + '</p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="2" id="solM"></textarea></label>') +
-        '<button type="button" class="chq-big on" data-solenv>Enviar solicitud</button>';
+      var cos = p8 ? Math.round(p8 * sem / 8) : 0, h = hoyMX(), d0 = CHQ.fecha && CHQ.fecha > h ? CHQ.fecha : h, hasta = masD(d0, 56);
+      b.innerHTML = (tipo === 'pausa'
+        ? '<p class="chq-red">Durante la pausa NO tendrás acceso a la app.</p><p class="chq-mu"><span>Tu pausa empieza el</span> <b data-noi18n>' + E(fechaTxt(d0)) + '</b><span>; tienes hasta el</span> <b data-noi18n>' + E(fechaTxt(hasta)) + '</b> <span>para regresar.</span></p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="3" id="solM" placeholder="Cuéntale a Noé por qué"></textarea></label><button type="button" class="chq-big on" data-solenv>Confirmar mi pausa</button>'
+        : '<p>Programación extra con tu programa actual y monitoreo: tu periodo se alarga y tu chequeo se recorre.</p><p class="chq-mu">Puedes extender de 1 a 4 semanas como máximo.</p><label class="chq-lbl">Semanas<select class="chq-in" id="solS">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === sem ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label><p>' + (cos ? 'Costo: <b>$' + cos.toLocaleString('es-MX') + ' ' + (CHQ.precio.moneda || 'MXN') + '</b> <span class="chq-mu">(calculado sobre el precio con el que ingresaste)</span>' : 'Te confirmo el costo por WhatsApp.') + '</p>' +
+          (cos ? '<p class="chq-mu">Se aplica en cuanto pagues: con tarjeta, al instante; por transferencia, cuando Noé confirme tu pago.</p>' : '') + '<label class="chq-lbl">Motivo<textarea class="chq-in" rows="2" id="solM"></textarea></label><button type="button" class="chq-big on" data-solenv>' + (cos ? 'Continuar al pago' : 'Enviar solicitud') + '</button>');
       var ss = b.querySelector('#solS'); if (ss) ss.onchange = function () { sem = Math.min(4, Math.max(1, +ss.value || 1)); var m = b.querySelector('#solM').value; pinta(); b.querySelector('#solM').value = m; };
-      b.querySelector('[data-solenv]').onclick = function () { var m = (b.querySelector('#solM').value || '').trim(); if (tipo === 'pausa' && !m) { chqToast('Escribe el motivo de tu pausa'); return; }
-        var o = {tipo: tipo, motivo: m, en: new Date().toISOString(), estado: 'pendiente'}; if (tipo === 'extension') { o.semanas = Math.min(4, Math.max(1, sem)); o.costo = cos || null; }
-        chqGuardar({solicitud: o}, true).then(function (ok) { d.close(); chqPintar(); if (ok) { avisoNoe(o); chqToast('Solicitud enviada a Noé'); } }); }; }
+      b.querySelector('[data-solenv]').onclick = function () { if (enviando) return; var m = (b.querySelector('#solM').value || '').trim(); if (tipo === 'pausa' && !m) { chqToast('Escribe el motivo de tu pausa'); return; }
+        enviando = true; this.disabled = true;
+        var falla = function (er) { enviando = false; chqToast('No se pudo guardar: ' + ((er && er.message) || er)); pinta(); };
+        if (tipo === 'pausa') { pausaAuto(m).then(function (r) { d.close(); chqToast('Tu pausa quedó registrada'); if (r.hoy) setTimeout(function () { location.reload(); }, 1800); else chqPintar(); }).catch(falla); return; }
+        if (!cos) { var o = {tipo: 'extension', motivo: m, en: new Date().toISOString(), estado: 'pendiente', semanas: sem, costo: null}; chqGuardar({solicitud: o}, true).then(function (ok) { d.close(); chqPintar(); if (ok) { avisoNoe(o); chqToast('Solicitud enviada a Noé'); } }).catch(falla); return; }
+        pedirExt(sem, cos, m).then(function (ok) { d.close(); chqPintar(); if (ok !== false) { chqToast('Listo: paga tu extensión para que se aplique'); setTimeout(function () { var c = document.querySelector('#chqv .cp-ext'); if (c && c.scrollIntoView) c.scrollIntoView({behavior: 'smooth', block: 'center'}); }, 300); } }).catch(falla); }; }
     d.querySelectorAll('[data-soltipo]').forEach(function (x) { x.onclick = function () { tipo = x.dataset.soltipo; pinta(); }; }); pinta();
   };
 
@@ -8668,7 +8775,8 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
       'Tu suscripción ya está activa.': 'Your subscription is already active.', 'Este pago ya está hecho.': 'This payment is already done.',
       'Puedes extender de 1 a 4 semanas como máximo.': 'You can extend from 1 to 4 weeks at most.', 'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use Noé’s account details from your WhatsApp.',
       'Este chequeo lo cubre tu inscripción al reto.': 'Your challenge registration covers this check-in.', 'Este paso ya está listo ✓': 'This step is done ✓',
-      'Tu coaching lo renuevas en el chequeo final del reto:': 'You renew your coaching at the final challenge check-in:', 'Tu pausa empieza el': 'Your pause starts on', '; tienes hasta el': '; you have until', 'para regresar.': 'to come back.'},
+      'Tu coaching lo renuevas en el chequeo final del reto:': 'You renew your coaching at the final challenge check-in:', 'Tu pausa empieza el': 'Your pause starts on', '; tienes hasta el': '; you have until', 'para regresar.': 'to come back.',
+      "En cuanto se confirme tu pago, tu chequeo pasa al": "As soon as your payment is confirmed, your check-in moves to", "✓ Recibí tu pago": "✓ I received your payment", "Aplicando tu extensión…": "Applying your extension…", "Tu chequeo pasó al": "Your check-in moved to", "Comprobante enviado · en cuanto Noé confirme tu pago, se aplica tu extensión": "Receipt sent · your extension applies as soon as Noé confirms your payment", "Se aplica en cuanto pagues: con tarjeta, al instante; por transferencia, cuando Noé confirme tu pago.": "It applies as soon as you pay: by card, instantly; by bank transfer, when Noé confirms your payment.", "Continuar al pago": "Continue to payment", "Confirmar mi pausa": "Confirm my pause", "Tu pausa quedó registrada": "Your pause is registered", "⏸️ Tu pausa quedó registrada": "⏸️ Your pause is registered", "Listo: paga tu extensión para que se aplique": "Done: pay your extension so it applies", "✓ Tu extensión quedó aplicada": "✓ Your extension is applied", "Se aplica en cuanto pagues. Si quieres cambiar las semanas, vuelve a pedirla antes de pagar.": "It applies as soon as you pay. To change the weeks, request it again before paying.", "Cambiar semanas": "Change weeks", "Ya pagaste una extensión de este chequeo": "You already paid an extension for this check-in", "Escribe el motivo de tu pausa": "Write the reason for your pause"},
     es_usted: {'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.': 'Su suscripción ahora va en ArtFitTrack: actívela con su tarjeta.',
       'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.': 'Su suscripción anterior terminó: vuelva a activarla con su tarjeta.', 'el día de tu chequeo': 'el día de su chequeo',
       'Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».': 'Después se cobra cada 8 semanas y puede cancelarla usted cuando quiera desde «Mi suscripción».',
@@ -8681,11 +8789,12 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
       'Tu suscripción ya está activa.': 'Su suscripción ya está activa.', 'Puedes extender de 1 a 4 semanas como máximo.': 'Puede extender de 1 a 4 semanas como máximo.',
       'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use la cuenta de Noé que tiene en su WhatsApp.',
       'Este chequeo lo cubre tu inscripción al reto.': 'Este chequeo lo cubre su inscripción al reto.', 'Tu coaching lo renuevas en el chequeo final del reto:': 'Su coaching lo renueva en el chequeo final del reto:',
-      'Tu pausa empieza el': 'Su pausa empieza el', '; tienes hasta el': '; tiene hasta el'}
+      'Tu pausa empieza el': 'Su pausa empieza el', '; tienes hasta el': '; tiene hasta el',
+      "En cuanto se confirme tu pago, tu chequeo pasa al": "En cuanto se confirme su pago, su chequeo pasa al", "✓ Recibí tu pago": "✓ Recibí su pago", "Aplicando tu extensión…": "Aplicando su extensión…", "Tu chequeo pasó al": "Su chequeo pasó al", "Comprobante enviado · en cuanto Noé confirme tu pago, se aplica tu extensión": "Comprobante enviado · en cuanto Noé confirme su pago, se aplica su extensión", "Se aplica en cuanto pagues: con tarjeta, al instante; por transferencia, cuando Noé confirme tu pago.": "Se aplica en cuanto pague: con tarjeta, al instante; por transferencia, cuando Noé confirme su pago.", "Tu pausa quedó registrada": "Su pausa quedó registrada", "⏸️ Tu pausa quedó registrada": "⏸️ Su pausa quedó registrada", "Listo: paga tu extensión para que se aplique": "Listo: pague su extensión para que se aplique", "✓ Tu extensión quedó aplicada": "✓ Su extensión quedó aplicada", "Se aplica en cuanto pagues. Si quieres cambiar las semanas, vuelve a pedirla antes de pagar.": "Se aplica en cuanto pague. Si quiere cambiar las semanas, vuelva a pedirla antes de pagar.", "Ya pagaste una extensión de este chequeo": "Ya pagó una extensión de este chequeo", "Escribe el motivo de tu pausa": "Escriba el motivo de su pausa", "Durante la pausa NO tendrás acceso a la app.": "Durante la pausa NO tendrá acceso a la app.", "Cuéntale a Noé por qué": "Cuéntele a Noé por qué", "Programación extra con tu programa actual y monitoreo: tu periodo se alarga y tu chequeo se recorre.": "Programación extra con su programa actual y monitoreo: su periodo se alarga y su chequeo se recorre.", "(calculado sobre el precio con el que ingresaste)": "(calculado sobre el precio con el que ingresó)", "Te confirmo el costo por WhatsApp.": "Le confirmo el costo por WhatsApp."}
   };
   var RE = {
-    en: [['^➕ Tu extensión de 1 semana$', '➕ Your 1-week extension'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Your $1-week extension']],
-    es_usted: [['^➕ Tu extensión de 1 semana$', '➕ Su extensión de 1 semana'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Su extensión de $1 semanas']]
+    en: [['^➕ Tu extensión de 1 semana$', '➕ Your 1-week extension'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Your $1-week extension'], ['^➕ Pediste una extensión de 1 semana$', '➕ You requested a 1-week extension'], ['^➕ Pediste una extensión de (\\d+) semanas$', '➕ You requested a $1-week extension']],
+    es_usted: [['^➕ Tu extensión de 1 semana$', '➕ Su extensión de 1 semana'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Su extensión de $1 semanas'], ['^➕ Pediste una extensión de 1 semana$', '➕ Pidió una extensión de 1 semana'], ['^➕ Pediste una extensión de (\\d+) semanas$', '➕ Pidió una extensión de $1 semanas']]
   };
   try { if (typeof CHQ_I18N !== 'undefined') ['en', 'es_usted'].forEach(function (v) { var L = CHQ_I18N[v]; if (!L || L.cp1227) return; L.cp1227 = 1;
     Object.keys(DIC[v]).forEach(function (s) { if (!hop.call(L.d, s)) L.d[s] = DIC[v][s]; }); L.re = (L.re || []).concat(RE[v]); if (typeof _chqI18nRe !== 'undefined') delete _chqI18nRe[v]; }); } catch (e) { console.warn('cp1227 i18n', e); }
@@ -8695,12 +8804,19 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     avzSuscripcion = function () { var x = _avs.apply(this, arguments); if (!retoInicioSinCobro()) return x; var n = 0, iv = setInterval(function () { var b = document.querySelector('[data-avzacc="suscribir"]');
       if (b) { clearInterval(iv); var r = chqRetoT() || {}, pr = b.previousElementSibling; if (pr && pr.tagName === 'P') pr.remove(); b.outerHTML = '<p class="avz-nota" data-noi18n>' + E('Tu coaching lo renuevas en el chequeo final del reto (' + fechaTxt(r.coachingRenuevaEn || r.final) + '); ahí activas tu suscripción.') + '</p>'; }
       if (++n > 60) clearInterval(iv); }, 150); return x; }; }
-  /* PAUSA-AUTO-1227: en su solicitud autorizada, cuándo empieza y hasta cuándo puede regresar */
+  /* PAUSA-AUTO-1227 + EXT-AUTO-1227: la tarjeta de su solicitud (automática: sin «Noé la revisa») */
   var _solCard = chqSolicitudCard;
-  chqSolicitudCard = function () { var h = _solCard.apply(this, arguments), so = (CHQ.doc || {}).solicitud, pz = chqA().pausa;
+  chqSolicitudCard = function () { var so = (CHQ.doc || {}).solicitud, pz = chqA().pausa;
+    if (so && so.auto && so.tipo === 'pausa') return '<div class="chq-card"><h3>⏸️ Tu pausa quedó registrada</h3>' + (pz && pz.desde && pz.hasta ? '<p class="chq-mu"><span>Tu pausa empieza el</span> <b data-noi18n>' + E(fechaTxt(pz.desde)) + '</b><span>; tienes hasta el</span> <b data-noi18n>' + E(fechaTxt(pz.hasta)) + '</b> <span>para regresar.</span></p>' : '') + '</div>';
+    if (so && so.auto && so.tipo === 'extension') { var e = (chqA().extensiones || {})[so.ext] || {};
+      if (e.estado === 'aplicada' || (e.pago && e.pago.estado === 'pagado')) return '';
+      return '<div class="chq-card"><h3>' + E(+so.semanas === 1 ? '➕ Pediste una extensión de 1 semana' : '➕ Pediste una extensión de ' + (+so.semanas) + ' semanas') + '</h3><p class="chq-mu">Se aplica en cuanto pagues. Si quieres cambiar las semanas, vuelve a pedirla antes de pagar.</p><button type="button" class="chq-btn ghost" data-chq="solicitud">Cambiar semanas</button></div>'; }
+    var h = _solCard.apply(this, arguments);
     if (so && so.tipo === 'pausa' && so.estado === 'autorizada' && pz && pz.desde && pz.hasta) h = h.replace(/<\/p><\/div>$/, '</p><p class="chq-mu"><span>Tu pausa empieza el</span> <b data-noi18n>' + E(fechaTxt(pz.desde)) + '</b><span>; tienes hasta el</span> <b data-noi18n>' + E(fechaTxt(pz.hasta)) + '</b> <span>para regresar.</span></p></div>');
     return h; };
-  window.__cp1227 = {X: X, cargar: cargar, extHTML: extHTML, bancoHTML: bancoHTML, esSus: esSus};
+  /* EXT-AUTO-1227: al abrir la app, si ya pagó una extensión que no se ha aplicado, se aplica */
+  setTimeout(function () { try { if (window.AFT && AFT.listo) cargar().then(extAuto).catch(function () {}); } catch (e) {} }, 4000);
+  window.__cp1227 = {X: X, cargar: cargar, extHTML: extHTML, bancoHTML: bancoHTML, esSus: esSus, extAuto: extAuto, aftExtCore: aftExtCore};
 })();
 
 render();
