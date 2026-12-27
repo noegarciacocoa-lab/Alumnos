@@ -2003,7 +2003,12 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     var c = a.chequeo || {}, p = c.proximo, d = c.periodo && typeof c.periodo === 'object' ? c.periodo.desde : null;
     if (p && p >= L && p <= D) return p;
     if (d && d >= L && d <= sumaD(D, 1)) return d > D ? D : d;
-    var X = CHQ[nip]; if (X) { var f = Object.keys(X).filter(function (k) { return k >= L && k <= D; }).sort().pop(); if (f) return f; }
+    /* CHQ-LISTA-PAUSA-EXT-1227 (Noé 27 dic: «que aquellos que soliciten pausa o extensión no aparezcan en esa lista»): el documento del chequeo
+       que se quedó en la fecha vieja (ahí se guardó su solicitud) ya no lo mete a la lista si su extensión ya movió el chequeo o si se pausó. */
+    var X = CHQ[nip]; if (X) { var mov = {}, E1 = c.extensiones || {}, E2 = a.extensiones || {};
+      Object.keys(E1).forEach(function (k) { if (E1[k] && E1[k].de) mov[E1[k].de] = 1; });
+      Object.keys(E2).forEach(function (k) { var e = E2[k] || {}; if (e.estado === 'aplicada' && e.de) mov[e.de] = 1; });
+      var f = Object.keys(X).filter(function (k) { var so = (X[k] || {}).solicitud; return k >= L && k <= D && !mov[k] && !(so && so.estado === 'autorizada' && (so.tipo === 'pausa' || so.tipo === 'extension')); }).sort().pop(); if (f) return f; }
     return null;
   }
   function planesOrden(P) { return Object.keys(P || {}).map(function (k) { return Object.assign({ id: k }, P[k]); }).filter(function (x) { return x.desde; }).sort(function (a, b) { return String(a.desde).localeCompare(String(b.desde)); }); }
