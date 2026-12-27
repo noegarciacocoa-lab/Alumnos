@@ -703,6 +703,10 @@
         var cap = g(r || {}, 'capturado');
         var exacta_ = T(cap) ? true : exacta;
         if (!T(cap)) cap = g(r || {}, 'completedDate');
+        /* PINOCHO-HORA-1227 (Noé 27 dic): Mi plan creaba el registro del entreno, con su «capturado», cuando el alumno solo MIRABA ese día;
+           si esa hora cae en un día anterior al programado y la sesión empezó (o terminó) después, la captura real es el inicio de la sesión. */
+        if (tipo === 'pesas' && T(cap)) { var tc0 = RL.t(cap), ref0 = g(r || {}, 'inicio') || g(r || {}, 'completedDate'), tr0 = T(ref0) ? RL.t(ref0) : null;
+          if (tc0 !== null && tr0 !== null && tr0 > tc0 && diaEfectivo(tc0) < f) cap = ref0; }
         var sinHora = !!(hecha && T(g(R, 'migrado')) && pyStr(T(cap) ? cap : '').slice(-14) === 'T12:00:00.000Z' && tipo === 'dieta');
         if (sinHora) faltan['dieta migrada de Harbiz con hora ficticia 12:00Z (06:00 CDMX): su Pinocho no se puede recalcular desde aft'] = 1;
         var at = hecha ? atrasadoDe(R, tipo, r, ui) : null;
