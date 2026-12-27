@@ -5676,13 +5676,26 @@ function compMedidas(M) {
     return out;
   }
 
+  /* MOTIVO-1227 (Noé 27 dic): solo es «recuperado» (sin castigo) el atrasado de pesas/cardio que se registró el MISMO día en que se hizo:
+     «Lo hice hoy, lo estoy recuperando», o «Lo hice otro día» cuando ese día es el mismo en que lo registra. Todo lo demás (olvidé,
+     otro día anterior, sin motivo, trabajo, enfermedad, viaje, otro) cuenta como atrasado y hace crecer la nariz. */
+  function mismoDia1227(x) {
+    if (x.motivoCat === 'recuperado') return true;
+    if (x.motivoCat !== 'otro_dia' || !T(x.capturado)) return false;
+    var dr = x.diaReal || ((/(\d{4}-\d{2}-\d{2})/.exec(String(x.motivo || '')) || [])[1]) || null;
+    return !!dr && dr === diaEfectivo(muroTxt(x.capturado));
+  }
   function clasificarRegistro(regs, hoy) {
+    /* SINHORA-1227 (Noé 27 dic): un registro hecho sin hora de captura (migrado de Harbiz sin su hora) no se puede evaluar:
+       queda fuera del Pinocho y de la confiabilidad, ni a favor ni en contra (sin «confiable»). */
+    regs.forEach(function (x) { if (!T(x.capturado)) { x.sinHora = true; delete x.confiable; } });
+    regs = regs.filter(function (x) { return T(x.capturado); });
     var tard = regs.filter(function (x) { return x.estado === 'atrasada' && T(x.capturado); });
     var W = VENTANA_MASIVO_MIN * 60000;
     tard.forEach(function (x) {   // 514: pesas/cardio atrasado SOLO (sin otro a ≤ 30 min) y sin «olvido» = recuperado
       var t = muroTxt(x.capturado);
       var vecinos = tard.filter(function (y) { return y !== x && Math.abs(muroTxt(y.capturado) - t) <= W; });
-      if ((x.tipo === 'pesas' || x.tipo === 'cardio') && !vecinos.length && x.motivoCat !== 'olvido') x.estado = 'recuperada';
+      if ((x.tipo === 'pesas' || x.tipo === 'cardio') && !vecinos.length && mismoDia1227(x)) x.estado = 'recuperada';   // MOTIVO-1227
     });
     tard = tard.filter(function (x) { return x.estado === 'atrasada'; });
     tard = tard.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return cmpStr(a[0].capturado, b[0].capturado) || a[1] - b[1]; })
@@ -5708,6 +5721,7 @@ function compMedidas(M) {
   function cuentaPor(arr) { var o = {}; arr.forEach(function (k) { o[k] = (o[k] || 0) + 1; }); return o; }
 
   function pinocho(regs, hoy) {
+    regs = regs.filter(function (x) { return hop.call(x, 'confiable'); });   // SINHORA-1227
     var conf = cuenta(regs, function (x) { return x.confiable; });
     var tot = regs.length, no = tot - conf;
     var dm = {};
@@ -5860,7 +5874,7 @@ function compMedidas(M) {
   function registroArea(dias, hoy) {
     var Tt = [];
     dias.forEach(function (d) {
-      d.tareas.forEach(function (t) { if ((t.tipo === 'pesas' || t.tipo === 'cardio' || t.tipo === 'dieta') && t.hecha && d.fecha <= hoy) Tt.push(t); });
+      d.tareas.forEach(function (t) { if ((t.tipo === 'pesas' || t.tipo === 'cardio' || t.tipo === 'dieta') && t.hecha && d.fecha <= hoy && hop.call(t, 'confiable')) Tt.push(t); });   // SINHORA-1227
     });
     var ok = cuenta(Tt, function (t) { return T(t.confiable); });
     var sin = 0, racha = 0;
