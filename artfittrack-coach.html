@@ -790,7 +790,7 @@ function enlazarBase(){
     var chq=document.getElementById('fChq').value,mot=document.getElementById('fMot').value.trim(),antes={};Object.keys(n).forEach(function(k){antes[k]=a[k]==null?null:a[k]});
     if(n.estado!==(a.estado||'activo')&&!mot)return aviso('Escribe el motivo del cambio de estado',1);
     var o=Object.assign({},n,{cambio:ahora()});if(n.estado!==(a.estado||'activo'))o.estadoDesde=hoy();
-    patch('aft/alumnos/'+nip,o).then(function(){return chq?patch('aft/alumnos/'+nip+'/chequeo',{proximo:chq}):null}).then(function(){return get('aft/alumnos/'+nip)}).then(function(v){if(v.estado!==n.estado||v.esfuerzo!==n.esfuerzo)throw new Error('la lectura no coincide');S.A[nip]=v;bit(nip,'datos',antes,Object.assign({},n,{chequeo:chq||null,motivo:mot||null}));aviso('✓ Guardado');pintar()}).catch(function(e){aviso('No se guardó: '+e.message,1)})};
+    patch('aft/alumnos/'+nip,o).then(function(){return chq?patch('aft/alumnos/'+nip+'/chequeo',{proximo:chq}):null}).then(function(){return get('aft/alumnos/'+nip)}).then(function(v){if(v.estado!==n.estado||v.esfuerzo!==n.esfuerzo)throw new Error('la lectura no coincide');S.A[nip]=v;bit(nip,'datos',antes,Object.assign({},n,{chequeo:chq||null,motivo:mot||null}));return typeof pausaSync==='function'?pausaSync(nip,antes.estado||'activo',n.estado,mot):null}).then(function(){aviso('✓ Guardado');pintar()}).catch(function(e){aviso('No se guardó: '+e.message,1)})};
   var gs=document.getElementById('gSus');if(gs)gs.onclick=function(){var s=Object.assign({},a.suscripcion||{},{pendienteMigrar:document.getElementById('fSus').checked,cambio:ahora()});patch('aft/alumnos/'+nip,{suscripcion:s}).then(function(){S.A[nip].suscripcion=s;aviso('✓ Guardado');pintar()}).catch(function(e){aviso(e.message,1)})};
   var gm=document.getElementById('gMetas');if(gm)gm.onclick=function(){var p=plan(nip),mp=+document.getElementById('mPasos').value||null,ma=+document.getElementById('mAgua').value||null;patch('aft/planes/'+nip+'/'+p.id+'/metas',{pasos:mp,agua:ma}).then(function(){S.planes[nip][p.id].metas={pasos:mp,agua:ma};aviso('✓ Metas guardadas');pintar()}).catch(function(e){aviso(e.message,1)})};
   /* editor de rutina */
@@ -1072,7 +1072,7 @@ ACT.notaUno=function(el){cerrarPop();formNota([el.dataset.nip])};
 ACT.tagUno=function(el){cerrarPop();formTag([el.dataset.nip])};
 ACT.estadoUno=function(el){cerrarPop();var k=el.dataset.nip,a=S.A[k];modal('<h3>Cambiar estado · '+esc(a.nombre)+'</h3><label class="f">Estado<select id="mEst">'+[['activo','Activo'],['pausa','En pausa'],['baja','Archivado']].map(function(o){return '<option value="'+o[0]+'"'+((a.estado||'activo')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label><label class="f" style="margin-top:10px">Motivo (queda en su historial)<input id="mMot" placeholder="Ej. pidió pausa por viaje"></label><div class="row" style="margin-top:14px"><button class="btn pri" data-act="guardaEstado" data-nip="'+k+'">Guardar</button></div>')};
 ACT.guardaEstado=function(el){var k=el.dataset.nip,e=document.getElementById('mEst').value,m=document.getElementById('mMot').value.trim();if(!m)return aviso('Escribe el motivo',1);var antes=S.A[k].estado||'activo';
-  patch('aft/alumnos/'+k,{estado:e,estadoDesde:hoy(),motivoEstado:m}).then(function(){S.A[k].estado=e;S.A[k].estadoDesde=hoy();S.A[k].motivoEstado=m;bit(k,'estado',antes,e);cerrarModal();aviso('✓ Estado guardado');pintar()}).catch(function(x){aviso(x.message,1)})};
+  patch('aft/alumnos/'+k,{estado:e,estadoDesde:hoy(),motivoEstado:m}).then(function(){S.A[k].estado=e;S.A[k].estadoDesde=hoy();S.A[k].motivoEstado=m;bit(k,'estado',antes,e);return typeof pausaSync==='function'?pausaSync(k,antes,e,m):null}).then(function(){cerrarModal();aviso('✓ Estado guardado');pintar()}).catch(function(x){aviso(x.message,1)})};
 ACT.copiaNip=function(el){cerrarPop();var k=el.dataset.nip;copia('Tu app: https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html · Tu NIP: '+k,'✓ Copiado: enlace y NIP de '+nombre(k))};
 ACT.copiaInv=function(el){var k=el.dataset.nip,a=S.A[k];copia('¡Hola '+String(a.nombre).split(' ')[0]+'! Ya está lista tu cuenta en ArtFitTrack. Entra aquí: https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html con tu NIP '+k+' y llena tu formulario de registro.','✓ Invitación copiada para mandarla por WhatsApp')};
 function copia(t,ok){var fin=function(){aviso(ok)};try{navigator.clipboard.writeText(t).then(fin,function(){modal('<h3>Copia este texto</h3><textarea style="width:100%;min-height:120px">'+esc(t)+'</textarea>')})}catch(e){modal('<h3>Copia este texto</h3><textarea style="width:100%;min-height:120px">'+esc(t)+'</textarea>')}}
@@ -2222,15 +2222,15 @@ ACT.docVig = function (el) {
   var CHQ = { formulario: 1, medidas: 1, fotos: 1, metricas: 1 };
   function calc() {
     var x = S.ext, a = S.A[x.nip] || {}, pr = (a.chequeo || {}).proximo || hoy(), b = precio8(a), L = lunesDe(pr);
-    var nuevo = x.f || sumaDias(pr, 7 * x.w), p = prodExt(b), costo = b ? Math.round(b * x.w / 8 * 100) / 100 : null;
-    var enlace = p && p.enlace ? p.enlace + '?client_reference_id=' + encodeURIComponent(x.nip) : '';
+    var nuevo = x.f || sumaDias(pr, 7 * x.w), p = prodExt(b), costo = b ? Math.round(b * x.w / 8) : null;   /* EXT-PAGO-1227: igual que Stripe (cobros.js) y la app: pesos enteros */
+    var enlace = '';   /* EXT-PAGO-1227: ya no se usa el enlace de Stripe de prueba; el alumno paga en su app («Mis chequeos»: tarjeta o transferencia) */
     return { a: a, pr: pr, nuevo: nuevo, L: L, finCopia: sumaDias(L, 7 * x.w + 6), base: b, prod: p, costo: costo, enlace: enlace };
   }
   function mensaje(c) {
     var n = String(c.a.nombre || '').split(' ')[0], u = c.a.trato === 'usted';
     return (u ? 'Hola ' + n + ', queda su extensión de ' : 'Hola ' + n + ', queda tu extensión de ') + S.ext.w + ' semana' + (S.ext.w > 1 ? 's' : '') + ': ' +
       (u ? 'su programación actual sigue ' : 'tu programación actual sigue ') + 'hasta el ' + fc(c.finCopia) + ' con monitoreo, y ' + (u ? 'su' : 'tu') + ' chequeo pasa al ' + fc(c.nuevo) + '.' +
-      (c.costo != null ? ' El costo proporcional es de ' + pesos(c.costo) + (c.enlace ? '; ' + (u ? 'puede pagarlo aquí (elija ' : 'puedes pagarlo aquí (elige ') + S.ext.w + ' semana' + (S.ext.w > 1 ? 's' : '') + '): ' + c.enlace : ' por transferencia.') : '');
+      (c.costo != null ? ' El costo proporcional es de ' + pesos(c.costo) + (u ? '; puede pagarlo en su app, en «Mis chequeos», con tarjeta o por transferencia.' : '; puedes pagarlo en tu app, en «Mis chequeos», con tarjeta o por transferencia.') : '');
   }
   function pinta() {
     var x = S.ext, c = calc(), a = c.a;
@@ -2241,8 +2241,7 @@ ACT.docVig = function (el) {
       ['Programación', 'Se repite su semana actual (' + fc(c.L) + ' – ' + fc(sumaDias(c.L, 6)) + ') ' + x.w + ' vez' + (x.w > 1 ? 'es' : '') + ': del ' + fc(sumaDias(c.L, 7)) + ' al ' + fc(c.finCopia) + ' (pesas, cardio, pasos y dieta)'],
       ['Tareas del chequeo', 'Formulario el ' + fc(sumaDias(c.nuevo, -1)) + ' · métricas y fotos el ' + fc(c.nuevo)],
       ['Costo proporcional', c.base ? pesos(c.base) + ' × ' + x.w + ' ÷ 8 = <b>' + pesos(c.costo) + '</b>' : '<span class="med">Sin precio de 8 semanas en su ficha: captúralo en Información → Pago</span>'],
-      ['Pago', c.enlace ? '<a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Enlace de Stripe de extensión</a> <span class="tiny">(modo de prueba · elige ' + x.w + ' semana' + (x.w > 1 ? 's' : '') + ')</span>' : (c.base ? 'Por transferencia (no hay enlace de Stripe para ' + pesos(c.base) + ')' : '—')]
-    ];
+      ['Pago', c.base ? 'En su app, en «Mis chequeos»: con tarjeta (Stripe cobra ' + pesos(c.costo) + ') o por transferencia con comprobante, que autorizas tú' : '—']].concat(x.sol ? [['Solicitud', 'Pidió ' + (x.solW || x.w) + ' semana' + ((x.solW || x.w) > 1 ? 's' : '') + ' en su chequeo del ' + fc(x.sol) + ' · al aplicar queda autorizada']] : []);
     modal('<h3>📆 Extender programación · ' + esc(a.nombre) + '</h3>' +
       '<div class="tiny" style="margin:-4px 0 12px">La extensión es programación extra con su programa actual + monitoreo; el periodo se alarga y el chequeo se recorre. El cobro lo confirmas tú.</div>' +
       '<div class="fg"><label class="f">Semanas<select id="exW">' + semanas + '</select></label><label class="f">Fecha del nuevo chequeo<input type="date" id="exF" value="' + c.nuevo + '"></label></div>' +
@@ -2250,7 +2249,7 @@ ACT.docVig = function (el) {
       '<label class="f" style="margin-top:12px">Mensaje para ' + esc(String(a.nombre || '').split(' ')[0]) + ' (lo envías tú)<textarea id="exMsg" style="min-height:96px">' + esc(mensaje(c)) + '</textarea></label>' +
       '<div class="row" style="margin-top:14px;gap:8px"><button class="btn pri" data-act="extAplicar">Aplicar extensión</button><button class="btn" data-act="extCopia">📋 Copiar mensaje</button></div>', '640px');
   }
-  ACT.extension = function (el) { cerrarPop(); S.ext = { nip: el.dataset.nip || S.sel, w: 4, f: null }; pinta() };
+  ACT.extension = function (el) { cerrarPop(); var w0 = Math.min(4, Math.max(1, +el.dataset.w || 4)); S.ext = { nip: el.dataset.nip || S.sel, w: w0, f: null, sol: el.dataset.sol || null, solW: el.dataset.sol ? w0 : null }; pinta() };   /* EXT-PAGO-1227: «Autorizar extensión» abre esto con las semanas que pidió */
   ACT.extCopia = function () { copia((document.getElementById('exMsg') || {}).value || '', '✓ Mensaje copiado') };
   document.addEventListener('change', function (e) {
     if (!S.ext || !e.target) return;
@@ -2276,13 +2275,18 @@ ACT.docVig = function (el) {
       if (p && p.id) cam['aft/planes/' + nip + '/' + p.id + '/hasta'] = c.nuevo;
       cam['aft/alumnos/' + nip + '/chequeo/proximo'] = c.nuevo;
       cam['aft/alumnos/' + nip + '/chequeo/extensiones/' + id] = { de: c.pr, a: c.nuevo, semanas: x.w, costo: c.costo, moneda: 'MXN', calculo: c.base ? c.base + ' × ' + x.w + ' ÷ 8' : null, enlace: c.enlace || null, estadoPago: 'pendiente', en: ahora() };
-      if (c.costo) { var PG = lista((S.N || {}).pagos); cam['aft/negocio/pagos/' + PG.length] = { nip: nip, fecha: hoy(), monto: c.costo, metodo: c.enlace ? 'Enlace Stripe (prueba)' : 'Transferencia', estado: 'Pendiente', concepto: 'Extensión ' + x.w + ' semana' + (x.w > 1 ? 's' : '') } }
+      /* EXT-PAGO-1227: la extensión por pagar va también a aft/alumnos/<nip>/extensiones/<id>, que es lo que leen «Mis chequeos» y crearCobro (Stripe cobra precio8 × semanas ÷ 8) */
+      if (c.costo) { var PG = lista((S.N || {}).pagos); cam['aft/negocio/pagos/' + PG.length] = { nip: nip, fecha: hoy(), monto: c.costo, metodo: 'Tarjeta o transferencia (en su app)', estado: 'Pendiente', concepto: 'Extensión ' + x.w + ' semana' + (x.w > 1 ? 's' : '') };
+        cam['aft/alumnos/' + nip + '/extensiones/' + id] = { de: c.pr, a: c.nuevo, semanas: x.w, costo: c.costo, moneda: 'MXN', en: ahora(), estado: 'por_pagar', negPago: PG.length } }
+      if (x.sol) { var sp = 'aft/chequeos/' + nip + '/' + x.sol + '/solicitud/'; cam[sp + 'estado'] = 'autorizada'; cam[sp + 'resueltoEn'] = ahora(); cam[sp + 'por'] = apQuien(); cam[sp + 'ext'] = id; cam[sp + 'semanasAutorizadas'] = x.w }
       return fetch(DB + '.json', { method: 'PATCH', body: JSON.stringify(cam) }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
         Object.keys(cam).forEach(function (k) {
           var m = k.match(/^aft\/agenda\/[^/]+\/(\d{4}-\d{2}-\d{2})$/); if (m) { (S.ag[nip] = S.ag[nip] || {})[m[1]] = cam[k] }
         });
         a.chequeo = Object.assign({}, a.chequeo, { proximo: c.nuevo }); a.chequeo.extensiones = Object.assign({}, a.chequeo.extensiones); a.chequeo.extensiones[id] = cam['aft/alumnos/' + nip + '/chequeo/extensiones/' + id];
+        if (cam['aft/alumnos/' + nip + '/extensiones/' + id]) { a.extensiones = Object.assign({}, a.extensiones); a.extensiones[id] = cam['aft/alumnos/' + nip + '/extensiones/' + id] }
+        if (x.sol && typeof chqLocal === 'function') chqLocal(nip, x.sol, { 'solicitud/estado': 'autorizada', 'solicitud/resueltoEn': ahora(), 'solicitud/ext': id, 'solicitud/semanasAutorizadas': x.w });
         if (p && p.id && S.planes[nip] && S.planes[nip][p.id]) S.planes[nip][p.id].hasta = c.nuevo;
         if (c.costo) { S.N.pagos = lista(S.N.pagos); S.N.pagos.push(cam['aft/negocio/pagos/' + (S.N.pagos.length)]) }
         S.pzP = {};
@@ -2300,7 +2304,7 @@ ACT.docVig = function (el) {
   var chq0 = fChq;
   fChq = function (nip, a) {
     var h = chq0(nip, a), E = (a.chequeo || {}).extensiones || {}, ks = Object.keys(E).sort();
-    var ext = ks.length ? '<div class="tiny" style="margin-top:6px">' + ks.map(function (k) { var x = E[k]; return '📆 Extensión de ' + x.semanas + ' semana' + (x.semanas > 1 ? 's' : '') + ': del ' + fc(x.de) + ' al ' + fc(x.a) + (x.costo ? ' · ' + pesos(x.costo) + ' (' + esc(x.estadoPago || 'pendiente') + ')' : '') }).join('<br>') + '</div>' : '';
+    var ext = ks.length ? '<div class="tiny" style="margin-top:6px">' + ks.map(function (k) { var x = E[k]; return '📆 Extensión de ' + x.semanas + ' semana' + (x.semanas > 1 ? 's' : '') + ': del ' + fc(x.de) + ' al ' + fc(x.a) + (x.costo ? ' · ' + pesos(x.costo) + ' (' + esc((((a.extensiones || {})[k] || {}).pago || {}).estado === 'pagado' ? 'pagado' + ((((a.extensiones || {})[k] || {}).pago || {}).metodo === 'stripe' ? ' con tarjeta' : '') : (x.estadoPago || 'pendiente')) + ')' : '') }).join('<br>') + '</div>' : '';
     var A = 'semanas · formulario, medidas y 4 fotos</div></div><button class="btn sm" data-ir="chequeos">Abrir Chequeos y entregas</button></div></div>';
     return h.replace(A, 'semanas · formulario, medidas y 4 fotos</div>' + ext + '</div><div class="row" style="gap:8px"><button class="btn sm" data-act="extension" data-nip="' + nip + '">📆 Extender</button><button class="btn sm" data-ir="chequeos">Abrir Chequeos y entregas</button></div></div></div>');
   };
@@ -6703,7 +6707,14 @@ function accCard() {
     var bp = (pg.estado === 'por_revisar' || pg.estado === 'continuo') ? '<button class="btn sm pri" style="margin-top:6px" data-act="chqAutoriza" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">✅ Autorizar pago</button>' : pg.autorizadoEn ? '<div class="tiny" style="margin-top:4px">Autorizado ' + esc(fc(String(pg.autorizadoEn).slice(0, 10))) + '</div>' : '';
     if (bp) h = h.replace('</div><div class="card"><div class="cap">Modalidad</div>', bp + '</div><div class="card"><div class="cap">Modalidad</div>');
     var acc = '';
-    if (so && so.estado === 'pendiente') acc += '<button class="btn sm" data-act="chqSol" data-v="autorizada" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">Autorizar ' + esc(so.tipo || 'solicitud') + '</button><button class="btn sm gh" data-act="chqSol" data-v="rechazada" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">Rechazar</button>';
+    if (so && so.estado === 'pendiente') acc += (so.tipo === 'extension'   /* EXT-PAGO-1227: autorizar = aplicar la extensión con las semanas que pidió (1 a 4) */
+      ? '<button class="btn sm pri" data-act="extension" data-nip="' + esc(nip) + '" data-w="' + esc(Math.min(4, Math.max(1, +so.semanas || 1))) + '" data-sol="' + esc(f) + '">📆 Autorizar extensión (' + esc(Math.min(4, Math.max(1, +so.semanas || 1))) + ' sem)</button>'
+      : '<button class="btn sm" data-act="chqSol" data-v="autorizada" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">Autorizar ' + esc(so.tipo || 'solicitud') + '</button>') + '<button class="btn sm gh" data-act="chqSol" data-v="rechazada" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">Rechazar</button>';
+    var EP = c.extPago || {}, epH = '';
+    Object.keys(EP).forEach(function (k) { var e = EP[k] || {}, cp = e.comprobante || {}, le = e.lectura || {};
+      epH += '<div class="tiny" style="margin-top:6px">🧾 Comprobante de extensión' + (e.semanas ? ' (' + esc(e.semanas) + ' sem)' : '') + (e.monto ? ' · $' + esc(Number(e.monto).toLocaleString('es-MX')) + ' MXN' : '') + (le.monto != null ? ' · leído: $' + esc(Number(le.monto).toLocaleString('es-MX')) + (le.noCuadra ? ' ⚠️ no cuadra' : '') : '') + (cp.url && /^https:\/\//.test(cp.url) ? ' · <a href="' + esc(cp.url) + '" target="_blank" rel="noopener">Ver comprobante</a>' : '') + ' · ' + (e.estado === 'autorizado' ? 'autorizado ✓' : 'por revisar') + '</div>';
+      if (e.estado !== 'autorizado') acc += '<button class="btn sm pri" data-act="chqExtPago" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '" data-ext="' + esc(k) + '">✅ Autorizar pago de extensión</button>' });
+    if (epH) h = h.replace(/<\/div>\s*$/, epH + '</div>');
     if (c.estado === 'reportado') acc += '<button class="btn sm pri" data-act="chqEstado" data-v="revisado" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">Marcar revisado</button>';
     if (c.estado === 'revisado' || c.estado === 'reportado') acc += '<button class="btn sm gh" data-act="chqEstado" data-v="entregado" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">Marcar entregado</button>';
     if (acc) h = h.replace(/<\/div>\s*$/, '<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">' + acc + '</div></div>');
@@ -6717,8 +6728,51 @@ ACT.chqAutoriza = function (el) {
   patch('aft/chequeos/' + nip + '/' + f, o).then(function () { chqLocal(nip, f, o); bit(nip, 'chequeo_pago', null, 'autorizado ' + f); aviso('✓ Pago autorizado'); pintar() }).catch(function (e) { aviso(e.message, 1) });
 };
 ACT.chqSol = function (el) {
-  var nip = el.dataset.nip, f = el.dataset.f, v = el.dataset.v, o = { 'solicitud/estado': v, 'solicitud/resueltoEn': ahora(), 'solicitud/por': apQuien() };
-  patch('aft/chequeos/' + nip + '/' + f, o).then(function () { chqLocal(nip, f, o); bit(nip, 'chequeo_solicitud', null, v); aviso('✓ Solicitud ' + v); pintar() }).catch(function (e) { aviso(e.message, 1) });
+  var nip = el.dataset.nip, f = el.dataset.f, v = el.dataset.v, t = ahora(), o = { 'solicitud/estado': v, 'solicitud/resueltoEn': t, 'solicitud/por': apQuien() };
+  /* PAUSA-AUTO-1227 (Noé 27 dic 13:08): autorizar una PAUSA la aplica sola: estado «pausa» desde la fecha de su chequeo (o hoy si ya pasó) y 8 semanas para regresar
+     (POLITICAS_RENOVACION §3). Mi plan le muestra su pantalla de pausa desde ese día (sin plan ni registro) con «Quiero regresar». */
+  var so = ((((S.CHQ || {})[nip] || {})[f] || {}).solicitud) || {}, cam = {}, pz = null, a = S.A[nip] || {}, antes = a.estado || 'activo';
+  Object.keys(o).forEach(function (k) { cam['aft/chequeos/' + nip + '/' + f + '/' + k] = o[k] });
+  if (v === 'autorizada' && so.tipo === 'pausa') {
+    var d0 = f > hoy() ? f : hoy(); pz = { desde: d0, hasta: sumaDias(d0, 56), solicitud: f, autorizadaEn: t, por: apQuien() }; if (so.motivo) pz.motivo = String(so.motivo).slice(0, 500);
+    if (a.pausa && a.pausa.desde) cam['aft/alumnos/' + nip + '/pausasAnteriores/' + a.pausa.desde] = a.pausa;
+    cam['aft/alumnos/' + nip + '/pausa'] = pz; cam['aft/alumnos/' + nip + '/estado'] = 'pausa'; cam['aft/alumnos/' + nip + '/estadoDesde'] = hoy(); cam['aft/alumnos/' + nip + '/motivoEstado'] = 'Pausa autorizada' + (so.motivo ? ': ' + String(so.motivo).slice(0, 300) : '');
+  }
+  fetch(DB + '.json', { method: 'PATCH', body: JSON.stringify(cam) }).then(function (r) { if (!r.ok) throw new Error(r.status);
+    chqLocal(nip, f, o); bit(nip, 'chequeo_solicitud', null, v);
+    if (pz) { a.pausa = pz; a.estado = 'pausa'; a.estadoDesde = hoy(); a.motivoEstado = cam['aft/alumnos/' + nip + '/motivoEstado']; bit(nip, 'estado', antes, 'pausa · del ' + pz.desde + ' al ' + pz.hasta) }
+    aviso(pz ? '✓ Pausa autorizada: del ' + fc(pz.desde) + ' al ' + fc(pz.hasta) + ' (8 semanas)' : '✓ Solicitud ' + v); pintar() }).catch(function (e) { aviso(e.message, 1) });
+};
+/* PAUSA-AUTO-1227: al ponerlo «En pausa» a mano se crea su pausa de 8 semanas; al regresarlo a otro estado se cierra (finEn) */
+function pausaSync(k, antes, e, m) { var a = S.A[k] || {}, pz = a.pausa || {};
+  if (e === 'pausa' && antes !== 'pausa') { var d0 = hoy(), o = { desde: d0, hasta: sumaDias(d0, 56), autorizadaEn: ahora(), por: apQuien() }; if (m) o.motivo = String(m).slice(0, 500); var cam = {};
+    if (pz.desde) cam['aft/alumnos/' + k + '/pausasAnteriores/' + pz.desde] = pz; cam['aft/alumnos/' + k + '/pausa'] = o;
+    return fetch(DB + '.json', { method: 'PATCH', body: JSON.stringify(cam) }).then(function (r) { if (r.ok) a.pausa = o }).catch(function () {}) }
+  if (antes === 'pausa' && e !== 'pausa' && pz.desde && !pz.finEn) { var fe = ahora(); return patch('aft/alumnos/' + k + '/pausa', { finEn: fe, finEstado: e }).then(function () { pz.finEn = fe; pz.finEstado = e }).catch(function () {}) }
+  return Promise.resolve();
+}
+/* avisos del Manager: pidió regresar de su pausa / se le venció el plazo de 8 semanas */
+(function () { if (typeof alertas !== 'function') return; var _al = alertas;
+  alertas = function () { var o = _al.apply(this, arguments) || [], h = hoy();
+    Object.keys(S.A || {}).forEach(function (k) { var a = S.A[k] || {}, pz = a.pausa || {}; if (a.estado !== 'pausa' || pz.finEn) return;
+      if (pz.regresoPedido) o.push({ e: '↩️', t: nombre(k) + ' quiere regresar de su pausa', s: 'Agenda su chequeo de reincorporación: en su ficha › Información › Estado «Activo» y la fecha de su chequeo', abrir: k, ft: 'info', ts: pz.regresoPedido });
+      else if (pz.hasta && h > pz.hasta) o.push({ e: '⏸️', t: 'Se venció la pausa de ' + nombre(k), s: 'Su plazo de 8 semanas terminó el ' + fc(pz.hasta) + ': ya no conserva su lugar ni su precio', abrir: k, ft: 'info', ts: pz.hasta + 'T12:00:00' }) });
+    return o };
+  try { if (typeof EVT_TIPO === 'object' && EVT_TIPO) EVT_TIPO.reincorporacion = '↩️ Quiere regresar de su pausa' } catch (e) {}
+})();
+/* EXT-PAGO-1227: Noé autoriza el comprobante de la extensión → queda pagada donde la leen la app y Stripe (ya no ofrece pagarla) */
+ACT.chqExtPago = function (el) {
+  var q = el.dataset, X0 = ((S.CHQ || {})[q.nip] || {})[q.f] || {}, e = (X0.extPago || {})[q.ext] || {}, a = S.A[q.nip] || {}, R = (a.extensiones || {})[q.ext] || {}, t = ahora(), cam = {}, b = 'aft/chequeos/' + q.nip + '/' + q.f + '/extPago/' + q.ext + '/';
+  cam[b + 'estado'] = 'autorizado'; cam[b + 'autorizadoEn'] = t; cam[b + 'autorizadoPor'] = apQuien();
+  cam['aft/alumnos/' + q.nip + '/extensiones/' + q.ext + '/pago'] = { estado: 'pagado', metodo: 'transferencia', monto: R.costo || e.monto || null, fecha: hoy(), autorizadoPor: apQuien(), en: t };
+  cam['aft/alumnos/' + q.nip + '/chequeo/extensiones/' + q.ext + '/estadoPago'] = 'pagado';
+  if (R.negPago != null) { cam['aft/negocio/pagos/' + R.negPago + '/estado'] = 'Pagado'; cam['aft/negocio/pagos/' + R.negPago + '/metodo'] = 'Transferencia' }
+  fetch(DB + '.json', { method: 'PATCH', body: JSON.stringify(cam) }).then(function (r) { if (!r.ok) throw new Error(r.status);
+    chqLocal(q.nip, q.f, { ['extPago/' + q.ext + '/estado']: 'autorizado', ['extPago/' + q.ext + '/autorizadoEn']: t });
+    a.extensiones = Object.assign({}, a.extensiones); a.extensiones[q.ext] = Object.assign({}, R, { pago: cam['aft/alumnos/' + q.nip + '/extensiones/' + q.ext + '/pago'] });
+    if (a.chequeo && a.chequeo.extensiones && a.chequeo.extensiones[q.ext]) a.chequeo.extensiones[q.ext].estadoPago = 'pagado';
+    var PG = (S.N || {}).pagos; if (R.negPago != null && PG && PG[R.negPago]) { PG[R.negPago].estado = 'Pagado'; PG[R.negPago].metodo = 'Transferencia' }
+    bit(q.nip, 'extension_pago', null, 'transferencia autorizada · ' + q.ext); aviso('✓ Pago de la extensión autorizado'); pintar() }).catch(function (x) { aviso(x.message, 1) });
 };
 ACT.chqEstado = function (el) {
   var q = el.dataset; modal('<h3>' + (q.v === 'revisado' ? 'Marcar chequeo revisado' : 'Marcar chequeo entregado') + ' · ' + esc(nombre(q.nip)) + '</h3><label class="f">Comentario (opcional; lo verá en «Mis chequeos»)<textarea id="chqFb"></textarea></label><button class="btn pri" style="margin-top:12px" data-act="chqEstadoOk" data-v="' + esc(q.v) + '" data-nip="' + esc(q.nip) + '" data-f="' + esc(q.f) + '">Guardar</button>', '520px');
