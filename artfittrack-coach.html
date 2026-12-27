@@ -13856,7 +13856,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
               cam[eb + '/estado'] = 'aplicada'; cam[eb + '/aplicadaEn'] = ahora; cam[eb + '/aplicadaPor'] = por; cam[eb + '/de'] = pr; cam[eb + '/a'] = nuevo; cam[eb + '/semanas'] = w;
               cam[eb + '/aplicando'] = {tok: tok, en: ahora, fin: true};
               if (e.solicitud && /^\d{4}-\d\d-\d\d$/.test(e.solicitud)) { var sp = 'aft/chequeos/' + nip + '/' + e.solicitud + '/solicitud/'; cam[sp + 'estado'] = 'autorizada'; cam[sp + 'resueltoEn'] = ahora; cam[sp + 'por'] = 'automática (pagó)'; cam[sp + 'ext'] = id; cam[sp + 'semanasAutorizadas'] = w; }
-              var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' pagó su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + (e.costo ? ' ($' + Number(e.costo).toLocaleString('es-MX') + ' MXN' + (met ? ', ' + met : '') + ')' : '') + ': su chequeo pasó del ' + corta(pr) + ' al ' + corta(nuevo) + '.';
+              var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' pagó su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + (e.costo ? ' ($' + Number(e.costo).toLocaleString('es-MX') + ' MXN' + (met ? ', ' + met : '') + ')' : '') + ': su chequeo pasó del ' + corta(pr) + ' al ' + corta(nuevo) + '.' + (e.pago && e.pago.auto && e.pago.comprobante ? ' Aprobé solo su comprobante de transferencia (leí $' + Number(e.pago.comprobante.monto || 0).toLocaleString('es-MX') + (e.pago.comprobante.fecha ? ' del ' + corta(e.pago.comprobante.fecha) : '') + (e.pago.comprobante.banco ? ', ' + e.pago.comprobante.banco : '') + '): revísalo en tu banco y avísame si algo no cuadra.' : '');
               cam['aft/eventos/extension_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)] = {nip: String(nip), tipo: 'extension', en: ahora, ref: {ext: id, de: pr, a: nuevo, semanas: w}, txt: txt};
               return io.patch(cam).then(function () { return {ok: true, de: pr, a: nuevo, semanas: w, dias: n, txt: txt, cam: cam}; });
             });
@@ -13897,15 +13897,60 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       try { if (typeof bit === 'function') bit(nip, 'estado', 'pausa', 'baja · pausa vencida (' + pz.hasta + ')'); } catch (e) {}
       return txt; });
   }
+  /* EXT-TRANSF-AUTO-1227 (Noé 27 dic 14:51: «la confirmación por transferencia puede ser automática… me avisas, yo lo reviso… no detiene la
+     aprobación»): la función del servidor lee el comprobante y deja su lectura en aft/coach/avisos_pago (el alumno no puede escribir ahí); aquí se
+     compara con el costo calculado con su precio de fittrack_precio (protegido). Si cuadran monto (±$1, MXN), fecha (de hoy a 10 días atrás),
+     referencia no repetida y la lectura no marca alteración → se autoriza, se aplica sola, queda en Negocio y el aviso a Noé dice «revísalo en tu
+     banco». Si algo no cuadra, NO se aprueba y a Noé le llega el motivo para que lo autorice él en el Coach. */
+  var DUDA_RE = /edit|alterad|recort|en proceso|programad|futur|borros|ilegible|manipul|prueba|falso|falsific|sospech|no coincide|no corresponde|duplicad/i;
+  function transfAuto(nip, id, a, e, AV, RUTA) {
+    var fch = e.solicitud, ruta = 'aft/chequeos/' + nip + '/' + fch + '/extPago/' + id, w = Math.min(4, Math.max(1, +e.semanas || 1));
+    if (!fch) return Promise.resolve(null);
+    return Promise.all([get(ruta), get('fittrack_precio/' + nip)]).then(function (R) {
+      var xp = R[0], pr = R[1] || {};
+      if (!xp || xp.tipo !== 'transferencia' || xp.estado !== 'por_revisar' || xp.autoRevision) return null;
+      var hits = Object.keys(AV).filter(function (k) { var v = AV[k] || {}; return v.tipo === 'comprobante' && String(v.nip) === String(nip) && RUTA[v.evento] === ruta; })
+        .sort(function (x, y) { return String((AV[y] || {}).en || '').localeCompare(String((AV[x] || {}).en || '')); });
+      var nom = String(a.nombre || ('NIP ' + nip)).trim(), p8 = +pr.precio8 || 0, esp = p8 ? Math.round(p8 * w / 8) : null, h = hoyMX();
+      function revisar(motivo, v) {
+        var t = new Date().toISOString(), cam = {}, txt = '⚠️ ' + nom + ' subió el comprobante de transferencia de su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + ', pero no lo aprobé solo: ' + motivo + '.' +
+          (v ? ' Leí ' + (v.monto != null ? pesos(v.monto) : 'sin monto') + (v.fecha ? ' del ' + corta(v.fecha) : '') + (v.banco ? ' (' + v.banco + ')' : '') + '.' : '') + (esp ? ' Su extensión cuesta ' + pesos(esp) + '.' : '') + ' Revísalo en el Coach: su chequeo › Autorizar.';
+        cam[ruta + '/autoRevision'] = {en: t, motivo: motivo};
+        cam['aft/eventos/extension_rev_' + rnd()] = {nip: String(nip), tipo: 'extension', en: t, ref: {ext: id, revisar: true, aviso: v ? v.k : null}, txt: txt};
+        return IO.patch(cam).then(function () { return txt; });
+      }
+      if (!hits.length) return xp.en && Date.now() - Date.parse(xp.en) > 2 * 36e5 ? revisar('no pude leer el comprobante') : null;
+      var k = hits[0], v = Object.assign({k: k}, AV[k]);
+      if (v.usado) return null;
+      if (!esp) return revisar('no tengo registrado su precio de 8 semanas', v);
+      if (v.monto == null || Math.abs(+v.monto - esp) > 1) return revisar('el monto no cuadra', v);
+      if (v.moneda && !/MXN|MN|PESO/i.test(String(v.moneda))) return revisar('la moneda no es MXN', v);
+      if (!/^\d{4}-\d\d-\d\d$/.test(String(v.fecha || ''))) return revisar('no se ve la fecha', v);
+      var d10 = new Date(Date.parse(h + 'T12:00:00Z') - 10 * 864e5).toISOString().slice(0, 10);
+      if (v.fecha > h || v.fecha < d10) return revisar('la fecha no es de estos días', v);
+      var rf = String(v.referencia || '').replace(/\s+/g, '').toLowerCase();
+      if (rf.length >= 4 && Object.keys(AV).some(function (k2) { var o = AV[k2] || {}; return k2 !== k && o.evento !== v.evento && String(o.referencia || '').replace(/\s+/g, '').toLowerCase() === rf; })) return revisar('esa referencia ya aparece en otro comprobante', v);
+      if (v.dudas && DUDA_RE.test(String(v.dudas))) return revisar('la lectura marcó dudas: ' + String(v.dudas).slice(0, 140), v);
+      var t = new Date().toISOString(), cam = {}, por = 'automático (comprobante leído)';
+      cam[ruta + '/estado'] = 'autorizado'; cam[ruta + '/autorizadoEn'] = t; cam[ruta + '/autorizadoPor'] = por;
+      cam['aft/alumnos/' + nip + '/extensiones/' + id + '/pago'] = {estado: 'pagado', metodo: 'transferencia', monto: esp, fecha: v.fecha, autorizadoPor: por, auto: true, en: t,
+        comprobante: {monto: +v.monto, fecha: v.fecha, banco: v.banco || null, referencia: v.referencia || null, aviso: k}};
+      cam['aft/coach/avisos_pago/' + k + '/usado'] = {nip: String(nip), ext: id, en: t};
+      return IO.patch(cam).then(function () { return window.aftExtAplicar(nip, id, 'automático (transferencia)'); }).then(function (r) {
+        return get('aft/alumnos/' + nip + '/extensiones/' + id).then(function (e2) { if (e2 && e2.negPago == null) return negocioExt(nip, id, a, e2); }).then(function () { return r && r.txt; }); });
+    });
+  }
   window.aftAuto1227 = function () {
     var out = [], ahora = new Date().toISOString(), h = hoyMX();
     return get('aft/coach/auto1227').then(function (L) {
       if (L && L.en && !L.fin && Date.now() - Date.parse(L.en) < 90000) return {ocupado: true, out: out};
-      return IO.put('aft/coach/auto1227', {en: ahora, fin: false}).then(function () { return get('aft/alumnos'); }).then(function (A) {
-        A = A || {}; var T = [];
+      return IO.put('aft/coach/auto1227', {en: ahora, fin: false}).then(function () { return Promise.all([get('aft/alumnos'), get('aft/coach/avisos_pago'), get('aft/eventos')]); }).then(function (RR) {
+        var A = RR[0] || {}, AV = RR[1] || {}, EVS = RR[2] || {}, RUTA = {}, T = [];
+        Object.keys(EVS).forEach(function (k) { var v = EVS[k]; if (v && v.tipo === 'comprobante' && v.ref && v.ref.ruta) RUTA[k] = v.ref.ruta; });
         Object.keys(A).forEach(function (nip) { var a = A[nip] || {}; if (['7780', '7781', '9054'].indexOf(nip) >= 0) return;
           Object.keys(a.extensiones || {}).forEach(function (id) { var e = a.extensiones[id] || {}, pag = e.pago && e.pago.estado === 'pagado';
             if (e.auto && pag && e.estado !== 'aplicada') T.push(function () { return window.aftExtAplicar(nip, id, 'coach').then(function (r) { if (r && r.ok) out.push(r.txt); }).catch(function (er) { out.push('⚠️ No pude aplicar la extensión pagada de ' + a.nombre + ': ' + er.message); }); });
+            if (e.auto && !pag && e.estado !== 'aplicada') T.push(function () { return transfAuto(nip, id, a, e, AV, RUTA).then(function (t) { if (t) out.push(t); }); });
             if (pag && e.negPago == null) T.push(function () { return get('aft/alumnos/' + nip + '/extensiones/' + id).then(function (e2) { if (e2 && e2.negPago == null) return negocioExt(nip, id, a, e2); }); });
             if (e.auto && !pag && e.estado === 'por_pagar' && !e.avisoSinPago && e.en && Date.now() - Date.parse(e.en) > 3 * 864e5) T.push(function () {
               var txt = String(a.nombre || nip).trim() + ' pidió una extensión de ' + e.semanas + (+e.semanas === 1 ? ' semana' : ' semanas') + (e.costo ? ' (' + pesos(e.costo) + ')' : '') + ' hace 3 días y no la ha pagado; su chequeo sigue el ' + corta((a.chequeo || {}).proximo) + '.', cam = {};
