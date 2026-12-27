@@ -8421,6 +8421,270 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
   });
 })();
 
+/* ===== CHQ-PAGOS-1227 · dentro de aftArrancar (ve chqPPago, chqEnviar, avzFn…) ===== */
+/* CHQ-PAGOS-1227 (Noé 27 dic 11:59 y 12:05): la sección de pagos de «Mis chequeos».
+   1) EXTENSIÓN de 1 a 4 semanas (antes 1–8). El alumno la pide; Noé la autoriza en el Coach (= la aplica con esas semanas) y queda en
+      aft/alumnos/<nip>/extensiones/<id>. Aquí se paga con tarjeta (crearCobro: Stripe cobra precio8 × semanas ÷ 8, lo calcula el servidor)
+      o por transferencia (datos de Noé + comprobante en aft/chequeos/<nip>/<fecha>/extPago/<id>; Noé lo autoriza en el Coach).
+   2) SUSCRIPCIÓN en el pago del chequeo: si es de suscripción y no la tiene activa en ArtFitTrack (los que venían de Harbiz),
+      «Activar mi suscripción» (crearCobro tipo suscripcion: primer cobro el día del chequeo a las 6:00 CDMX). Al activarse, el paso queda listo.
+      Rebote real (aft/alumnos/<nip>/suscripcion.estado 'rebote'): «Pagar ahora» (factura de Stripe) y «Cambiar de tarjeta» (portal).
+   3) DATOS DE TRANSFERENCIA: los que Noé guarda en Manager (fittrack_ingreso/_config/transferencia) salen en el chequeo (antes solo en el test).
+   4) La solicitud de pausa o extensión crea un aviso para Noé (aft/eventos tipo pausa | extension). */
+(function () {
+  if (typeof chqPPago !== 'function' || typeof chqEnviar !== 'function' || typeof chqDlgSolicitud !== 'function') return;
+  var X = {trf: null, cargado: false, cargando: null, extTrf: null, comp: {}, sub: {}, marcando: 0, esperaT: null};
+  var hop = Object.prototype.hasOwnProperty;
+  function E(s) { return chqE(s); }
+  function nip() { return String(AFT.nip); }
+  function mxn(n) { return '$' + Number(n || 0).toLocaleString('es-MX') + ' MXN'; }
+  function sus() { return chqA().suscripcion || {}; }
+  function hoyMX() { try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Mexico_City'}).format(new Date()); } catch (e) { return aftISO(new Date()); } }
+  function fechaTxt(f) { try { return typeof aFecha === 'function' ? aFecha(f, {weekday: 'long', day: 'numeric', month: 'long'}) : chqFmt(f); } catch (e) { return chqFmt(f); } }
+  function esSus() { return !(CHQ.precio || {}).sinCobro && chqPagoTipo() === 'suscripcion' && chqMod() !== 'pre'; }
+
+  /* ── carga: datos de transferencia, suscripción y extensiones al abrir «Mis chequeos» ── */
+  function cargar() {
+    if (!(window.AFT && AFT.listo)) return Promise.resolve(X);
+    var n = nip();
+    X.cargando = Promise.all([
+      X.trf ? Promise.resolve(X.trf) : aftGet('fittrack_ingreso/_config/transferencia').catch(function () { return null; }),
+      aftGet('aft/alumnos/' + n + '/suscripcion').catch(function () { return undefined; }),
+      aftGet('aft/alumnos/' + n + '/extensiones').catch(function () { return undefined; })
+    ]).then(function (R) {
+      X.trf = R[0] || X.trf || null; var a = chqA();
+      if (R[1] !== undefined) a.suscripcion = R[1] || null;
+      if (R[2] !== undefined) a.extensiones = R[2] || null;
+      X.cargado = true; return X;
+    });
+    return X.cargando;
+  }
+  var _cargar = chqCargar;
+  chqCargar = function () { var p = _cargar.apply(this, arguments); return Promise.all([p, cargar()]).then(function (R) { return R[0]; }); };
+  function refrescar() { return cargar().then(function () { if (CHQ.abierto && document.getElementById('chqv')) chqPintar(); }); }
+  /* después de abrir Stripe: revisa cada 6 s (3 min) si ya quedó la suscripción o el pago de la extensión */
+  function esperar() {
+    clearInterval(X.esperaT); var n0 = 0, antes = JSON.stringify([sus().estado || '', chqA().extensiones || null]);
+    X.esperaT = setInterval(function () { n0++; if (n0 > 30) { clearInterval(X.esperaT); return; }
+      cargar().then(function () { var ahora = JSON.stringify([sus().estado || '', chqA().extensiones || null]); if (ahora !== antes) { clearInterval(X.esperaT); if (CHQ.abierto) chqPintar(); } }); }, 6000);
+  }
+
+  /* ── datos de transferencia (Manager) ── */
+  function bancoHTML() {
+    var b = (AFT.config || {}).banco || X.trf || null, ks = ['banco', 'titular', 'cuenta', 'clabe', 'tarjeta'],
+      lab = {banco: 'Banco', titular: 'Titular', cuenta: 'Cuenta', clabe: 'CLABE', tarjeta: 'Tarjeta', swift: 'SWIFT / BIC'};
+    var lada = ''; try { lada = typeof avzLada === 'function' ? avzLada(chqA()) : ''; } catch (e) {}
+    if (b && b.swift && lada && lada !== '+52') ks = ks.concat(['swift']);
+    var filas = b ? ks.filter(function (k) { return b[k]; }) : [];
+    if (!filas.length) return '<p class="chq-mu">Usa la cuenta de Noé que tienes en tu WhatsApp.</p>';
+    return '<div class="chq-banco">' + filas.map(function (k) { return '<div><span>' + lab[k] + '</span><b data-noi18n>' + E(b[k]) + '</b></div>'; }).join('') + '</div>';
+  }
+
+  /* ── paso «Pago»: datos de transferencia + suscripción por activar ── */
+  function tarjetaActivar(s) {
+    var ed = chqEditable(), p8 = (CHQ.precio || {}).precio8, f = CHQ.fecha, ya = !!(f && f <= hoyMX());
+    return '<div class="chq-card cp-sus"><div class="chq-row"><h3>Tu suscripción</h3><span class="chq-pill am">por activar</span></div>' +
+      '<p>' + (s.estado === 'cancelada' || s.cancelacionProgramada ? 'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.' : 'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.') + '</p>' +
+      '<p><span>Primer cobro:</span> ' + (p8 ? '<b data-noi18n>' + E(mxn(p8)) + '</b> ' : '') + (ya ? '<span>se cobra al activarla</span>' : '<span>el día de tu chequeo</span> <b data-noi18n>' + E(fechaTxt(f)) + ' · 6:00 a. m. 🇲🇽 CDMX</b>') + '</p>' +
+      '<p class="chq-mu">Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».</p>' +
+      '<button type="button" class="chq-big on" data-chqx="sus-activar"' + (ed ? '' : ' disabled') + '>💳 Activar mi suscripción</button>' +
+      '<p class="chq-mu">Se abre la página segura de pago de Stripe. Al terminar, regresas aquí y este paso queda listo.</p>' +
+      '<button type="button" class="chq-btn ghost full" data-chq="pago-alt">Prefiero pagar por transferencia</button></div>';
+  }
+  function tarjetaRebote(s) {
+    var r = s.rebote || {};
+    return '<div class="chq-card bad"><div class="chq-row"><h3>⚠️ Tu último cobro no pasó</h3><span class="chq-pill red">rebotó</span></div>' +
+      (r.monto ? '<p><b data-noi18n>' + E(mxn(r.monto)) + '</b></p>' : '') +
+      '<p>Págalo ahora o cambia de tarjeta antes de las 10:00 a. m. del día de tu chequeo.</p><div class="chq-2">' +
+      (r.pagar && /^https:\/\//.test(r.pagar) ? '<a class="chq-btn" href="' + E(r.pagar) + '" target="_blank" rel="noopener">Pagar ahora</a>' : '') +
+      '<button type="button" class="chq-btn" data-chqx="sus-portal">💳 Cambiar de tarjeta</button></div>' +
+      '<button type="button" class="chq-btn ghost full" data-chq="pago-alt">Pagar por transferencia</button></div>';
+  }
+  /* al regresar de activar su suscripción desde el chequeo: el paso de pago queda listo solo (una vez) */
+  function autoMarcar() {
+    var P = (CHQ.doc || {}).pago || {}, f = CHQ.fecha, k = 'cp_act_' + nip(), v = null; try { v = localStorage.getItem(k); } catch (e) {}
+    if (!f || v !== f || X.marcando) return;
+    if (P.estado === 'autorizado' || (P.tipo === 'suscripcion' && (P.estado === 'continuo' || P.estado === 'pagado'))) { try { localStorage.removeItem(k); } catch (e) {} return; }
+    X.marcando = 1; var t = new Date().toISOString();
+    setTimeout(function () {
+      chqGuardar({'pago/tipo': 'suscripcion', 'pago/estado': 'continuo', 'pago/confirmadoEn': t, 'pago/activadaEn': t, 'pago/monto': (CHQ.precio || {}).precio8 || null, 'pago/moneda': (CHQ.precio || {}).moneda || 'MXN'}, true)
+        .then(function (ok) { X.marcando = 0; if (!ok) return; try { localStorage.removeItem(k); } catch (e) {} CHQ.pagoAlt = null; chqPintar(); try { chqSincHoy(); } catch (e) {} chqToast('Tu suscripción quedó activa ✓'); });
+    }, 0);
+  }
+  var _ppago = chqPPago;
+  chqPPago = function () {
+    var h = _ppago.apply(this, arguments);
+    h = h.replace(/<div class="chq-banco">(?:<div><span>[^<]*<\/span><b>[^<]*<\/b><\/div>)*<\/div>|<p class="chq-mu">Usa la cuenta de Noé que tienes en tu WhatsApp\.<\/p>/, bancoHTML());
+    if (!X.cargado || !esSus()) return h;
+    var P = (CHQ.doc || {}).pago || {}, s = sus(); if (P.estado === 'autorizado') return h;
+    if (s.estado === 'activa' && !s.cancelacionProgramada) { autoMarcar(); return h; }
+    var i = h.indexOf('<div class="chq-card"><div class="chq-row"><h3>Tu suscripción</h3>'), j = h.lastIndexOf('<div class="chq-est"');
+    if (i < 0 || j < i) return h;
+    return h.slice(0, i) + (s.estado === 'rebote' ? tarjetaRebote(s) : tarjetaActivar(s)) + h.slice(j);
+  };
+  /* «Sí, continúo» sin suscripción activa en ArtFitTrack no cuenta como pago (no se cobraría nada) */
+  var _ok = chqPagoOk;
+  chqPagoOk = function () {
+    var r = _ok.apply(this, arguments); if (!r) return r; var p = (CHQ.doc || {}).pago || {};
+    if ((CHQ.precio || {}).sinCobro || p.estado === 'autorizado' || p.estado === 'sin_cobro') return r;
+    if (p.tipo === 'suscripcion' && X.cargado && sus().estado !== 'activa') return false;
+    return r;
+  };
+
+  /* ── extensiones autorizadas por pagar (arriba de «Tu chequeo») ── */
+  function extHTML() {
+    var E0 = chqA().extensiones || {}, h = '';
+    Object.keys(E0).sort().forEach(function (k) {
+      var e = E0[k] || {}; if (!(+e.semanas > 0)) return;
+      if (e.pago && e.pago.estado === 'pagado') { if (e.a === CHQ.fecha) h += '<div class="chq-card ok"><b>✓ Tu extensión está pagada</b></div>'; return; }
+      var ep = ((CHQ.doc || {}).extPago || {})[k] || {}, abierto = X.extTrf === k, c = X.comp[k], sb = X.sub[k];
+      h += '<div class="chq-card cp-ext"><div class="chq-row"><h3>' + E(+e.semanas === 1 ? '➕ Tu extensión de 1 semana' : '➕ Tu extensión de ' + (+e.semanas) + ' semanas') + '</h3>' + (e.costo ? '<b class="chq-monto" data-noi18n>' + E(mxn(e.costo)) + '</b>' : '') + '</div>' +
+        (e.a ? '<p class="chq-mu"><span>Noé la autorizó. Tu chequeo pasó al</span> <b data-noi18n>' + E(fechaTxt(e.a)) + '</b></p>' : '') +
+        '<p class="chq-mu">Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.</p>' +
+        (ep.comprobante && ep.estado !== 'autorizado' ? '<p class="chq-okt">Comprobante enviado · Noé lo autoriza</p>' : '') +
+        '<button type="button" class="chq-big on" data-chqx="ext-tarjeta" data-ext="' + E(k) + '">💳 Pagar con tarjeta</button>' +
+        '<button type="button" class="chq-btn ghost full" data-chqx="ext-transf" data-ext="' + E(k) + '" aria-expanded="' + abierto + '">Pagar por transferencia</button>';
+      if (abierto) {
+        h += '<div class="cp-trf"><h3>Pago por transferencia</h3>' + bancoHTML() +
+          '<p class="chq-mu"><span>Monto:</span> <b data-noi18n>' + E(mxn(e.costo)) + '</b></p>' +
+          '<p class="chq-mu"><span>Concepto:</span> <b data-noi18n>' + E('Extensión ' + e.semanas + ' sem · ' + (chqA().nombre || '')) + '</b></p>';
+        if (c) h += '<div class="chq-pdf">' + (c.tipo === 'application/pdf' ? '<div class="pg">PDF</div>' : '<img alt="Vista previa" src="' + c.d + '">') + '<div><b data-noi18n>' + E(c.nombre) + '</b><br><span class="chq-mu">' + c.kb + ' KB · listo para enviar</span></div></div>' +
+          '<button type="button" class="chq-big on" data-chqx="ext-enviar" data-ext="' + E(k) + '"' + (sb ? ' disabled' : '') + '>' + (sb ? 'Enviando…' : 'Enviar comprobante') + '</button>';
+        h += '<label class="chq-drop">📎 <b>' + (ep.comprobante || c ? 'Cambiar comprobante' : 'Sube tu comprobante') + '</b><br><span class="chq-mu">Foto, captura de pantalla o PDF desde tu celular</span><input type="file" accept="image/*,application/pdf" data-chqxfile="' + E(k) + '" hidden></label></div>';
+      }
+      h += '</div>';
+    });
+    return h;
+  }
+  var _env = chqEnviar;
+  chqEnviar = function () {
+    var h = _env.apply(this, arguments); if (!CHQ.fecha || CHQ.paso || chqMod() === 'pre' || !X.cargado) return h;
+    if (esSus()) { var s = sus(); if (s.estado === 'activa' && !s.cancelacionProgramada) autoMarcar();
+      else if (((CHQ.doc || {}).pago || {}).estado !== 'autorizado') h = h.replace('<span>Confirma que continúas</span>', '<span>' + (s.estado === 'rebote' ? '⚠️ Tu último cobro no pasó' : 'Activa tu suscripción con tarjeta') + '</span>'); }
+    var ex = extHTML(); if (ex) { var i = h.indexOf('<div class="chq-card"><div class="chq-row"><h3>'); h = i >= 0 ? h.slice(0, i) + ex + h.slice(i) : ex + h; }
+    return h;
+  };
+
+  /* ── Stripe: abrir el pago (suscripción o extensión) y el portal ── */
+  function volverURL() { return location.origin + location.pathname + '?nip=' + encodeURIComponent(nip()) + '&chq=1'; }
+  function errPago(e) { console.warn('crearCobro', e && e.message); chqToast('No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.'); }
+  function pagar(o, antes) {
+    if (typeof avzFn !== 'function') return errPago(new Error('sin avzFn'));
+    var w = null; try { w = window.open('', '_blank'); } catch (e) {}
+    if (antes) antes(); chqToast('Abriendo el pago…');
+    avzFn('crearCobro', Object.assign({nip: nip(), idioma: chqA().idioma || 'es', volver: volverURL()}, o)).then(function (r) {
+      if (r && (r.yaActiva || r.yaPagado)) { if (w) try { w.close(); } catch (e) {} chqToast(r.yaActiva ? 'Tu suscripción ya está activa.' : 'Este pago ya está hecho.'); refrescar(); return; }
+      if (!r || !r.url || !/^https:\/\//.test(r.url)) throw new Error('sin enlace');
+      if (w) { try { w.opener = null; } catch (e) {} w.location.href = r.url; } else location.href = r.url;
+      esperar();
+    }).catch(function (e) { if (w) try { w.close(); } catch (x) {} errPago(e); });
+  }
+  function portal() {
+    var w = null; try { w = window.open('', '_blank'); } catch (e) {}
+    (typeof avzFn === 'function' ? avzFn('portalStripe', {nip: nip()}) : Promise.reject(new Error('sin avzFn'))).then(function (r) {
+      if (!r || !r.url || !/^https:\/\//.test(r.url)) throw new Error('sin enlace');
+      if (w) { try { w.opener = null; } catch (e) {} w.location.href = r.url; } else location.href = r.url;
+    }).catch(function () { if (w) try { w.close(); } catch (x) {} chqToast('Noé te manda el enlace para cambiar tu tarjeta'); });
+  }
+
+  /* ── comprobante de la extensión por transferencia ── */
+  function elegirComp(k, file) {
+    var pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (pdf) { if (file.size > 4 * 1024 * 1024) { chqToast('El PDF pesa más de 4 MB. Mándalo como foto o captura.'); return; }
+      var fr = new FileReader(); fr.onload = function () { X.comp[k] = {d: fr.result, tipo: 'application/pdf', nombre: file.name || 'comprobante.pdf', kb: Math.round(file.size / 1024), file: file}; chqPintar(); }; fr.readAsDataURL(file); return; }
+    chqLeerImagen(file).then(function (o) { var g = chqJPEG(o.im, 1600, 0.75); URL.revokeObjectURL(o.url); X.comp[k] = {d: g.d, tipo: 'image/jpeg', nombre: file.name || 'comprobante.jpg', kb: g.kb, file: file}; chqPintar(); }).catch(function (e) { chqToast(e.message); });
+  }
+  function enviarComp(k) {
+    var c = X.comp[k], e = (chqA().extensiones || {})[k] || {}; if (!c || X.sub[k] || !CHQ.fecha) return;
+    X.sub[k] = 1; chqPintar();
+    var ts = new Date().toISOString(), f0 = c.file, tp0 = f0 ? (f0.type || c.tipo) : c.tipo, ruta = chqFotoRuta('comprobante_ext_' + k), fch = CHQ.fecha;
+    var sto = (f0 && typeof aftSubirSto === 'function') ? aftSubirSto('aft/' + nip() + '/chequeos/' + fch + '/extension_' + k + '_' + Date.now() + '.' + aftExt(tp0, f0.name), f0, tp0).catch(function (er) { console.warn('storage', er.message); return null; }) : Promise.resolve(null);
+    sto.then(function (S) {
+      var reg = S ? {url: S.url, sto: S.sto, tipo: S.mime, nombre: c.nombre, kb: Math.round(S.bytes / 1024), ts: ts} : {d: c.d, tipo: c.tipo, nombre: c.nombre, kb: c.kb, ts: ts};
+      return chqPut(ruta, reg).then(function () {
+        var o = {}; o['extPago/' + k] = {tipo: 'transferencia', estado: 'por_revisar', semanas: +e.semanas || null, monto: e.costo || null, moneda: e.moneda || 'MXN', en: ts,
+          comprobante: {ruta: ruta, nombre: reg.nombre, tipo: reg.tipo, kb: reg.kb, en: ts, url: S ? S.url : null, sto: S ? S.sto : null}};
+        return chqGuardar(o, true).then(function (ok) { if (!ok) throw new Error('sin conexión'); return S; });
+      });
+    }).then(function (S) {
+      if (S && typeof aftEventoFoto === 'function') aftEventoFoto('comprobante', null, {subido: {url: S.url, sto: S.sto}, ruta: 'aft/chequeos/' + nip() + '/' + fch + '/extPago/' + k, montoEsperado: e.costo || null}).catch(function (er) { console.warn('comprobante', er); });
+      delete X.comp[k]; delete X.sub[k]; X.extTrf = null; chqPintar(); chqToast('Comprobante enviado ✓ · Noé lo autoriza');
+    }).catch(function (er) { delete X.sub[k]; chqPintar(); chqToast('No se pudo enviar: ' + (er.message || er)); });
+  }
+
+  /* ── solicitud de pausa o extensión: 1 a 4 semanas + aviso a Noé ── */
+  function avisoNoe(o) {
+    if (typeof avzEvento !== 'function') return;
+    avzEvento('sol_' + CHQ.fecha + '_' + o.tipo + '_' + Date.now(), {tipo: o.tipo, detalle: (o.tipo === 'extension' ? o.semanas + ' semana' + (o.semanas === 1 ? '' : 's') + (o.costo ? ' · ' + mxn(o.costo) : '') + ' · ' : '') + (o.motivo || '') + ' · chequeo ' + CHQ.fecha});
+  }
+  chqDlgSolicitud = function () {
+    var p8 = (CHQ.precio || {}).precio8, d = chqDlg('<h2>Pausa o extensión</h2><div class="chq-ops"><button type="button" data-soltipo="pausa" aria-pressed="false">⏸️ Pausa</button><button type="button" data-soltipo="extension" aria-pressed="false">➕ Extensión</button></div><div id="solB"></div>');
+    var tipo = null, sem = 2;
+    function pinta() { var b = d.querySelector('#solB'); d.querySelectorAll('[data-soltipo]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.soltipo === tipo); });
+      if (!tipo) { b.innerHTML = '<p class="chq-mu">Elige una opción.</p>'; return; }
+      var cos = p8 ? Math.round(p8 * sem / 8) : 0;
+      b.innerHTML = (tipo === 'pausa' ? '<p class="chq-red">Durante la pausa NO tendrás acceso a la app.</p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="3" id="solM" placeholder="Cuéntale a Noé por qué"></textarea></label>' :
+        '<p>Programación extra con tu programa actual y monitoreo: tu periodo se alarga y tu chequeo se recorre.</p><p class="chq-mu">Puedes extender de 1 a 4 semanas como máximo.</p><label class="chq-lbl">Semanas<select class="chq-in" id="solS">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === sem ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label><p>' + (cos ? 'Costo: <b>$' + cos.toLocaleString('es-MX') + ' ' + (CHQ.precio.moneda || 'MXN') + '</b> <span class="chq-mu">(calculado sobre el precio con el que ingresaste)</span>' : 'Te confirmo el costo por WhatsApp.') + '</p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="2" id="solM"></textarea></label>') +
+        '<button type="button" class="chq-big on" data-solenv>Enviar solicitud</button>';
+      var ss = b.querySelector('#solS'); if (ss) ss.onchange = function () { sem = Math.min(4, Math.max(1, +ss.value || 1)); var m = b.querySelector('#solM').value; pinta(); b.querySelector('#solM').value = m; };
+      b.querySelector('[data-solenv]').onclick = function () { var m = (b.querySelector('#solM').value || '').trim(); if (tipo === 'pausa' && !m) { chqToast('Escribe el motivo de tu pausa'); return; }
+        var o = {tipo: tipo, motivo: m, en: new Date().toISOString(), estado: 'pendiente'}; if (tipo === 'extension') { o.semanas = Math.min(4, Math.max(1, sem)); o.costo = cos || null; }
+        chqGuardar({solicitud: o}, true).then(function (ok) { d.close(); chqPintar(); if (ok) { avisoNoe(o); chqToast('Solicitud enviada a Noé'); } }); }; }
+    d.querySelectorAll('[data-soltipo]').forEach(function (x) { x.onclick = function () { tipo = x.dataset.soltipo; pinta(); }; }); pinta();
+  };
+
+  /* ── eventos ── */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-chqx]'), v = document.getElementById('chqv'); if (!b || !v || !v.contains(b) || b.disabled) return;
+    var a = b.dataset.chqx, k = b.dataset.ext;
+    if (a === 'sus-activar') { var f = CHQ.fecha; pagar({tipo: 'suscripcion'}, function () { try { localStorage.setItem('cp_act_' + nip(), f); } catch (e) {} }); return; }
+    if (a === 'sus-portal') { portal(); return; }
+    if (a === 'ext-tarjeta') { pagar({tipo: 'extension', ext: k}); return; }
+    if (a === 'ext-transf') { X.extTrf = X.extTrf === k ? null : k; chqPintar(); return; }
+    if (a === 'ext-enviar') { enviarComp(k); return; }
+  });
+  document.addEventListener('change', function (ev) { var t = ev.target; if (!t || !t.dataset || t.dataset.chqxfile == null) return; var f = t.files && t.files[0], k = t.dataset.chqxfile; t.value = ''; if (f) elegirComp(k, f); });
+  /* al regresar de Stripe (?chq=1): abre «Mis chequeos» y, si pagó, espera la confirmación */
+  try { if (/[?&]chq=1(&|$)/.test(location.search)) { var t0 = Date.now(), iv = setInterval(function () {
+    if (window.AFT && AFT.listo && document.getElementById('sc-rutina')) { clearInterval(iv); var sw = document.getElementById('sw-chq'); try { if (sw && sw.offsetParent !== null) sw.click(); else chqAbrir(); } catch (e) {} if (/[?&]pago=ok/.test(location.search)) esperar(); }
+    else if (Date.now() - t0 > 30000) clearInterval(iv); }, 400); } } catch (e) {}
+
+  /* ── traducciones (inglés y «usted»; son las variantes que hoy usan los alumnos) ── */
+  var DIC = {
+    en: {'por activar': 'to activate', 'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.': 'Your subscription now runs in ArtFitTrack: activate it with your card.',
+      'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.': 'Your previous subscription ended: activate it again with your card.', 'Primer cobro:': 'First charge:',
+      'se cobra al activarla': 'charged when you activate it', 'el día de tu chequeo': 'on your check-in day',
+      'Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».': 'After that it is charged every 8 weeks, and you can cancel it yourself anytime from “My subscription”.',
+      '💳 Activar mi suscripción': '💳 Activate my subscription', 'Se abre la página segura de pago de Stripe. Al terminar, regresas aquí y este paso queda listo.': 'Stripe’s secure payment page opens. When you finish, you come back here and this step is done.',
+      'Activa tu suscripción con tarjeta': 'Activate your subscription with your card', '⚠️ Tu último cobro no pasó': '⚠️ Your last charge did not go through',
+      'Págalo ahora o cambia de tarjeta antes de las 10:00 a. m. del día de tu chequeo.': 'Pay it now or change your card before 10:00 a.m. on your check-in day.', 'Pagar ahora': 'Pay now',
+      'Noé la autorizó. Tu chequeo pasó al': 'Noé approved it. Your check-in moved to', 'Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.': 'Cost: your 8-week price × extension weeks ÷ 8.',
+      '💳 Pagar con tarjeta': '💳 Pay by card', 'Monto:': 'Amount:', 'Concepto:': 'Reference:', '✓ Tu extensión está pagada': '✓ Your extension is paid',
+      'Tu suscripción quedó activa ✓': 'Your subscription is active ✓', 'Abriendo el pago…': 'Opening the payment…',
+      'No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.': 'The payment could not be opened. Let Noé know in your log or pay by bank transfer.',
+      'Tu suscripción ya está activa.': 'Your subscription is already active.', 'Este pago ya está hecho.': 'This payment is already done.',
+      'Puedes extender de 1 a 4 semanas como máximo.': 'You can extend from 1 to 4 weeks at most.', 'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use Noé’s account details from your WhatsApp.'},
+    es_usted: {'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.': 'Su suscripción ahora va en ArtFitTrack: actívela con su tarjeta.',
+      'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.': 'Su suscripción anterior terminó: vuelva a activarla con su tarjeta.', 'el día de tu chequeo': 'el día de su chequeo',
+      'Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».': 'Después se cobra cada 8 semanas y puede cancelarla usted cuando quiera desde «Mi suscripción».',
+      'Se abre la página segura de pago de Stripe. Al terminar, regresas aquí y este paso queda listo.': 'Se abre la página segura de pago de Stripe. Al terminar, regresa aquí y este paso queda listo.',
+      'Activa tu suscripción con tarjeta': 'Active su suscripción con tarjeta', '⚠️ Tu último cobro no pasó': '⚠️ Su último cobro no pasó',
+      'Págalo ahora o cambia de tarjeta antes de las 10:00 a. m. del día de tu chequeo.': 'Páguelo ahora o cambie de tarjeta antes de las 10:00 a. m. del día de su chequeo.',
+      'Noé la autorizó. Tu chequeo pasó al': 'Noé la autorizó. Su chequeo pasó al', 'Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.': 'Costo: su precio de 8 semanas × las semanas de extensión ÷ 8.',
+      '✓ Tu extensión está pagada': '✓ Su extensión está pagada', 'Tu suscripción quedó activa ✓': 'Su suscripción quedó activa ✓',
+      'No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.': 'No se pudo abrir el pago. Avísele a Noé por la bitácora o pague por transferencia.',
+      'Tu suscripción ya está activa.': 'Su suscripción ya está activa.', 'Puedes extender de 1 a 4 semanas como máximo.': 'Puede extender de 1 a 4 semanas como máximo.',
+      'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use la cuenta de Noé que tiene en su WhatsApp.'}
+  };
+  var RE = {
+    en: [['^➕ Tu extensión de 1 semana$', '➕ Your 1-week extension'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Your $1-week extension']],
+    es_usted: [['^➕ Tu extensión de 1 semana$', '➕ Su extensión de 1 semana'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Su extensión de $1 semanas']]
+  };
+  try { if (typeof CHQ_I18N !== 'undefined') ['en', 'es_usted'].forEach(function (v) { var L = CHQ_I18N[v]; if (!L || L.cp1227) return; L.cp1227 = 1;
+    Object.keys(DIC[v]).forEach(function (s) { if (!hop.call(L.d, s)) L.d[s] = DIC[v][s]; }); L.re = (L.re || []).concat(RE[v]); if (typeof _chqI18nRe !== 'undefined') delete _chqI18nRe[v]; }); } catch (e) { console.warn('cp1227 i18n', e); }
+  window.__cp1227 = {X: X, cargar: cargar, extHTML: extHTML, bancoHTML: bancoHTML, esSus: esSus};
+})();
+
 render();
 }
 
@@ -9038,269 +9302,4 @@ function f1PinComo(C, abierto){
 .cp-trf{margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25)}
 .cp-trf h3{margin:0 0 8px}
 </style>
-<script id="chq-pagos-1227">
-/* CHQ-PAGOS-1227 (Noé 27 dic 11:59 y 12:05): la sección de pagos de «Mis chequeos».
-   1) EXTENSIÓN de 1 a 4 semanas (antes 1–8). El alumno la pide; Noé la autoriza en el Coach (= la aplica con esas semanas) y queda en
-      aft/alumnos/<nip>/extensiones/<id>. Aquí se paga con tarjeta (crearCobro: Stripe cobra precio8 × semanas ÷ 8, lo calcula el servidor)
-      o por transferencia (datos de Noé + comprobante en aft/chequeos/<nip>/<fecha>/extPago/<id>; Noé lo autoriza en el Coach).
-   2) SUSCRIPCIÓN en el pago del chequeo: si es de suscripción y no la tiene activa en ArtFitTrack (los que venían de Harbiz),
-      «Activar mi suscripción» (crearCobro tipo suscripcion: primer cobro el día del chequeo a las 6:00 CDMX). Al activarse, el paso queda listo.
-      Rebote real (aft/alumnos/<nip>/suscripcion.estado 'rebote'): «Pagar ahora» (factura de Stripe) y «Cambiar de tarjeta» (portal).
-   3) DATOS DE TRANSFERENCIA: los que Noé guarda en Manager (fittrack_ingreso/_config/transferencia) salen en el chequeo (antes solo en el test).
-   4) La solicitud de pausa o extensión crea un aviso para Noé (aft/eventos tipo pausa | extension). */
-(function () {
-  if (typeof chqPPago !== 'function' || typeof chqEnviar !== 'function' || typeof chqDlgSolicitud !== 'function') return;
-  var X = {trf: null, cargado: false, cargando: null, extTrf: null, comp: {}, sub: {}, marcando: 0, esperaT: null};
-  var hop = Object.prototype.hasOwnProperty;
-  function E(s) { return chqE(s); }
-  function nip() { return String(AFT.nip); }
-  function mxn(n) { return '$' + Number(n || 0).toLocaleString('es-MX') + ' MXN'; }
-  function sus() { return chqA().suscripcion || {}; }
-  function hoyMX() { try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Mexico_City'}).format(new Date()); } catch (e) { return aftISO(new Date()); } }
-  function fechaTxt(f) { try { return typeof aFecha === 'function' ? aFecha(f, {weekday: 'long', day: 'numeric', month: 'long'}) : chqFmt(f); } catch (e) { return chqFmt(f); } }
-  function esSus() { return !(CHQ.precio || {}).sinCobro && chqPagoTipo() === 'suscripcion' && chqMod() !== 'pre'; }
-
-  /* ── carga: datos de transferencia, suscripción y extensiones al abrir «Mis chequeos» ── */
-  function cargar() {
-    if (!(window.AFT && AFT.listo)) return Promise.resolve(X);
-    var n = nip();
-    X.cargando = Promise.all([
-      X.trf ? Promise.resolve(X.trf) : aftGet('fittrack_ingreso/_config/transferencia').catch(function () { return null; }),
-      aftGet('aft/alumnos/' + n + '/suscripcion').catch(function () { return undefined; }),
-      aftGet('aft/alumnos/' + n + '/extensiones').catch(function () { return undefined; })
-    ]).then(function (R) {
-      X.trf = R[0] || X.trf || null; var a = chqA();
-      if (R[1] !== undefined) a.suscripcion = R[1] || null;
-      if (R[2] !== undefined) a.extensiones = R[2] || null;
-      X.cargado = true; return X;
-    });
-    return X.cargando;
-  }
-  var _cargar = chqCargar;
-  chqCargar = function () { var p = _cargar.apply(this, arguments); return Promise.all([p, cargar()]).then(function (R) { return R[0]; }); };
-  function refrescar() { return cargar().then(function () { if (CHQ.abierto && document.getElementById('chqv')) chqPintar(); }); }
-  /* después de abrir Stripe: revisa cada 6 s (3 min) si ya quedó la suscripción o el pago de la extensión */
-  function esperar() {
-    clearInterval(X.esperaT); var n0 = 0, antes = JSON.stringify([sus().estado || '', chqA().extensiones || null]);
-    X.esperaT = setInterval(function () { n0++; if (n0 > 30) { clearInterval(X.esperaT); return; }
-      cargar().then(function () { var ahora = JSON.stringify([sus().estado || '', chqA().extensiones || null]); if (ahora !== antes) { clearInterval(X.esperaT); if (CHQ.abierto) chqPintar(); } }); }, 6000);
-  }
-
-  /* ── datos de transferencia (Manager) ── */
-  function bancoHTML() {
-    var b = (AFT.config || {}).banco || X.trf || null, ks = ['banco', 'titular', 'cuenta', 'clabe', 'tarjeta'],
-      lab = {banco: 'Banco', titular: 'Titular', cuenta: 'Cuenta', clabe: 'CLABE', tarjeta: 'Tarjeta', swift: 'SWIFT / BIC'};
-    var lada = ''; try { lada = typeof avzLada === 'function' ? avzLada(chqA()) : ''; } catch (e) {}
-    if (b && b.swift && lada && lada !== '+52') ks = ks.concat(['swift']);
-    var filas = b ? ks.filter(function (k) { return b[k]; }) : [];
-    if (!filas.length) return '<p class="chq-mu">Usa la cuenta de Noé que tienes en tu WhatsApp.</p>';
-    return '<div class="chq-banco">' + filas.map(function (k) { return '<div><span>' + lab[k] + '</span><b data-noi18n>' + E(b[k]) + '</b></div>'; }).join('') + '</div>';
-  }
-
-  /* ── paso «Pago»: datos de transferencia + suscripción por activar ── */
-  function tarjetaActivar(s) {
-    var ed = chqEditable(), p8 = (CHQ.precio || {}).precio8, f = CHQ.fecha, ya = !!(f && f <= hoyMX());
-    return '<div class="chq-card cp-sus"><div class="chq-row"><h3>Tu suscripción</h3><span class="chq-pill am">por activar</span></div>' +
-      '<p>' + (s.estado === 'cancelada' || s.cancelacionProgramada ? 'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.' : 'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.') + '</p>' +
-      '<p><span>Primer cobro:</span> ' + (p8 ? '<b data-noi18n>' + E(mxn(p8)) + '</b> ' : '') + (ya ? '<span>se cobra al activarla</span>' : '<span>el día de tu chequeo</span> <b data-noi18n>' + E(fechaTxt(f)) + ' · 6:00 a. m. 🇲🇽 CDMX</b>') + '</p>' +
-      '<p class="chq-mu">Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».</p>' +
-      '<button type="button" class="chq-big on" data-chqx="sus-activar"' + (ed ? '' : ' disabled') + '>💳 Activar mi suscripción</button>' +
-      '<p class="chq-mu">Se abre la página segura de pago de Stripe. Al terminar, regresas aquí y este paso queda listo.</p>' +
-      '<button type="button" class="chq-btn ghost full" data-chq="pago-alt">Prefiero pagar por transferencia</button></div>';
-  }
-  function tarjetaRebote(s) {
-    var r = s.rebote || {};
-    return '<div class="chq-card bad"><div class="chq-row"><h3>⚠️ Tu último cobro no pasó</h3><span class="chq-pill red">rebotó</span></div>' +
-      (r.monto ? '<p><b data-noi18n>' + E(mxn(r.monto)) + '</b></p>' : '') +
-      '<p>Págalo ahora o cambia de tarjeta antes de las 10:00 a. m. del día de tu chequeo.</p><div class="chq-2">' +
-      (r.pagar && /^https:\/\//.test(r.pagar) ? '<a class="chq-btn" href="' + E(r.pagar) + '" target="_blank" rel="noopener">Pagar ahora</a>' : '') +
-      '<button type="button" class="chq-btn" data-chqx="sus-portal">💳 Cambiar de tarjeta</button></div>' +
-      '<button type="button" class="chq-btn ghost full" data-chq="pago-alt">Pagar por transferencia</button></div>';
-  }
-  /* al regresar de activar su suscripción desde el chequeo: el paso de pago queda listo solo (una vez) */
-  function autoMarcar() {
-    var P = (CHQ.doc || {}).pago || {}, f = CHQ.fecha, k = 'cp_act_' + nip(), v = null; try { v = localStorage.getItem(k); } catch (e) {}
-    if (!f || v !== f || X.marcando) return;
-    if (P.estado === 'autorizado' || (P.tipo === 'suscripcion' && (P.estado === 'continuo' || P.estado === 'pagado'))) { try { localStorage.removeItem(k); } catch (e) {} return; }
-    X.marcando = 1; var t = new Date().toISOString();
-    setTimeout(function () {
-      chqGuardar({'pago/tipo': 'suscripcion', 'pago/estado': 'continuo', 'pago/confirmadoEn': t, 'pago/activadaEn': t, 'pago/monto': (CHQ.precio || {}).precio8 || null, 'pago/moneda': (CHQ.precio || {}).moneda || 'MXN'}, true)
-        .then(function (ok) { X.marcando = 0; if (!ok) return; try { localStorage.removeItem(k); } catch (e) {} CHQ.pagoAlt = null; chqPintar(); try { chqSincHoy(); } catch (e) {} chqToast('Tu suscripción quedó activa ✓'); });
-    }, 0);
-  }
-  var _ppago = chqPPago;
-  chqPPago = function () {
-    var h = _ppago.apply(this, arguments);
-    h = h.replace(/<div class="chq-banco">(?:<div><span>[^<]*<\/span><b>[^<]*<\/b><\/div>)*<\/div>|<p class="chq-mu">Usa la cuenta de Noé que tienes en tu WhatsApp\.<\/p>/, bancoHTML());
-    if (!X.cargado || !esSus()) return h;
-    var P = (CHQ.doc || {}).pago || {}, s = sus(); if (P.estado === 'autorizado') return h;
-    if (s.estado === 'activa' && !s.cancelacionProgramada) { autoMarcar(); return h; }
-    var i = h.indexOf('<div class="chq-card"><div class="chq-row"><h3>Tu suscripción</h3>'), j = h.lastIndexOf('<div class="chq-est"');
-    if (i < 0 || j < i) return h;
-    return h.slice(0, i) + (s.estado === 'rebote' ? tarjetaRebote(s) : tarjetaActivar(s)) + h.slice(j);
-  };
-  /* «Sí, continúo» sin suscripción activa en ArtFitTrack no cuenta como pago (no se cobraría nada) */
-  var _ok = chqPagoOk;
-  chqPagoOk = function () {
-    var r = _ok.apply(this, arguments); if (!r) return r; var p = (CHQ.doc || {}).pago || {};
-    if ((CHQ.precio || {}).sinCobro || p.estado === 'autorizado' || p.estado === 'sin_cobro') return r;
-    if (p.tipo === 'suscripcion' && X.cargado && sus().estado !== 'activa') return false;
-    return r;
-  };
-
-  /* ── extensiones autorizadas por pagar (arriba de «Tu chequeo») ── */
-  function extHTML() {
-    var E0 = chqA().extensiones || {}, h = '';
-    Object.keys(E0).sort().forEach(function (k) {
-      var e = E0[k] || {}; if (!(+e.semanas > 0)) return;
-      if (e.pago && e.pago.estado === 'pagado') { if (e.a === CHQ.fecha) h += '<div class="chq-card ok"><b>✓ Tu extensión está pagada</b></div>'; return; }
-      var ep = ((CHQ.doc || {}).extPago || {})[k] || {}, abierto = X.extTrf === k, c = X.comp[k], sb = X.sub[k];
-      h += '<div class="chq-card cp-ext"><div class="chq-row"><h3>' + E(+e.semanas === 1 ? '➕ Tu extensión de 1 semana' : '➕ Tu extensión de ' + (+e.semanas) + ' semanas') + '</h3>' + (e.costo ? '<b class="chq-monto" data-noi18n>' + E(mxn(e.costo)) + '</b>' : '') + '</div>' +
-        (e.a ? '<p class="chq-mu"><span>Noé la autorizó. Tu chequeo pasó al</span> <b data-noi18n>' + E(fechaTxt(e.a)) + '</b></p>' : '') +
-        '<p class="chq-mu">Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.</p>' +
-        (ep.comprobante && ep.estado !== 'autorizado' ? '<p class="chq-okt">Comprobante enviado · Noé lo autoriza</p>' : '') +
-        '<button type="button" class="chq-big on" data-chqx="ext-tarjeta" data-ext="' + E(k) + '">💳 Pagar con tarjeta</button>' +
-        '<button type="button" class="chq-btn ghost full" data-chqx="ext-transf" data-ext="' + E(k) + '" aria-expanded="' + abierto + '">Pagar por transferencia</button>';
-      if (abierto) {
-        h += '<div class="cp-trf"><h3>Pago por transferencia</h3>' + bancoHTML() +
-          '<p class="chq-mu"><span>Monto:</span> <b data-noi18n>' + E(mxn(e.costo)) + '</b></p>' +
-          '<p class="chq-mu"><span>Concepto:</span> <b data-noi18n>' + E('Extensión ' + e.semanas + ' sem · ' + (chqA().nombre || '')) + '</b></p>';
-        if (c) h += '<div class="chq-pdf">' + (c.tipo === 'application/pdf' ? '<div class="pg">PDF</div>' : '<img alt="Vista previa" src="' + c.d + '">') + '<div><b data-noi18n>' + E(c.nombre) + '</b><br><span class="chq-mu">' + c.kb + ' KB · listo para enviar</span></div></div>' +
-          '<button type="button" class="chq-big on" data-chqx="ext-enviar" data-ext="' + E(k) + '"' + (sb ? ' disabled' : '') + '>' + (sb ? 'Enviando…' : 'Enviar comprobante') + '</button>';
-        h += '<label class="chq-drop">📎 <b>' + (ep.comprobante || c ? 'Cambiar comprobante' : 'Sube tu comprobante') + '</b><br><span class="chq-mu">Foto, captura de pantalla o PDF desde tu celular</span><input type="file" accept="image/*,application/pdf" data-chqxfile="' + E(k) + '" hidden></label></div>';
-      }
-      h += '</div>';
-    });
-    return h;
-  }
-  var _env = chqEnviar;
-  chqEnviar = function () {
-    var h = _env.apply(this, arguments); if (!CHQ.fecha || CHQ.paso || chqMod() === 'pre' || !X.cargado) return h;
-    if (esSus()) { var s = sus(); if (s.estado === 'activa' && !s.cancelacionProgramada) autoMarcar();
-      else if (((CHQ.doc || {}).pago || {}).estado !== 'autorizado') h = h.replace('<span>Confirma que continúas</span>', '<span>' + (s.estado === 'rebote' ? '⚠️ Tu último cobro no pasó' : 'Activa tu suscripción con tarjeta') + '</span>'); }
-    var ex = extHTML(); if (ex) { var i = h.indexOf('<div class="chq-card"><div class="chq-row"><h3>'); h = i >= 0 ? h.slice(0, i) + ex + h.slice(i) : ex + h; }
-    return h;
-  };
-
-  /* ── Stripe: abrir el pago (suscripción o extensión) y el portal ── */
-  function volverURL() { return location.origin + location.pathname + '?nip=' + encodeURIComponent(nip()) + '&chq=1'; }
-  function errPago(e) { console.warn('crearCobro', e && e.message); chqToast('No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.'); }
-  function pagar(o, antes) {
-    if (typeof avzFn !== 'function') return errPago(new Error('sin avzFn'));
-    var w = null; try { w = window.open('', '_blank'); } catch (e) {}
-    if (antes) antes(); chqToast('Abriendo el pago…');
-    avzFn('crearCobro', Object.assign({nip: nip(), idioma: chqA().idioma || 'es', volver: volverURL()}, o)).then(function (r) {
-      if (r && (r.yaActiva || r.yaPagado)) { if (w) try { w.close(); } catch (e) {} chqToast(r.yaActiva ? 'Tu suscripción ya está activa.' : 'Este pago ya está hecho.'); refrescar(); return; }
-      if (!r || !r.url || !/^https:\/\//.test(r.url)) throw new Error('sin enlace');
-      if (w) { try { w.opener = null; } catch (e) {} w.location.href = r.url; } else location.href = r.url;
-      esperar();
-    }).catch(function (e) { if (w) try { w.close(); } catch (x) {} errPago(e); });
-  }
-  function portal() {
-    var w = null; try { w = window.open('', '_blank'); } catch (e) {}
-    (typeof avzFn === 'function' ? avzFn('portalStripe', {nip: nip()}) : Promise.reject(new Error('sin avzFn'))).then(function (r) {
-      if (!r || !r.url || !/^https:\/\//.test(r.url)) throw new Error('sin enlace');
-      if (w) { try { w.opener = null; } catch (e) {} w.location.href = r.url; } else location.href = r.url;
-    }).catch(function () { if (w) try { w.close(); } catch (x) {} chqToast('Noé te manda el enlace para cambiar tu tarjeta'); });
-  }
-
-  /* ── comprobante de la extensión por transferencia ── */
-  function elegirComp(k, file) {
-    var pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
-    if (pdf) { if (file.size > 4 * 1024 * 1024) { chqToast('El PDF pesa más de 4 MB. Mándalo como foto o captura.'); return; }
-      var fr = new FileReader(); fr.onload = function () { X.comp[k] = {d: fr.result, tipo: 'application/pdf', nombre: file.name || 'comprobante.pdf', kb: Math.round(file.size / 1024), file: file}; chqPintar(); }; fr.readAsDataURL(file); return; }
-    chqLeerImagen(file).then(function (o) { var g = chqJPEG(o.im, 1600, 0.75); URL.revokeObjectURL(o.url); X.comp[k] = {d: g.d, tipo: 'image/jpeg', nombre: file.name || 'comprobante.jpg', kb: g.kb, file: file}; chqPintar(); }).catch(function (e) { chqToast(e.message); });
-  }
-  function enviarComp(k) {
-    var c = X.comp[k], e = (chqA().extensiones || {})[k] || {}; if (!c || X.sub[k] || !CHQ.fecha) return;
-    X.sub[k] = 1; chqPintar();
-    var ts = new Date().toISOString(), f0 = c.file, tp0 = f0 ? (f0.type || c.tipo) : c.tipo, ruta = chqFotoRuta('comprobante_ext_' + k), fch = CHQ.fecha;
-    var sto = (f0 && typeof aftSubirSto === 'function') ? aftSubirSto('aft/' + nip() + '/chequeos/' + fch + '/extension_' + k + '_' + Date.now() + '.' + aftExt(tp0, f0.name), f0, tp0).catch(function (er) { console.warn('storage', er.message); return null; }) : Promise.resolve(null);
-    sto.then(function (S) {
-      var reg = S ? {url: S.url, sto: S.sto, tipo: S.mime, nombre: c.nombre, kb: Math.round(S.bytes / 1024), ts: ts} : {d: c.d, tipo: c.tipo, nombre: c.nombre, kb: c.kb, ts: ts};
-      return chqPut(ruta, reg).then(function () {
-        var o = {}; o['extPago/' + k] = {tipo: 'transferencia', estado: 'por_revisar', semanas: +e.semanas || null, monto: e.costo || null, moneda: e.moneda || 'MXN', en: ts,
-          comprobante: {ruta: ruta, nombre: reg.nombre, tipo: reg.tipo, kb: reg.kb, en: ts, url: S ? S.url : null, sto: S ? S.sto : null}};
-        return chqGuardar(o, true).then(function (ok) { if (!ok) throw new Error('sin conexión'); return S; });
-      });
-    }).then(function (S) {
-      if (S && typeof aftEventoFoto === 'function') aftEventoFoto('comprobante', null, {subido: {url: S.url, sto: S.sto}, ruta: 'aft/chequeos/' + nip() + '/' + fch + '/extPago/' + k, montoEsperado: e.costo || null}).catch(function (er) { console.warn('comprobante', er); });
-      delete X.comp[k]; delete X.sub[k]; X.extTrf = null; chqPintar(); chqToast('Comprobante enviado ✓ · Noé lo autoriza');
-    }).catch(function (er) { delete X.sub[k]; chqPintar(); chqToast('No se pudo enviar: ' + (er.message || er)); });
-  }
-
-  /* ── solicitud de pausa o extensión: 1 a 4 semanas + aviso a Noé ── */
-  function avisoNoe(o) {
-    if (typeof avzEvento !== 'function') return;
-    avzEvento('sol_' + CHQ.fecha + '_' + o.tipo + '_' + Date.now(), {tipo: o.tipo, detalle: (o.tipo === 'extension' ? o.semanas + ' semana' + (o.semanas === 1 ? '' : 's') + (o.costo ? ' · ' + mxn(o.costo) : '') + ' · ' : '') + (o.motivo || '') + ' · chequeo ' + CHQ.fecha});
-  }
-  chqDlgSolicitud = function () {
-    var p8 = (CHQ.precio || {}).precio8, d = chqDlg('<h2>Pausa o extensión</h2><div class="chq-ops"><button type="button" data-soltipo="pausa" aria-pressed="false">⏸️ Pausa</button><button type="button" data-soltipo="extension" aria-pressed="false">➕ Extensión</button></div><div id="solB"></div>');
-    var tipo = null, sem = 2;
-    function pinta() { var b = d.querySelector('#solB'); d.querySelectorAll('[data-soltipo]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.soltipo === tipo); });
-      if (!tipo) { b.innerHTML = '<p class="chq-mu">Elige una opción.</p>'; return; }
-      var cos = p8 ? Math.round(p8 * sem / 8) : 0;
-      b.innerHTML = (tipo === 'pausa' ? '<p class="chq-red">Durante la pausa NO tendrás acceso a la app.</p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="3" id="solM" placeholder="Cuéntale a Noé por qué"></textarea></label>' :
-        '<p>Programación extra con tu programa actual y monitoreo: tu periodo se alarga y tu chequeo se recorre.</p><p class="chq-mu">Puedes extender de 1 a 4 semanas como máximo.</p><label class="chq-lbl">Semanas<select class="chq-in" id="solS">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === sem ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label><p>' + (cos ? 'Costo: <b>$' + cos.toLocaleString('es-MX') + ' ' + (CHQ.precio.moneda || 'MXN') + '</b> <span class="chq-mu">(calculado sobre el precio con el que ingresaste)</span>' : 'Te confirmo el costo por WhatsApp.') + '</p><label class="chq-lbl">Motivo<textarea class="chq-in" rows="2" id="solM"></textarea></label>') +
-        '<button type="button" class="chq-big on" data-solenv>Enviar solicitud</button>';
-      var ss = b.querySelector('#solS'); if (ss) ss.onchange = function () { sem = Math.min(4, Math.max(1, +ss.value || 1)); var m = b.querySelector('#solM').value; pinta(); b.querySelector('#solM').value = m; };
-      b.querySelector('[data-solenv]').onclick = function () { var m = (b.querySelector('#solM').value || '').trim(); if (tipo === 'pausa' && !m) { chqToast('Escribe el motivo de tu pausa'); return; }
-        var o = {tipo: tipo, motivo: m, en: new Date().toISOString(), estado: 'pendiente'}; if (tipo === 'extension') { o.semanas = Math.min(4, Math.max(1, sem)); o.costo = cos || null; }
-        chqGuardar({solicitud: o}, true).then(function (ok) { d.close(); chqPintar(); if (ok) { avisoNoe(o); chqToast('Solicitud enviada a Noé'); } }); }; }
-    d.querySelectorAll('[data-soltipo]').forEach(function (x) { x.onclick = function () { tipo = x.dataset.soltipo; pinta(); }; }); pinta();
-  };
-
-  /* ── eventos ── */
-  document.addEventListener('click', function (ev) {
-    var b = ev.target && ev.target.closest && ev.target.closest('[data-chqx]'), v = document.getElementById('chqv'); if (!b || !v || !v.contains(b) || b.disabled) return;
-    var a = b.dataset.chqx, k = b.dataset.ext;
-    if (a === 'sus-activar') { var f = CHQ.fecha; pagar({tipo: 'suscripcion'}, function () { try { localStorage.setItem('cp_act_' + nip(), f); } catch (e) {} }); return; }
-    if (a === 'sus-portal') { portal(); return; }
-    if (a === 'ext-tarjeta') { pagar({tipo: 'extension', ext: k}); return; }
-    if (a === 'ext-transf') { X.extTrf = X.extTrf === k ? null : k; chqPintar(); return; }
-    if (a === 'ext-enviar') { enviarComp(k); return; }
-  });
-  document.addEventListener('change', function (ev) { var t = ev.target; if (!t || !t.dataset || t.dataset.chqxfile == null) return; var f = t.files && t.files[0], k = t.dataset.chqxfile; t.value = ''; if (f) elegirComp(k, f); });
-  /* al regresar de Stripe (?chq=1): abre «Mis chequeos» y, si pagó, espera la confirmación */
-  try { if (/[?&]chq=1(&|$)/.test(location.search)) { var t0 = Date.now(), iv = setInterval(function () {
-    if (window.AFT && AFT.listo && document.getElementById('sc-rutina')) { clearInterval(iv); var sw = document.getElementById('sw-chq'); try { if (sw && sw.offsetParent !== null) sw.click(); else chqAbrir(); } catch (e) {} if (/[?&]pago=ok/.test(location.search)) esperar(); }
-    else if (Date.now() - t0 > 30000) clearInterval(iv); }, 400); } } catch (e) {}
-
-  /* ── traducciones (inglés y «usted»; son las variantes que hoy usan los alumnos) ── */
-  var DIC = {
-    en: {'por activar': 'to activate', 'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.': 'Your subscription now runs in ArtFitTrack: activate it with your card.',
-      'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.': 'Your previous subscription ended: activate it again with your card.', 'Primer cobro:': 'First charge:',
-      'se cobra al activarla': 'charged when you activate it', 'el día de tu chequeo': 'on your check-in day',
-      'Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».': 'After that it is charged every 8 weeks, and you can cancel it yourself anytime from “My subscription”.',
-      '💳 Activar mi suscripción': '💳 Activate my subscription', 'Se abre la página segura de pago de Stripe. Al terminar, regresas aquí y este paso queda listo.': 'Stripe’s secure payment page opens. When you finish, you come back here and this step is done.',
-      'Activa tu suscripción con tarjeta': 'Activate your subscription with your card', '⚠️ Tu último cobro no pasó': '⚠️ Your last charge did not go through',
-      'Págalo ahora o cambia de tarjeta antes de las 10:00 a. m. del día de tu chequeo.': 'Pay it now or change your card before 10:00 a.m. on your check-in day.', 'Pagar ahora': 'Pay now',
-      'Noé la autorizó. Tu chequeo pasó al': 'Noé approved it. Your check-in moved to', 'Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.': 'Cost: your 8-week price × extension weeks ÷ 8.',
-      '💳 Pagar con tarjeta': '💳 Pay by card', 'Monto:': 'Amount:', 'Concepto:': 'Reference:', '✓ Tu extensión está pagada': '✓ Your extension is paid',
-      'Tu suscripción quedó activa ✓': 'Your subscription is active ✓', 'Abriendo el pago…': 'Opening the payment…',
-      'No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.': 'The payment could not be opened. Let Noé know in your log or pay by bank transfer.',
-      'Tu suscripción ya está activa.': 'Your subscription is already active.', 'Este pago ya está hecho.': 'This payment is already done.',
-      'Puedes extender de 1 a 4 semanas como máximo.': 'You can extend from 1 to 4 weeks at most.', 'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use Noé’s account details from your WhatsApp.'},
-    es_usted: {'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.': 'Su suscripción ahora va en ArtFitTrack: actívela con su tarjeta.',
-      'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.': 'Su suscripción anterior terminó: vuelva a activarla con su tarjeta.', 'el día de tu chequeo': 'el día de su chequeo',
-      'Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».': 'Después se cobra cada 8 semanas y puede cancelarla usted cuando quiera desde «Mi suscripción».',
-      'Se abre la página segura de pago de Stripe. Al terminar, regresas aquí y este paso queda listo.': 'Se abre la página segura de pago de Stripe. Al terminar, regresa aquí y este paso queda listo.',
-      'Activa tu suscripción con tarjeta': 'Active su suscripción con tarjeta', '⚠️ Tu último cobro no pasó': '⚠️ Su último cobro no pasó',
-      'Págalo ahora o cambia de tarjeta antes de las 10:00 a. m. del día de tu chequeo.': 'Páguelo ahora o cambie de tarjeta antes de las 10:00 a. m. del día de su chequeo.',
-      'Noé la autorizó. Tu chequeo pasó al': 'Noé la autorizó. Su chequeo pasó al', 'Costo: tu precio de 8 semanas × las semanas de extensión ÷ 8.': 'Costo: su precio de 8 semanas × las semanas de extensión ÷ 8.',
-      '✓ Tu extensión está pagada': '✓ Su extensión está pagada', 'Tu suscripción quedó activa ✓': 'Su suscripción quedó activa ✓',
-      'No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.': 'No se pudo abrir el pago. Avísele a Noé por la bitácora o pague por transferencia.',
-      'Tu suscripción ya está activa.': 'Su suscripción ya está activa.', 'Puedes extender de 1 a 4 semanas como máximo.': 'Puede extender de 1 a 4 semanas como máximo.',
-      'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use la cuenta de Noé que tiene en su WhatsApp.'}
-  };
-  var RE = {
-    en: [['^➕ Tu extensión de 1 semana$', '➕ Your 1-week extension'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Your $1-week extension']],
-    es_usted: [['^➕ Tu extensión de 1 semana$', '➕ Su extensión de 1 semana'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Su extensión de $1 semanas']]
-  };
-  try { if (typeof CHQ_I18N !== 'undefined') ['en', 'es_usted'].forEach(function (v) { var L = CHQ_I18N[v]; if (!L || L.cp1227) return; L.cp1227 = 1;
-    Object.keys(DIC[v]).forEach(function (s) { if (!hop.call(L.d, s)) L.d[s] = DIC[v][s]; }); L.re = (L.re || []).concat(RE[v]); if (typeof _chqI18nRe !== 'undefined') delete _chqI18nRe[v]; }); } catch (e) { console.warn('cp1227 i18n', e); }
-  window.__cp1227 = {X: X, cargar: cargar, extHTML: extHTML, bancoHTML: bancoHTML, esSus: esSus};
-})();
-</script>
-
 </body></html>
