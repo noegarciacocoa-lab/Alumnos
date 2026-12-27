@@ -8115,7 +8115,7 @@ if(rlReal()&&window.parent!==window){
       cardio:s.cardio&&{hechas:s.cardio.hechas,exigibles:s.cardio.exigibles,min:s.cardio.min,kcal:s.cardio.kcal,fcProm:s.cardio.fcProm},pasos:s.pasos&&{promConDato:s.pasos.promConDato,promTodos:s.pasos.promTodos,meta:s.pasos.meta,diasConDato:s.pasos.diasConDato,dias:s.pasos.dias,diasMeta:s.pasos.diasMeta}}));
     const fal=[];(c.dias||[]).forEach(d=>{if(!d||!d.fecha||(per.desde&&d.fecha<per.desde)||d.fecha>hoy)return;(d.tareas||[]).forEach(t=>{if(t&&t.tipo==='pesas'&&t.estado==='falta')fal.push(d.fecha)})});
     const MV=c.mapaVolumen||{},ks=Object.keys(MV).sort();
-    parent.postMessage({ft:'calcVivo',origen:'mi-plan',nip:AFT.nip,planId:AFT.planId||null,hoy,periodo:{desde:per.desde||null,hasta:per.hasta||null},pinocho:c.pinocho||null,faltas:fal,mapa:ks.length?{lunes:ks[ks.length-1],grupos:(function(G){const o={};Object.keys(G||{}).forEach(k=>{if(G[k]&&!G[k].solo2)o[k]=G[k]});return o})(MV[ks[ks.length-1]])}:null,/* MAPA-HOY-1223: el mapa pinta solo los músculos trabajados como principales */
+    parent.postMessage({ft:'calcVivo',origen:'mi-plan',nip:AFT.nip,planId:AFT.planId||null,hoy,periodo:{desde:per.desde||null,hasta:per.hasta||null},pinocho:(window.__pinMp&&window.__pinMp.noAplica&&window.__pinMp.noAplica())?{total:0,nariz:0,etapa:0,confiables:0,noConfiables:0,tardiosConstantes:0,masivos:[]}:(c.pinocho||null),faltas:fal,   /* PRE-PIN-1227: autogestión y prediseñado sin Pinocho también dentro de la app madre */mapa:ks.length?{lunes:ks[ks.length-1],grupos:(function(G){const o={};Object.keys(G||{}).forEach(k=>{if(G[k]&&!G[k].solo2)o[k]=G[k]});return o})(MV[ks[ks.length-1]])}:null,/* MAPA-HOY-1223: el mapa pinta solo los músculos trabajados como principales */
       uPref:(typeof aftUPref==='function'?aftUPref():'kg'),mujer:(typeof window.aftEsMujer==='function'?window.aftEsMujer():/^(f|muj|fem)/i.test(String(((AFT.alumno||{}).perfil||{}).genero||(AFT.alumno||{}).sexo||''))) /* SILUETA-1224 */,semanas:S},'*')}catch(e){console.warn('vivo madre',e)}}
   document.addEventListener('aft:calc',()=>setTimeout(vmEnviar,0));setTimeout(vmEnviar,0);
   window.addEventListener('message',ev=>{const d=ev.data||{};if(ev.source===window.parent&&d.ft==='pideVivo')vmEnviar()});
@@ -8966,7 +8966,9 @@ function f1PinComo(C, abierto){
     '<div class="f1pc-f">' + f1T('f1pc_formula') + '<small>' + f1T('f1pc_ej') + '</small></div>' + t2 +
     '<div class="f1pc-f"><b>' + f1T('f1pc_enc_t') + '</b> ' + f1T('f1pc_enc') + '</div></div></details>';
 }
-  function ag() { var A = (window.AFT && AFT.alumno) || {}; if (A.mod === 'reto' || ((A.chequeo || {}).tipo || '').indexOf('reto') >= 0) return false; return A.mod === 'autogestion'; }
+  /* PRE-PIN-1227 (Noé 27 dic: «A los prediseñados no les aplica el Pinocho»): no se muestran en autogestión ni en plan prediseñado */
+  function ag() { var A = (window.AFT && AFT.alumno) || {}; if (A.mod === 'reto' || ((A.chequeo || {}).tipo || '').indexOf('reto') >= 0) return false;
+    if (A.mod === 'autogestion' || A.mod === 'pre') return true; try { if (typeof esPre === 'function' && esPre()) return true; } catch (e) {} return false; }
   function f1Confiabilidad() {
     var C = conf || {nariz: 0, etapa: 0, confiables: 0, noConfiables: 0, masivos: [], _sinDatos: true};
     var o = f1Ov('f1p-ov'), dir = dirAttr(), et = C.etapa != null ? C.etapa : 0;
@@ -9023,7 +9025,7 @@ function f1PinComo(C, abierto){
         fc.className = 'f1-chip-fal f543-' + (F ? F.estado : 'x'); fc.setAttribute('aria-label', f1T('f543_tt')); fc.onclick = function (e) { e.preventDefault(); f1FaltasHoja(); }; }
     } catch (e) { console.warn('PIN-MP-1227', e); }
   }
-  window.__pinMp = {pinta: pinta, abrirPinocho: function () { datos(); f1Confiabilidad(); }, abrirFaltas: function () { datos(); f1FaltasHoja(); }, estado: function () { datos(); return {conf: conf, fal: fal}; }};
+  window.__pinMp = {noAplica: ag, pinta: pinta, abrirPinocho: function () { datos(); f1Confiabilidad(); }, abrirFaltas: function () { datos(); f1FaltasHoja(); }, estado: function () { datos(); return {conf: conf, fal: fal}; }};
   document.addEventListener('aft:calc', function () { setTimeout(pinta, 0); });
   if (typeof render === 'function') { var _rP = render; render = function () { var r = _rP.apply(this, arguments); try { pinta(); } catch (e) {} return r; }; }
   var intentos = 0; (function espera() { pinta(); if (!(window.AFT && AFT.calc) && intentos++ < 60) setTimeout(espera, 500); })();
