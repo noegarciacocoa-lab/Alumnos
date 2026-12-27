@@ -790,7 +790,7 @@ function enlazarBase(){
     var chq=document.getElementById('fChq').value,mot=document.getElementById('fMot').value.trim(),antes={};Object.keys(n).forEach(function(k){antes[k]=a[k]==null?null:a[k]});
     if(n.estado!==(a.estado||'activo')&&!mot)return aviso('Escribe el motivo del cambio de estado',1);
     var o=Object.assign({},n,{cambio:ahora()});if(n.estado!==(a.estado||'activo'))o.estadoDesde=hoy();
-    patch('aft/alumnos/'+nip,o).then(function(){return chq?patch('aft/alumnos/'+nip+'/chequeo',{proximo:chq}):null}).then(function(){return get('aft/alumnos/'+nip)}).then(function(v){if(v.estado!==n.estado||v.esfuerzo!==n.esfuerzo)throw new Error('la lectura no coincide');S.A[nip]=v;bit(nip,'datos',antes,Object.assign({},n,{chequeo:chq||null,motivo:mot||null}));aviso('✓ Guardado');pintar()}).catch(function(e){aviso('No se guardó: '+e.message,1)})};
+    patch('aft/alumnos/'+nip,o).then(function(){return chq?patch('aft/alumnos/'+nip+'/chequeo',{proximo:chq}):null}).then(function(){return get('aft/alumnos/'+nip)}).then(function(v){if(v.estado!==n.estado||v.esfuerzo!==n.esfuerzo)throw new Error('la lectura no coincide');S.A[nip]=v;bit(nip,'datos',antes,Object.assign({},n,{chequeo:chq||null,motivo:mot||null}));return typeof pausaSync==='function'?pausaSync(nip,antes.estado||'activo',n.estado,mot):null}).then(function(){aviso('✓ Guardado');pintar()}).catch(function(e){aviso('No se guardó: '+e.message,1)})};
   var gs=document.getElementById('gSus');if(gs)gs.onclick=function(){var s=Object.assign({},a.suscripcion||{},{pendienteMigrar:document.getElementById('fSus').checked,cambio:ahora()});patch('aft/alumnos/'+nip,{suscripcion:s}).then(function(){S.A[nip].suscripcion=s;aviso('✓ Guardado');pintar()}).catch(function(e){aviso(e.message,1)})};
   var gm=document.getElementById('gMetas');if(gm)gm.onclick=function(){var p=plan(nip),mp=+document.getElementById('mPasos').value||null,ma=+document.getElementById('mAgua').value||null;patch('aft/planes/'+nip+'/'+p.id+'/metas',{pasos:mp,agua:ma}).then(function(){S.planes[nip][p.id].metas={pasos:mp,agua:ma};aviso('✓ Metas guardadas');pintar()}).catch(function(e){aviso(e.message,1)})};
   /* editor de rutina */
@@ -1072,7 +1072,7 @@ ACT.notaUno=function(el){cerrarPop();formNota([el.dataset.nip])};
 ACT.tagUno=function(el){cerrarPop();formTag([el.dataset.nip])};
 ACT.estadoUno=function(el){cerrarPop();var k=el.dataset.nip,a=S.A[k];modal('<h3>Cambiar estado · '+esc(a.nombre)+'</h3><label class="f">Estado<select id="mEst">'+[['activo','Activo'],['pausa','En pausa'],['baja','Archivado']].map(function(o){return '<option value="'+o[0]+'"'+((a.estado||'activo')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label><label class="f" style="margin-top:10px">Motivo (queda en su historial)<input id="mMot" placeholder="Ej. pidió pausa por viaje"></label><div class="row" style="margin-top:14px"><button class="btn pri" data-act="guardaEstado" data-nip="'+k+'">Guardar</button></div>')};
 ACT.guardaEstado=function(el){var k=el.dataset.nip,e=document.getElementById('mEst').value,m=document.getElementById('mMot').value.trim();if(!m)return aviso('Escribe el motivo',1);var antes=S.A[k].estado||'activo';
-  patch('aft/alumnos/'+k,{estado:e,estadoDesde:hoy(),motivoEstado:m}).then(function(){S.A[k].estado=e;S.A[k].estadoDesde=hoy();S.A[k].motivoEstado=m;bit(k,'estado',antes,e);cerrarModal();aviso('✓ Estado guardado');pintar()}).catch(function(x){aviso(x.message,1)})};
+  patch('aft/alumnos/'+k,{estado:e,estadoDesde:hoy(),motivoEstado:m}).then(function(){S.A[k].estado=e;S.A[k].estadoDesde=hoy();S.A[k].motivoEstado=m;bit(k,'estado',antes,e);return typeof pausaSync==='function'?pausaSync(k,antes,e,m):null}).then(function(){cerrarModal();aviso('✓ Estado guardado');pintar()}).catch(function(x){aviso(x.message,1)})};
 ACT.copiaNip=function(el){cerrarPop();var k=el.dataset.nip;copia('Tu app: https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html · Tu NIP: '+k,'✓ Copiado: enlace y NIP de '+nombre(k))};
 ACT.copiaInv=function(el){var k=el.dataset.nip,a=S.A[k];copia('¡Hola '+String(a.nombre).split(' ')[0]+'! Ya está lista tu cuenta en ArtFitTrack. Entra aquí: https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html con tu NIP '+k+' y llena tu formulario de registro.','✓ Invitación copiada para mandarla por WhatsApp')};
 function copia(t,ok){var fin=function(){aviso(ok)};try{navigator.clipboard.writeText(t).then(fin,function(){modal('<h3>Copia este texto</h3><textarea style="width:100%;min-height:120px">'+esc(t)+'</textarea>')})}catch(e){modal('<h3>Copia este texto</h3><textarea style="width:100%;min-height:120px">'+esc(t)+'</textarea>')}}
@@ -6728,9 +6728,38 @@ ACT.chqAutoriza = function (el) {
   patch('aft/chequeos/' + nip + '/' + f, o).then(function () { chqLocal(nip, f, o); bit(nip, 'chequeo_pago', null, 'autorizado ' + f); aviso('✓ Pago autorizado'); pintar() }).catch(function (e) { aviso(e.message, 1) });
 };
 ACT.chqSol = function (el) {
-  var nip = el.dataset.nip, f = el.dataset.f, v = el.dataset.v, o = { 'solicitud/estado': v, 'solicitud/resueltoEn': ahora(), 'solicitud/por': apQuien() };
-  patch('aft/chequeos/' + nip + '/' + f, o).then(function () { chqLocal(nip, f, o); bit(nip, 'chequeo_solicitud', null, v); aviso('✓ Solicitud ' + v); pintar() }).catch(function (e) { aviso(e.message, 1) });
+  var nip = el.dataset.nip, f = el.dataset.f, v = el.dataset.v, t = ahora(), o = { 'solicitud/estado': v, 'solicitud/resueltoEn': t, 'solicitud/por': apQuien() };
+  /* PAUSA-AUTO-1227 (Noé 27 dic 13:08): autorizar una PAUSA la aplica sola: estado «pausa» desde la fecha de su chequeo (o hoy si ya pasó) y 8 semanas para regresar
+     (POLITICAS_RENOVACION §3). Mi plan le muestra su pantalla de pausa desde ese día (sin plan ni registro) con «Quiero regresar». */
+  var so = ((((S.CHQ || {})[nip] || {})[f] || {}).solicitud) || {}, cam = {}, pz = null, a = S.A[nip] || {}, antes = a.estado || 'activo';
+  Object.keys(o).forEach(function (k) { cam['aft/chequeos/' + nip + '/' + f + '/' + k] = o[k] });
+  if (v === 'autorizada' && so.tipo === 'pausa') {
+    var d0 = f > hoy() ? f : hoy(); pz = { desde: d0, hasta: sumaDias(d0, 56), solicitud: f, autorizadaEn: t, por: apQuien() }; if (so.motivo) pz.motivo = String(so.motivo).slice(0, 500);
+    if (a.pausa && a.pausa.desde) cam['aft/alumnos/' + nip + '/pausasAnteriores/' + a.pausa.desde] = a.pausa;
+    cam['aft/alumnos/' + nip + '/pausa'] = pz; cam['aft/alumnos/' + nip + '/estado'] = 'pausa'; cam['aft/alumnos/' + nip + '/estadoDesde'] = hoy(); cam['aft/alumnos/' + nip + '/motivoEstado'] = 'Pausa autorizada' + (so.motivo ? ': ' + String(so.motivo).slice(0, 300) : '');
+  }
+  fetch(DB + '.json', { method: 'PATCH', body: JSON.stringify(cam) }).then(function (r) { if (!r.ok) throw new Error(r.status);
+    chqLocal(nip, f, o); bit(nip, 'chequeo_solicitud', null, v);
+    if (pz) { a.pausa = pz; a.estado = 'pausa'; a.estadoDesde = hoy(); a.motivoEstado = cam['aft/alumnos/' + nip + '/motivoEstado']; bit(nip, 'estado', antes, 'pausa · del ' + pz.desde + ' al ' + pz.hasta) }
+    aviso(pz ? '✓ Pausa autorizada: del ' + fc(pz.desde) + ' al ' + fc(pz.hasta) + ' (8 semanas)' : '✓ Solicitud ' + v); pintar() }).catch(function (e) { aviso(e.message, 1) });
 };
+/* PAUSA-AUTO-1227: al ponerlo «En pausa» a mano se crea su pausa de 8 semanas; al regresarlo a otro estado se cierra (finEn) */
+function pausaSync(k, antes, e, m) { var a = S.A[k] || {}, pz = a.pausa || {};
+  if (e === 'pausa' && antes !== 'pausa') { var d0 = hoy(), o = { desde: d0, hasta: sumaDias(d0, 56), autorizadaEn: ahora(), por: apQuien() }; if (m) o.motivo = String(m).slice(0, 500); var cam = {};
+    if (pz.desde) cam['aft/alumnos/' + k + '/pausasAnteriores/' + pz.desde] = pz; cam['aft/alumnos/' + k + '/pausa'] = o;
+    return fetch(DB + '.json', { method: 'PATCH', body: JSON.stringify(cam) }).then(function (r) { if (r.ok) a.pausa = o }).catch(function () {}) }
+  if (antes === 'pausa' && e !== 'pausa' && pz.desde && !pz.finEn) { var fe = ahora(); return patch('aft/alumnos/' + k + '/pausa', { finEn: fe, finEstado: e }).then(function () { pz.finEn = fe; pz.finEstado = e }).catch(function () {}) }
+  return Promise.resolve();
+}
+/* avisos del Manager: pidió regresar de su pausa / se le venció el plazo de 8 semanas */
+(function () { if (typeof alertas !== 'function') return; var _al = alertas;
+  alertas = function () { var o = _al.apply(this, arguments) || [], h = hoy();
+    Object.keys(S.A || {}).forEach(function (k) { var a = S.A[k] || {}, pz = a.pausa || {}; if (a.estado !== 'pausa' || pz.finEn) return;
+      if (pz.regresoPedido) o.push({ e: '↩️', t: nombre(k) + ' quiere regresar de su pausa', s: 'Agenda su chequeo de reincorporación: en su ficha › Información › Estado «Activo» y la fecha de su chequeo', abrir: k, ft: 'info', ts: pz.regresoPedido });
+      else if (pz.hasta && h > pz.hasta) o.push({ e: '⏸️', t: 'Se venció la pausa de ' + nombre(k), s: 'Su plazo de 8 semanas terminó el ' + fc(pz.hasta) + ': ya no conserva su lugar ni su precio', abrir: k, ft: 'info', ts: pz.hasta + 'T12:00:00' }) });
+    return o };
+  try { if (typeof EVT_TIPO === 'object' && EVT_TIPO) EVT_TIPO.reincorporacion = '↩️ Quiere regresar de su pausa' } catch (e) {}
+})();
 /* EXT-PAGO-1227: Noé autoriza el comprobante de la extensión → queda pagada donde la leen la app y Stripe (ya no ofrece pagarla) */
 ACT.chqExtPago = function (el) {
   var q = el.dataset, X0 = ((S.CHQ || {})[q.nip] || {})[q.f] || {}, e = (X0.extPago || {})[q.ext] || {}, a = S.A[q.nip] || {}, R = (a.extensiones || {})[q.ext] || {}, t = ahora(), cam = {}, b = 'aft/chequeos/' + q.nip + '/' + q.f + '/extPago/' + q.ext + '/';

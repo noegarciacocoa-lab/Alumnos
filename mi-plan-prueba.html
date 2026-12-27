@@ -8460,7 +8460,9 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     return X.cargando;
   }
   var _cargar = chqCargar;
-  chqCargar = function () { var p = _cargar.apply(this, arguments); return Promise.all([p, cargar()]).then(function (R) { return R[0]; }); };
+  /* LILY-RETO-1227 (Noé 27 dic 12:51): reto «team» con reto.inicio.sinCobro → su chequeo de inicio del reto no lleva cobro (ya pagó el reto); renueva su coaching en reto.coachingRenuevaEn (o el final del reto) */
+  function retoSinCobro() { try { var r = chqRetoT(); if (r && r.inicio && r.inicio.sinCobro === true && r.inicio.fecha === CHQ.fecha && CHQ.precio) { CHQ.precio.sinCobro = true; CHQ.precio.sinCobroReto = r.coachingRenuevaEn || r.final || ''; } } catch (e) {} }
+  chqCargar = function () { var p = _cargar.apply(this, arguments); return Promise.all([p, cargar()]).then(function (R) { retoSinCobro(); return R[0]; }); };
   function refrescar() { return cargar().then(function () { if (CHQ.abierto && document.getElementById('chqv')) chqPintar(); }); }
   /* después de abrir Stripe: revisa cada 6 s (3 min) si ya quedó la suscripción o el pago de la extensión */
   function esperar() {
@@ -8513,6 +8515,7 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
   }
   var _ppago = chqPPago;
   chqPPago = function () {
+    if (CHQ.precio && CHQ.precio.sinCobroReto != null) return '<div class="chq-card"><h3>Pago</h3><p><span>Este chequeo lo cubre tu inscripción al reto.</span> <span>Este paso ya está listo ✓</span></p>' + (CHQ.precio.sinCobroReto ? '<p class="chq-mu"><span>Tu coaching lo renuevas en el chequeo final del reto:</span> <b data-noi18n>' + E(fechaTxt(CHQ.precio.sinCobroReto)) + '</b></p>' : '') + '</div>';
     var h = _ppago.apply(this, arguments);
     h = h.replace(/<div class="chq-banco">(?:<div><span>[^<]*<\/span><b>[^<]*<\/b><\/div>)*<\/div>|<p class="chq-mu">Usa la cuenta de Noé que tienes en tu WhatsApp\.<\/p>/, bancoHTML());
     if (!X.cargado || !esSus()) return h;
@@ -8663,7 +8666,9 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
       'Tu suscripción quedó activa ✓': 'Your subscription is active ✓', 'Abriendo el pago…': 'Opening the payment…',
       'No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.': 'The payment could not be opened. Let Noé know in your log or pay by bank transfer.',
       'Tu suscripción ya está activa.': 'Your subscription is already active.', 'Este pago ya está hecho.': 'This payment is already done.',
-      'Puedes extender de 1 a 4 semanas como máximo.': 'You can extend from 1 to 4 weeks at most.', 'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use Noé’s account details from your WhatsApp.'},
+      'Puedes extender de 1 a 4 semanas como máximo.': 'You can extend from 1 to 4 weeks at most.', 'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use Noé’s account details from your WhatsApp.',
+      'Este chequeo lo cubre tu inscripción al reto.': 'Your challenge registration covers this check-in.', 'Este paso ya está listo ✓': 'This step is done ✓',
+      'Tu coaching lo renuevas en el chequeo final del reto:': 'You renew your coaching at the final challenge check-in:', 'Tu pausa empieza el': 'Your pause starts on', '; tienes hasta el': '; you have until', 'para regresar.': 'to come back.'},
     es_usted: {'Tu suscripción ahora va en ArtFitTrack: actívala con tu tarjeta.': 'Su suscripción ahora va en ArtFitTrack: actívela con su tarjeta.',
       'Tu suscripción anterior terminó: vuelve a activarla con tu tarjeta.': 'Su suscripción anterior terminó: vuelva a activarla con su tarjeta.', 'el día de tu chequeo': 'el día de su chequeo',
       'Después se cobra cada 8 semanas y puedes cancelarla tú cuando quieras desde «Mi suscripción».': 'Después se cobra cada 8 semanas y puede cancelarla usted cuando quiera desde «Mi suscripción».',
@@ -8674,7 +8679,9 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
       '✓ Tu extensión está pagada': '✓ Su extensión está pagada', 'Tu suscripción quedó activa ✓': 'Su suscripción quedó activa ✓',
       'No se pudo abrir el pago. Avísale a Noé por la bitácora o paga por transferencia.': 'No se pudo abrir el pago. Avísele a Noé por la bitácora o pague por transferencia.',
       'Tu suscripción ya está activa.': 'Su suscripción ya está activa.', 'Puedes extender de 1 a 4 semanas como máximo.': 'Puede extender de 1 a 4 semanas como máximo.',
-      'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use la cuenta de Noé que tiene en su WhatsApp.'}
+      'Usa la cuenta de Noé que tienes en tu WhatsApp.': 'Use la cuenta de Noé que tiene en su WhatsApp.',
+      'Este chequeo lo cubre tu inscripción al reto.': 'Este chequeo lo cubre su inscripción al reto.', 'Tu coaching lo renuevas en el chequeo final del reto:': 'Su coaching lo renueva en el chequeo final del reto:',
+      'Tu pausa empieza el': 'Su pausa empieza el', '; tienes hasta el': '; tiene hasta el'}
   };
   var RE = {
     en: [['^➕ Tu extensión de 1 semana$', '➕ Your 1-week extension'], ['^➕ Tu extensión de (\\d+) semanas$', '➕ Your $1-week extension']],
@@ -8682,6 +8689,11 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
   };
   try { if (typeof CHQ_I18N !== 'undefined') ['en', 'es_usted'].forEach(function (v) { var L = CHQ_I18N[v]; if (!L || L.cp1227) return; L.cp1227 = 1;
     Object.keys(DIC[v]).forEach(function (s) { if (!hop.call(L.d, s)) L.d[s] = DIC[v][s]; }); L.re = (L.re || []).concat(RE[v]); if (typeof _chqI18nRe !== 'undefined') delete _chqI18nRe[v]; }); } catch (e) { console.warn('cp1227 i18n', e); }
+  /* PAUSA-AUTO-1227: en su solicitud autorizada, cuándo empieza y hasta cuándo puede regresar */
+  var _solCard = chqSolicitudCard;
+  chqSolicitudCard = function () { var h = _solCard.apply(this, arguments), so = (CHQ.doc || {}).solicitud, pz = chqA().pausa;
+    if (so && so.tipo === 'pausa' && so.estado === 'autorizada' && pz && pz.desde && pz.hasta) h = h.replace(/<\/p><\/div>$/, '</p><p class="chq-mu"><span>Tu pausa empieza el</span> <b data-noi18n>' + E(fechaTxt(pz.desde)) + '</b><span>; tienes hasta el</span> <b data-noi18n>' + E(fechaTxt(pz.hasta)) + '</b> <span>para regresar.</span></p></div>');
+    return h; };
   window.__cp1227 = {X: X, cargar: cargar, extHTML: extHTML, bancoHTML: bancoHTML, esSus: esSus};
 })();
 
@@ -8693,9 +8705,35 @@ if(q.get('maqueta')==='1'){aftArrancar();return}   /* MIPLAN-REAL-1219: la maque
 function pantalla(msg,conForm){var d=document.getElementById('aft-login');if(!d){d=document.createElement('div');d.id='aft-login';document.body.appendChild(d)}
 /* BRINCO-1220: dentro de la app madre la carga es discreta y clara (sin el recuadro oscuro que brincaba) */if(!conForm&&/[?&]embed=1/.test(location.search)){d.style.background='#f6f8f9';d.innerHTML='<p style="font:600 15px system-ui,sans-serif;color:#5b7377">'+(msg||'')+'</p>';return}d.innerHTML='<div class="aftl-box"><div class="aftl-logo">ArtFitTrack</div><h2>Mi plan y registros</h2>'+(msg?'<p class="aftl-msg">'+msg+'</p>':'')+(conForm?'<form id="aftl-f"><label for="aftl-nip">Tu NIP</label><input id="aftl-nip" inputmode="numeric" autocomplete="off" maxlength="6" required><button type="submit">Entrar</button></form>':'')+'</div>';
 var f=document.getElementById('aftl-f');if(f)f.onsubmit=function(ev){ev.preventDefault();var v=(document.getElementById('aftl-nip').value||'').replace(/\D/g,'');if(v)entrar(v)};}
+/* PAUSA-AUTO-1227: pantalla de pausa (POLITICAS_RENOVACION §3). aft/alumnos/<nip>.pausa = {desde, hasta (8 semanas), motivo?, regresoPedido?, finEn?}
+   (la escribe el Coach al autorizar la pausa o al ponerlo «En pausa»; si no existe, se toma estadoDesde). «Quiero regresar» → aviso a Noé (aft/eventos tipo reincorporacion) y pausa/regresoPedido. */
+function aftPausaHoy(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City'}).format(new Date())}catch(e){return new Date().toISOString().slice(0,10)}}
+function aftPausaPantalla(nip,a){var pz=Object.assign({},a.pausa||{}),hoy=aftPausaHoy();
+  if(!/^\d{4}-\d\d-\d\d$/.test(String(pz.desde||''))&&/^\d{4}-\d\d-\d\d$/.test(String(a.estadoDesde||'')))pz.desde=a.estadoDesde;
+  if(pz.desde&&!pz.hasta){var d=new Date(pz.desde+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+56);pz.hasta=d.toISOString().slice(0,10)}
+  var idi=String(a.idioma||'es').slice(0,2)==='en'?'en':(a.trato==='usted'?'us':'es'),loc=idi==='en'?'en-US':'es-MX';
+  var fe=function(f){try{return new Date(f+'T12:00:00').toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long'})}catch(e){return f}};
+  var T={es:{t:'⏸️ Estás en pausa',d:'Tu pausa empezó el {d}. Tienes hasta el {h} para avisarme que regresas y agendar tu chequeo de reincorporación, según mi agenda.',d0:'Avísame cuando quieras regresar y agendamos tu chequeo de reincorporación, según mi agenda.',p:'Para apartar tu fecha necesitas hacer tu pago; si te doy una fecha y no se confirma el pago, no te la puedo garantizar.',s:'Durante la pausa no tienes acceso a tu plan ni a tu registro. Tu lugar en el Team y el precio con el que iniciaste se respetan si regresas dentro de las 8 semanas.',v:'Tu plazo de 8 semanas terminó el {h}. Si quieres regresar, avísame y vemos tu fecha de reingreso.',b:'Quiero regresar',ok:'✓ Listo, ya me llegó tu aviso: te escribo para agendar tu chequeo.',ya:'✓ Ya me avisaste que quieres regresar ({f}). Te escribo para agendar tu chequeo.',e:'No se pudo enviar. Revisa tu conexión e intenta de nuevo.',x:'Salir'},
+    us:{t:'⏸️ Está en pausa',d:'Su pausa empezó el {d}. Tiene hasta el {h} para avisarme que regresa y agendar su chequeo de reincorporación, según mi agenda.',d0:'Avíseme cuando quiera regresar y agendamos su chequeo de reincorporación, según mi agenda.',p:'Para apartar su fecha necesita hacer su pago; si le doy una fecha y no se confirma el pago, no se la puedo garantizar.',s:'Durante la pausa no tiene acceso a su plan ni a su registro. Su lugar en el Team y el precio con el que inició se respetan si regresa dentro de las 8 semanas.',v:'Su plazo de 8 semanas terminó el {h}. Si quiere regresar, avíseme y vemos su fecha de reingreso.',b:'Quiero regresar',ok:'✓ Listo, ya me llegó su aviso: le escribo para agendar su chequeo.',ya:'✓ Ya me avisó que quiere regresar ({f}). Le escribo para agendar su chequeo.',e:'No se pudo enviar. Revise su conexión e intente de nuevo.',x:'Salir'},
+    en:{t:'⏸️ You are on pause',d:'Your pause started on {d}. You have until {h} to let me know you are coming back and to schedule your return check-in, based on my availability.',d0:'Let me know when you want to come back and we will schedule your return check-in, based on my availability.',p:'To reserve your date you need to make your payment; if I give you a date and the payment is not confirmed, I cannot guarantee it.',s:'During the pause you do not have access to your plan or your log. Your spot on the Team and your starting price are kept if you come back within the 8 weeks.',v:'Your 8-week period ended on {h}. If you want to come back, let me know and we will find your return date.',b:'I want to come back',ok:'✓ Done, I got your message: I will write to you to schedule your check-in.',ya:'✓ You already told me you want to come back ({f}). I will write to you to schedule your check-in.',e:'It could not be sent. Check your connection and try again.',x:'Log out'}}[idi];
+  var esc=function(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  var venc=pz.hasta&&hoy>pz.hasta,txt=pz.desde?T.d.replace('{d}',fe(pz.desde)).replace('{h}',fe(pz.hasta)):T.d0;
+  var d=document.getElementById('aft-login');if(!d){d=document.createElement('div');d.id='aft-login';document.body.appendChild(d)}d.style.background='';
+  var pinta=function(est){d.innerHTML='<div class="aftl-box" data-noi18n><div class="aftl-logo">ArtFitTrack</div><h2>'+esc(T.t)+'</h2><p class="aftl-msg">'+esc(venc?T.v.replace('{h}',fe(pz.hasta)):txt)+'</p>'+(venc?'':'<p style="font-size:14px">'+esc(T.p)+'</p>')+'<p style="font-size:13px;color:#5b7377">'+esc(T.s)+'</p>'+
+    (pz.regresoPedido&&!est?'<p class="aftl-msg">'+esc(T.ya.replace('{f}',fe(String(pz.regresoPedido).slice(0,10))))+'</p>':est==='ok'?'<p class="aftl-msg">'+esc(T.ok)+'</p>':'<button type="button" id="aftp-reg">'+esc(T.b)+'</button>'+(est==='err'?'<p style="color:#b3261e;font-size:13px">'+esc(T.e)+'</p>':''))+
+    '<button type="button" id="aftp-salir" style="background:transparent;color:#0F8F9C;margin-top:8px">'+esc(T.x)+'</button></div>';
+    var b=document.getElementById('aftp-reg');if(b)b.onclick=function(){b.disabled=true;var t=new Date().toISOString(),id='reincorporacion_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+      fetch(AFT_DB+'aft/eventos/'+id+'.json',{method:'PUT',body:JSON.stringify({nip:String(nip),tipo:'reincorporacion',en:t,ref:'Quiere regresar de su pausa'+(pz.hasta?' (plazo hasta '+pz.hasta+')':'')})})
+        .then(function(r){if(!r.ok)throw new Error(r.status);return fetch(AFT_DB+'aft/alumnos/'+nip+'/pausa.json',{method:'PATCH',body:JSON.stringify({regresoPedido:t})})})
+        .then(function(){pz.regresoPedido=t;pinta('ok')}).catch(function(e){console.warn('pausa',e);pinta('err')})};
+    document.getElementById('aftp-salir').onclick=function(){try{localStorage.removeItem('aft_nip')}catch(e){}location.href=location.pathname};};
+  pinta();}
 function entrar(nip){pantalla('Cargando tu plan…',false);/* AFT-SESION-1222: primero su sesión (si no se puede, sigue como hoy) */(window.AFTSES?AFTSES.ft.entrar(nip):Promise.resolve(null)).then(function(){return aftAltaTest(nip)}).then(function(){return aftCargar(nip)}).then(function(A){
  if(!A.alumno||!A.alumno.nombre){pantalla('No encontré ese NIP en ArtFitTrack. Revisa el número que te dio tu coach.',true);return}
- if((A.alumno.estado!=='activo'&&A.alumno.estado!=='ingreso')||!A.plan){pantalla('Tu plan todavía no está en ArtFitTrack. Sigue usando tu app de siempre; tu coach te avisa cuando quede listo.',true);return}
+ /* PAUSA-AUTO-1227 (Noé 27 dic 13:08): en pausa ve su pantalla de pausa (sin plan ni registro); si la pausa autorizada aún no empieza, sigue con su plan hasta ese día */
+ var pzH=aftPausaHoy(),pz=A.alumno.pausa||{},pzF=A.alumno.estado==='pausa'&&/^\d{4}-\d\d-\d\d$/.test(String(pz.desde||''))&&pz.desde>pzH;
+ if(A.alumno.estado==='pausa'&&!(pzF&&A.plan)){aftPausaPantalla(nip,A.alumno);return}
+ if((A.alumno.estado!=='activo'&&A.alumno.estado!=='ingreso'&&!pzF)||!A.plan){pantalla('Tu plan todavía no está en ArtFitTrack. Sigue usando tu app de siempre; tu coach te avisa cuando quede listo.',true);return}
  try{localStorage.setItem('aft_nip',nip)}catch(e){}var d=document.getElementById('aft-login');if(d)d.remove();
  document.body.classList.add('aft-real');aftFlujosReal();aftArrancar();aftEncabezado()}).catch(function(e){console.warn(e);pantalla(/ 40[13]$/.test(String(e&&e.message))?'No encontré ese NIP en ArtFitTrack. Revisa el número que te dio tu coach.':'No pude cargar tu plan (sin conexión o error). Intenta de nuevo.',true)})}
 var st0=document.createElement('style');st0.textContent='#aft-login{position:fixed;inset:0;z-index:9999;background:#0F2D33;display:grid;place-items:center;padding:16px;font-family:Barlow,system-ui,sans-serif}#aft-login .aftl-box{background:#fff;color:#12302F;border-radius:16px;padding:24px;max-width:360px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.25)}#aft-login .aftl-logo{font:800 26px "Barlow Condensed",sans-serif;color:#0F8F9C}#aft-login h2{margin:4px 0 12px;font-size:18px}#aft-login .aftl-msg{background:#E9F4F4;border-radius:10px;padding:10px;font-size:14px}#aft-login label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}#aft-login input{width:100%;font-size:22px;letter-spacing:4px;padding:10px;border:1px solid #CFE3E4;border-radius:10px;box-sizing:border-box}#aft-login button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:#0F8F9C;color:#fff;font-weight:700;font-size:16px;cursor:pointer}';document.head.appendChild(st0);
