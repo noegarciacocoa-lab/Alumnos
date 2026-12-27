@@ -1,0 +1,27 @@
+{
+ "id": "../fittrack-alumno12-prueba.html",
+ "name": "ArtFitTrack (prueba)",
+ "short_name": "AFT prueba",
+ "description": "Prueba · Coach Noé García Ibarra",
+ "lang": "es-MX",
+ "start_url": "../fittrack-alumno12-prueba.html",
+ "scope": "../",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#FFFFFF",
+ "theme_color": "#0A8FA8",
+ "icons": [
+  {
+   "src": "icono-artfittrack.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icono-artfittrack.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
