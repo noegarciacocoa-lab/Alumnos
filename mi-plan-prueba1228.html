@@ -7690,7 +7690,7 @@ function cmpFalta(tipo, fecha, extra, fchk) {
     var o = Object.assign({tipo: tipo, fecha: fecha, en: new Date().toISOString()}, extra || {});
     cur.faltas[id] = o; cur.meta = {desde: P.desde, hasta: P.hasta || ''};
     var w = {}; w['faltas/' + id] = o; w.meta = cur.meta;
-    return aftPatch(cmpRuta() + '/' + P.desde, w).then(function () { return cmpRevisar(true, id); })
+    return aftPatch(cmpRuta() + '/' + P.desde, w).then(function () { var c2 = (CMP.d = CMP.d || {})[P.desde] = CMP.d[P.desde] || {}; c2.faltas = c2.faltas || {}; c2.faltas[id] = o; c2.meta = cur.meta; return cmpRevisar(true, id); })
       .catch(function (e) { delete cur.faltas[id]; console.warn('compromiso falta', e); return null; });
   });
 }
@@ -7846,7 +7846,7 @@ function cmpOk(ruta) {
   if (x) x.entendidoEn = ts;
   try { var Ls = avzLeidosSis(); if (partes.length === 3) Ls['cmp_' + partes[0] + '_' + partes[2]] = 1; avzLS.set('avz_leidos_' + AFT.nip, Ls); } catch (e) {}
   cmpPintar();
-  return aftPatch(cmpRuta() + '/' + ruta, {entendidoEn: ts}).catch(function (e) { console.warn('compromiso entendido', e); });
+  return aftPatch(cmpRuta() + '/' + ruta, {entendidoEn: ts}).then(function () { var d2 = CMP.d || {}, y = partes.length === 1 ? d2[partes[0]] : ((d2[partes[0]] || {})[partes[1]] || {})[partes[2]]; if (y && !y.entendidoEn) { y.entendidoEn = ts; cmpPintar(); } }).catch(function (e) { console.warn('compromiso entendido', e); });
 }
 function cmpPideAG() {
   var P = cmpPer(); if (!P.desde) return;
@@ -7855,6 +7855,7 @@ function cmpPideAG() {
   cur.solicitudAG = {en: ts};
   cmpPintar();
   aftPatch(cmpRuta() + '/' + P.desde + '/solicitudAG', {en: ts}).then(function () {
+    var c2 = (CMP.d = CMP.d || {})[P.desde] = CMP.d[P.desde] || {}; if (!c2.solicitudAG) { c2.solicitudAG = {en: ts}; cmpPintar(); }
     cmpEvento('solicitud_ag_' + P.desde, {tipo: 'solicitud_autogestion', ref: {desde: P.desde}});
     avzToast(({es: '✓ Recibí tu solicitud. En cuanto la revise te aviso aquí.', u: '✓ Recibí su solicitud. En cuanto la revise le aviso aquí.', en: '✓ I received your request. As soon as I review it I will let you know here.'})[cmpL()], 5000);
   }).catch(function (e) { delete cur.solicitudAG; cmpPintar(); avzToast(aT('No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.')); console.warn('solicitud AG', e); });
@@ -7877,6 +7878,17 @@ if (!window.__cmpInit) (function () {
     e.preventDefault(); e.stopPropagation();
     if (b.dataset.cmp === 'ok') cmpOk(b.dataset.cmpr || ''); else if (b.dataset.cmp === 'ag') cmpPideAG();
   }, true);
+  /* la tarjeta vive en Inicio: si cualquier repintado de Inicio la quita, se vuelve a poner (no depende de quién repinte) */
+  try {
+    var moT = 0, mo = new MutationObserver(function () {
+      if (moT) return; moT = requestAnimationFrame(function () { moT = 0; try {
+        var v = document.getElementById('v_inicio'); if (!v || document.getElementById('cmp-box') || !CMP.cargado) return;
+        var h = cmpTarjetaHTML(); if (!h) return;
+        var fr = v.querySelector('.frase'), bx = '<div id="cmp-box">' + h + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', bx); else v.insertAdjacentHTML('afterbegin', bx);
+      } catch (e) {} });
+    });
+    mo.observe(document.body, {childList: true, subtree: true});
+  } catch (e) {}
   var ult = 0;
   document.addEventListener('aft:calc', function () {
     if (!AFT.nip || !avzReal()) return;
