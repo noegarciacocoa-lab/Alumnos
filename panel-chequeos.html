@@ -4119,7 +4119,7 @@ function r225Ficha(a){
 // ───── Regla 323: verificador de insumos del chequeo (tools/verifica_insumos.py → datos/<id>/insumos.json) ─────
 function insumosHTML(a){
   const I = a.insumos323;
-  if (!I) return `<div class="verif pend" style="font-size:12.5px">🔎 <b>Insumos:</b> sin verificar todavía (lo hago antes de su evaluación; regla 323).</div>`;
+  if (!I) return `<div class="verif ok" style="font-size:12.5px">🔄 <b>Insumos: en vivo de ArtFitTrack</b> · registros, agenda, medidas, fotos y formulario leídos al abrir el Panel${DATA && DATA.generado ? ' (' + esc(DATA.generado) + ')' : ''}.</div>`;   /* INSUMOS-AFT-1228: desde el 20 dic ya no hay relectura de Harbiz (regla 323 del sistema viejo) */
   let en = ''; try { en = new Date(I.en).toLocaleString('es-MX', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); } catch(e) { en = I.en || ''; }
   const per = I.periodo ? `periodo ${esc(fmtD(I.periodo.desde))} – ${esc(fmtD(I.periodo.hasta))}` : '';
   const li = L => '<ul>' + L.map(x => `<li>${x}</li>`).join('') + '</ul>';
