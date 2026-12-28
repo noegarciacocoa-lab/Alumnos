@@ -7650,14 +7650,23 @@ var CMP_DESDE = '2026-12-27';
 var CMP = {d: null, cargado: false, cargando: null, nip: null};
 var CMP_FECHA = /^\d{4}-\d\d-\d\d$/;
 function cmpEsGI() { var a = AFT.alumno || {}; return !!AFT.nip && avzReal() && (!a.mod || a.mod === 'gestion'); }
-function cmpPer() { var p = (AFT.calc || {}).periodo || {}, pl = AFT.plan || {}; return {desde: p.desde || pl.desde || null, hasta: p.hasta || pl.hasta || null}; }
+/* periodo = el de AFT.calc (misma llave que el Pinocho). Mientras la app recalcula, AFT.calc puede faltar un instante: se usa el último bueno, nunca el del plan */
+function cmpPer() { var p = (AFT.calc || {}).periodo || {}; if (p.desde) { CMP.per = {desde: p.desde, hasta: p.hasta || null}; return CMP.per; } if (CMP.per) return CMP.per; return {desde: null, hasta: null}; }
+/* una lectura que salió antes de una escritura nuestra no borra lo que acabamos de guardar */
+function cmpMerge(nuevo, viejo) {
+  try { var P = cmpPer(); if (P.desde && viejo && viejo[P.desde]) { var a = viejo[P.desde], b = nuevo[P.desde] = nuevo[P.desde] || {};
+    ['faltas', 'avisos'].forEach(function (k) { if (!a[k]) return; b[k] = b[k] || {}; Object.keys(a[k]).forEach(function (i) { if (!b[k][i]) b[k][i] = a[k][i]; else if (a[k][i] && a[k][i].entendidoEn && !b[k][i].entendidoEn) b[k][i].entendidoEn = a[k][i].entendidoEn; }); });
+    if (a.solicitudAG && !b.solicitudAG) b.solicitudAG = a.solicitudAG; if (a.cierre && !b.cierre) b.cierre = a.cierre; }
+    if (viejo && viejo._ag && viejo._ag.entendidoEn && nuevo._ag && !nuevo._ag.entendidoEn) nuevo._ag.entendidoEn = viejo._ag.entendidoEn; } catch (e) {}
+  return nuevo;
+}
 function cmpRuta() { return 'aft/alumnos/' + AFT.nip + '/compromiso'; }
 function cmpL() { var l = aftLang(); return l === 'es_usted' ? 'u' : l === 'en' ? 'en' : 'es'; }
 function cmpCargar() {
   if (!AFT.nip) return Promise.resolve({});
   if (CMP.cargando && CMP.nip === AFT.nip) return CMP.cargando;
   CMP.nip = AFT.nip;
-  CMP.cargando = aftGet(cmpRuta()).then(function (d) { CMP.d = d && typeof d === 'object' ? d : {}; CMP.cargado = true; return CMP.d; })
+  CMP.cargando = aftGet(cmpRuta()).then(function (d) { CMP.d = cmpMerge(d && typeof d === 'object' ? d : {}, CMP.d); CMP.cargado = true; return CMP.d; })
     .catch(function () { CMP.d = CMP.d || {}; return CMP.d; }).then(function (d) { CMP.cargando = null; return d; });
   return CMP.cargando;
 }
@@ -7837,6 +7846,7 @@ function cmpAvisosSis(Ls) {
     return {id: id, t: 'sistema', titulo: t.ic + ' ' + t.t, txt: t.p.map(function (p) { return String(p).replace(/<[^>]+>/g, ''); }).join('\n'), en: x.en || new Date(0).toISOString(), leido: !!(x.entendidoEn || (Ls || {})[id])}; });
 }
 function cmpPintar() {
+  if (!cmpPer().desde && !((AFT.alumno || {}).mod === 'autogestion')) return;
   try { var box = document.getElementById('cmp-box'); if (box) box.innerHTML = cmpTarjetaHTML(); } catch (e) {}
   try { avzPintarCampana(); } catch (e) {}
 }
