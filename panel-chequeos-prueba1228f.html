@@ -862,7 +862,8 @@
       cargaProm: cer.length ? rnd(pySum(cer.map(function (s) { return s.bateria.carga; })) / cer.length) : null,
       semanas: S.map(function (s) { return Object.assign({ lunes: s.lunes }, s.bateria); }),
       nota: 'periodo = promedio de las cargas de las semanas cerradas (periodo_bateria); el estado es semanal' };
-    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.estado === 'falta'; }); })));   // FALTANTES-1228
+    var hoyMxReal = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);   // el día en curso nunca cuenta como «sin registro» (el Panel calcula con hoy = día siguiente al chequeo)
+    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy && d.fecha < hoyMxReal; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.estado === 'falta'; }); })));   // FALTANTES-1228
     out.progresiones = progresiones(dias);
     out.mapaVolumen = mapaVolumen(dias, hoy);
     out.medidas = medidas(V, desde, hasta);
@@ -2073,7 +2074,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
       var esf = null;
       return { desde: w.lunes, hasta: w.domingo, enCurso: !w.cerrada, pesas: { kg: P.tonelaje || 0, series: P.seriesEf || 0, hechas: P.hechas || 0, programadas: P.exigibles != null ? P.exigibles : (P.programadas || 0), esfuerzo: esf, sinPesos: !!(P.hechas && !P.tonelaje) },
         bateria: b.estado ? { estado: b.estado, carga: b.carga, consumo: b.consumo, gasto: b.gasto } : null,
-        sinComida: (R.dias || []).filter(function (d) { return d && d.fecha >= w.lunes && d.fecha <= w.domingo && d.fecha < hoyMx() && (d.tareas || []).some(function (t) { return t && t.tipo === 'dieta' && t.estado === 'falta'; }); }).length,   // FALTANTES-1228
+        sinComida: (R.dias || []).filter(function (d) { return d && d.fecha >= w.lunes && d.fecha <= w.domingo && d.fecha < new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10) && (d.tareas || []).some(function (t) { return t && t.tipo === 'dieta' && t.estado === 'falta'; }); }).length,   // FALTANTES-1228
         registro: { entrenos: (P.aTiempo || 0) + (P.atrasadas || 0) + (P.recuperadas || 0), dietaConHora: (w.dieta || {}).aTiempo || 0, noConfiables: Math.max(0, (rg.registros || 0) - (rg.confiables || 0)), masivos: [] },
         avisos: [], casa: [], viaje: [] };
     });
@@ -2126,7 +2127,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     if (p.pct != null && p.pct < u) A.push({ nivel: p.pct < 60 ? 'bad' : '', texto: 'Pesas al ' + p.pct + ' % (' + p.completadas + '/' + p.programadas + '): abajo del mínimo de ' + obj + ' (' + u + ' %).' });
     if (c.pct != null && c.programadas && c.pct < 85) A.push({ nivel: c.pct < 60 ? 'bad' : '', texto: 'Cardio al ' + c.pct + ' % (' + c.completadas + '/' + c.programadas + ').' });
     if (d.pct_real != null && d.dias_plan && d.pct_real < 80) A.push({ nivel: d.pct_real < 50 ? 'bad' : '', texto: 'Dieta al ' + d.pct_real + ' % de comidas completas; ' + d.dias_sin_marcar + ' de ' + d.dias_plan + ' días sin registro.' });
-    var SRa = ent.registro.sin_registro; if (SRa && SRa.pct < 95) A.push({ nivel: (SRa.pct < 90 || SRa.planAcc) ? 'bad' : '', texto: 'Días sin registrar: ' + aftTxtSinReg(SRa) + '.' + (SRa.planAcc ? ' Registrar a diario era punto de su plan de acción: va como incumplimiento.' : SRa.pct < 90 ? ' Va en Oportunidades y en su plan de acción.' : ' Va en Oportunidades.') + ' No va en Logros.' });   // FALTANTES-1228
+    var SRa = ent.registro.sin_registro; if (SRa && SRa.pct < 95) A.push({ clave: 'sinreg', nivel: (SRa.pct < 90 || SRa.planAcc) ? 'bad' : '', texto: 'Días sin registrar: ' + aftTxtSinReg(SRa) + '.' + (SRa.planAcc ? ' Registrar a diario era punto de su plan de acción: va como incumplimiento.' : SRa.pct < 90 ? ' Va en Oportunidades y en su plan de acción.' : ' Va en Oportunidades.') + ' No va en Logros.' });   // FALTANTES-1228
     var r = ent.registro; if (r.confiabilidad && r.confiabilidad !== 'alta') A.push({ nivel: '', texto: 'Pinocho: confiabilidad ' + r.confiabilidad + ' (' + (r.pct_mismo_dia == null ? '—' : r.pct_mismo_dia + ' %') + ' de registros a tiempo).' });
     (r.marcado_masivo || []).forEach(function (m) { A.push({ nivel: 'bad', texto: 'Registro masivo (Pinocho): ' + (m.n || '') + ' tareas registradas de golpe el ' + (m.fecha || '') + '.' }); });
     if (p.no_hechas.length) A.push({ nivel: '', texto: 'Pesas sin hacer: ' + p.no_hechas.length + ' sesiones (' + p.no_hechas.slice(0, 12).map(function (x) { return x.dia.slice(8) + '/' + x.dia.slice(5, 7); }).join(', ') + (p.no_hechas.length > 12 ? '…' : '') + ').' });
@@ -2137,7 +2138,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
      <95 % registrado: no va en Logros; 90-95 % Oportunidades; <90 % también plan de acción; si registrar a diario era punto de su plan de acción → incumplimiento. */
   window.aftSinReg = function (R, src, nip) {
     if (!R || !Array.isArray(R.dias)) return null;
-    var hoy = (R.periodo || {}).hoy || hoyMx(), ex = 0, n = 0, por = {}, dias = {};
+    var hoy = (R.periodo || {}).hoy || hoyMx(), hoyR = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10), ex = 0, n = 0, por = {}, dias = {}; if (hoyR < hoy) hoy = hoyR;   // el día en curso no cuenta
     R.dias.forEach(function (d) { if (!d || !d.fecha || d.fecha >= hoy) return; (d.tareas || []).forEach(function (t) {
       if (!t || t.tipo === 'agua' || t.prog === false || /^(futuro|pendiente|justificada|movida_adelanto)$/.test(t.estado || '')) return;
       ex++; if (t.estado === 'falta') { n++; por[t.tipo] = (por[t.tipo] || 0) + 1; dias[d.fecha] = 1; } }); });
@@ -2258,7 +2259,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     if (autog) ent.regla518 = regla518De(nip, a, ent, chqDoc, e, R);
     ent._aftf = R;
     /* lo que agrega Claude (análisis del chequeo: alertas, hallazgos, WhatsApp, fotos, recomendación…) */
-    if (ana && typeof ana === 'object') Object.keys(ana).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return; if (k === 'alertas' && Array.isArray(ana.alertas)) { var anaAl = ana.alertas.filter(window.aftNoEstadoChq1228); ent.alertas = anaAl.concat(ent.alertas.filter(function (x) { return x.nivel === 'info' && (!ana.reemplazaAlertas || !window.aftNoEstadoChq1228(x)); })); } else if (k === 'hallazgos') ent[k] = window.aftHallazgosVivos1228(ana[k]); else ent[k] = ana[k]; });   // CHQ-VIVO-1228
+    if (ana && typeof ana === 'object') Object.keys(ana).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return; if (k === 'alertas' && Array.isArray(ana.alertas)) { var anaAl = ana.alertas.filter(window.aftNoEstadoChq1228); ent.alertas = ent.alertas.filter(function (x) { return x.clave === 'sinreg'; }).concat(anaAl, ent.alertas.filter(function (x) { return x.nivel === 'info' && (!ana.reemplazaAlertas || !window.aftNoEstadoChq1228(x)); }));   /* FALTANTES-1228: los días sin registrar siempre se ven, aunque haya análisis */ } else if (k === 'hallazgos') ent[k] = window.aftHallazgosVivos1228(ana[k]); else ent[k] = ana[k]; });   // CHQ-VIVO-1228
     return ent;
   }
   function regla518De(nip, a, ent, chqDoc, e, R) {
@@ -10639,8 +10640,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         ' · motivo: ' + E5((I.ag.motivos || []).map(function (m) { return m === 'registro' ? 'falta de compromiso con el registro' : m === 'cumplimiento' ? 'cumplimiento muy bajo' : m; }).join(' y ') || '—')]);
       filas.push(['Su aviso', I.ag.entendidoEn ? '✓ Lo vio el ' + E5(F5(String(I.ag.entendidoEn).slice(0, 10))) : '⏳ Aún no lo ve']);
     }
-    if (I.desde) filas.push(['Periodo', E5(F5(I.desde)) + (I.meta.hasta ? ' → ' + E5(F5(I.meta.hasta)) : '') + ' · <b>' + fc + (fc === 1 ? ' falta' : ' faltas') + '</b>']);
-    else filas.push(['Periodo', 'Sin faltas registradas']);
+    if (I.desde) filas.push(['Periodo', E5(F5(I.desde)) + (I.meta.hasta ? ' → ' + E5(F5(I.meta.hasta)) : '') + ' · <b>' + fc + (fc === 1 ? ' llamada' : ' llamadas') + ' por registrar de golpe</b>']);
+    else filas.push(['Periodo', 'Sin llamadas por registrar de golpe']);
     if (fc) filas.push(['Faltas', I.E.faltas.map(function (x) { return E5(txtFalta(x)); }).join('<br>')]);
     if (I.SR) filas.push(['Sin registrar', I.SR.n ? '<b' + (I.SR.pct < 95 ? ' style="color:var(--bad)"' : '') + '>' + E5(txtSR(I.SR)) + '</b>' + (I.SR.planAcc ? '<div class="p5-sub">Registrar a diario era punto de su plan de acción anterior: no lo cumplió.</div>' : '') : '✓ Registró todas sus tareas (' + I.SR.ex + ')']);
     var av = txtAvisos(I); if (av) filas.push([fc > 1 ? 'Sus avisos' : 'Su aviso', E5(av)]);
