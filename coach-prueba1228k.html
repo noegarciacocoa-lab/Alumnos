@@ -14927,7 +14927,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     /* «envió su chequeo»: con la hora en que lo confirmó */
     o.forEach(function (x) {
       if (x.e === '📋' && / envió su chequeo$/.test(x.t || '') && !/,/.test(x.s || '')) {
-        var nip = null; Object.keys(S.A || {}).some(function (n) { if (x.t.indexOf((S.A[n] || {}).nombre + ' envió') === 0) { nip = n; return true; } return false; });
+        var cands = Object.keys(S.A || {}).filter(function (n) { return (S.A[n] || {}).nombre && x.t.indexOf(S.A[n].nombre + ' envió') === 0; }), nip = cands.filter(function (n) { return S.A[n].estado !== 'baja'; })[0] || cands[0] || null;
         if (nip) {   /* PRE-1228 (Noé 15:45, captura): la fecha de la llave no es cuándo lo mandó (los del reto decían «mar 29 de dic», que es su inicio) */
           var f = null; for (var di = -21; di <= 14 && !f; di++) { var dd = sumaDias(hoy(), di); if (fc(dd) === x.s || fechaCorta(dd) === x.s) f = dd; }
           var c = f && chq(nip, f), a2 = S.A[nip] || {}, tp = String((a2.chequeo || {}).tipo || ''), reto = a2.mod === 'reto' || /inicio_reto/.test(tp), ing = a2.estado === 'ingreso' || tp === 'ingreso';
@@ -14999,6 +14999,11 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     var b = s.bateria || {}, d = s.dieta || {};
     return { apego: d.apego, balance: b.consumo, pesas: (s.pesas || {}).pct, cardio: (s.cardio || {}).pct, pasos: (s.pasos || {}).pct, extras: d.extras, reventada: b.estado === 'exceso' };
   }
+  /* undefined = su batería aún no llega; null = llegó pero esa semana no tiene batería */
+  function batSemW(nip, L) {
+    var D = (S.batR || {})[nip], R = D && !D.cargando && D.B && D.B.real; if (!R) return undefined;
+    return (R.semanas || []).filter(function (x) { return x && x.lunes === L && x.bateria != null && x.estado !== 'sinDatos' && +x.bateria > 0 })[0] || null;
+  }
   function pin(nip) {
     var D = (S.segD || {})[nip]; if (!D || D.cargando || D.err) return null;
     var R = null; try { R = aftfRes(nip, D.ag, D.rg, D.desde, D.hasta, true, D.chq) } catch (e) {}
@@ -15052,21 +15057,26 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var w = semana(k), b = BS[k] || {}, auto = (S.A[k] || {}).mod === 'autogestion', c = cDe(k) || {};
       if (!w && C.d && C.d.L === L && c.w) w = { apego: c.w.a, balance: c.w.bl, pesas: c.w.pe, cardio: c.w.c, pasos: c.w.pa, extras: !!c.w.x, reventada: !!c.w.r, cache: 1 };
       w = w || {};
-      var bat = b.bateria; if (bat == null && c.b != null) bat = batValor(c.b, c.be);
+      /* COLUMNAS-1228 (Noé 15:52 «¿Balance y batería es lo mismo?…»): la batería es de la MISMA semana que las demás columnas */
+      var bw = batSemW(k, L), bat = bw ? batValor(Math.round(bw.bateria), bw.estado) : null;
+      if (bw === undefined && C.d && C.d.L === L && c.b != null) { bat = batValor(c.b, c.be); bw = { estado: c.be } }
       var pn = auto ? null : pin(k); if (!pn && !auto && c.z != null) pn = { p: { nariz: c.z, etapa: c.e, pctATiempo: c.p, sinRegistro: c.s }, desde: c.d, hasta: c.h, cache: 1 };
-      F[k] = { bateria: bat, reventada: !!(b.reventada || w.reventada), apego: w.apego, balance: w.balance, pesas: w.pesas, cardio: w.cardio, pasos: w.pasos, extras: w.extras, auto: auto, pin: pn };
+      F[k] = { bateria: bat, reventada: !!(w.reventada || (bw && bw.estado === 'reventada')), apego: w.apego, balance: w.balance, pesas: w.pesas, cardio: w.cardio, pasos: w.pasos, extras: w.extras, auto: auto, pin: pn };
       F[k].datos = F[k].bateria != null || ['apego', 'balance', 'pesas', 'cardio', 'pasos'].some(function (q) { return F[k][q] != null }) || !!F[k].pin;
     });
     var f = { Todos: app, 'Sin energía': app.filter(function (k) { return F[k].bateria != null && F[k].bateria < 30 }), 'Reventada': app.filter(function (k) { return F[k].reventada }),
       'Sin pasos': app.filter(function (k) { return F[k].pasos === 0 }), 'Con extras': app.filter(function (k) { return F[k].extras }), '🤥 Nariz alta': app.filter(function (k) { return F[k].pin && F[k].pin.p.nariz > 55 }) };
     var IC2 = { 'Sin energía': '🪫', 'Reventada': '💥', 'Sin pasos': '👣', 'Con extras': '🍽️' };
     if (!f[S.bf]) S.bf = 'Todos';
+    var sinAc = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }, qT = sinAc((S.qq || {}).tabla).trim();   /* BUSCAR-TABLA-1228 (Noé 15:50) */
     var rk = function (k) { var x = F[k]; return x.bateria != null ? 0 : x.datos ? 1 : 2 };
-    var vis = f[S.bf].slice().sort(function (a, b) { var r = rk(a) - rk(b); if (r) return r; if (rk(a) === 0) { var d = (+F[a].bateria) - (+F[b].bateria); if (d) return d } return String(nombre(a)).localeCompare(String(nombre(b))) });
+    var vis = f[S.bf].filter(function (k) { return !qT || sinAc(nombre(k)).indexOf(qT) >= 0 }).sort(function (a, b) { var r = rk(a) - rk(b); if (r) return r; if (rk(a) === 0) { var d = (+F[a].bateria) - (+F[b].bateria); if (d) return d } return String(nombre(a)).localeCompare(String(nombre(b))) });
     var carg = (Q.cola && Q.cola.length) || Q.viv, deC = C.d && C.d.en ? ' · narices de las ' + new Date(C.d.en).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chihuahua' }) : '', sem = 'Semana del ' + esc(fc(L)) + ' al ' + esc(fc(sumaDias(L, 6))) + (lun ? ' (hoy es lunes: la semana pasada completa)' : ' (en curso)');
-    var h = '<div class="card" id="tablaCumpl1228"><h3>📈 Cumplimiento de tus alumnos</h3><div class="tiny" style="margin-bottom:10px">' + sem + ' · batería: su última semana real · 🤥 Pinocho: desde su último chequeo' + (carg ? ' · actualizando narices…' + deC : deC) + '</div>' +
+    var h = '<div class="card" id="tablaCumpl1228"><h3>📈 Cumplimiento de tus alumnos</h3><div class="tiny" style="margin-bottom:10px">' + sem + ' · 🤥 Pinocho: desde su último chequeo' + (carg ? ' · actualizando narices…' + deC : deC) + '</div>' +
+      '<div class="tiny" style="margin:-4px 0 10px;line-height:1.45">Todo es de esa semana. <b>🔋 Batería</b>: lo que comió contra lo que gastó (plan + pesas, cardio y pasos); 100 % = en zona. <b>Apego</b>: comidas completas de su plan. <b>Kcal vs plan</b>: kcal que registró contra las de su plan. <b>Pesas, cardio y pasos</b>: lo que cumplió de lo programado.</div>' +
       '<div class="row" style="margin-bottom:10px">' + Object.keys(f).map(function (k) { return '<button class="chipf" data-bf="' + k + '" aria-pressed="' + (S.bf === k) + '">' + (IC2[k] ? IC2[k] + ' ' : '') + k + ' <span class="n">' + f[k].length + '</span></button>' }).join('') + '</div>' +
-      '<div style="overflow-x:auto"><table class="mini" style="min-width:600px"><thead><tr><th>Alumno</th><th>Batería</th><th title="Nariz de Pinocho: 0 = todo registrado a tiempo; sube con lo registrado tarde, de golpe o sin registrar">🤥 Pinocho</th><th>Apego</th><th>Balance</th><th>Pesas</th><th>Cardio</th><th>Pasos</th></tr></thead><tbody>' +
+      '<div style="margin:-2px 0 10px"><input class="search" data-buscar="tabla" placeholder="Buscar alumno" value="' + esc((S.qq || {}).tabla || '') + '" style="max-width:280px;width:100%"></div>' + (qT && !vis.length ? '<div class="tiny" style="margin-bottom:8px">Nadie con «' + esc((S.qq || {}).tabla) + '» en esta lista.</div>' : '') +
+      '<div style="overflow-x:auto"><table class="mini" style="min-width:600px"><thead><tr><th>Alumno</th><th title="Energía de la semana: lo que comió contra lo que gastó (su plan más pesas, cardio y pasos). 100 % = en zona; menos = déficit; más = superávit">🔋 Batería</th><th title="Nariz de Pinocho: 0 = todo registrado a tiempo; sube con lo registrado tarde, de golpe o sin registrar">🤥 Pinocho</th><th title="Comidas de su plan que registró completas">Apego</th><th title="Kcal que registró contra las kcal de su plan">Kcal vs plan</th><th>Pesas</th><th>Cardio</th><th>Pasos</th></tr></thead><tbody>' +
       vis.map(function (k) {
         var x = F[k], P = x.pin, pp = P && P.p;
         var cPin = x.auto ? gris('autogestión') : pp ? '<span class="mono ' + pcN(pp.nariz) + '" style="font-weight:700" title="Etapa ' + pp.etapa + ' · ' + (pp.pctATiempo == null ? '—' : pp.pctATiempo + ' % a tiempo') + (pp.sinRegistro ? ' · ' + pp.sinRegistro + ' sin registro' : '') + ' · del ' + esc(fc(P.desde)) + ' al ' + esc(fc(P.hasta)) + '">🤥 ' + pp.nariz + '</span> ' + gris('etapa ' + pp.etapa) : (S.segD && S.segD[k] && S.segD[k].cargando) || (Q.cola && Q.cola.indexOf(k) >= 0) ? gris('…') : gris('sin datos');
@@ -15086,7 +15096,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var x = F[k], o = {}, P = x.pin, b = BS[k] || {};
       if (P && !P.cache) { o.z = P.p.nariz; o.e = P.p.etapa; if (P.p.pctATiempo != null) o.p = P.p.pctATiempo; if (P.p.sinRegistro) o.s = P.p.sinRegistro; o.d = P.desde; o.h = P.hasta }
       var w = semana(k); if (w) { o.w = {}; [['a', w.apego], ['bl', w.balance], ['pe', w.pesas], ['c', w.cardio], ['pa', w.pasos]].forEach(function (q) { if (q[1] != null) o.w[q[0]] = q[1] }); if (w.extras) o.w.x = 1; if (w.reventada) o.w.r = 1 }
-      if (b.bateria != null) { o.b = +String(b.bateria); if (b.estado) o.be = b.estado }
+      var bw = batSemW(k, L); if (bw) { o.b = Math.round(bw.bateria); if (bw.estado) o.be = bw.estado }
       if (Object.keys(o).length) n[k] = o;
     });
     C.escrito = true; var d = { en: new Date().toISOString(), hoy: hoy(), L: L, n: n };
