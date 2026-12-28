@@ -2031,7 +2031,9 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     var med = !!(cp.medidas || md.completo || ((md.kg_cm || {}).peso != null && (md.kg_cm || {}).cintura != null));
     var vr = V.reto || {}, video = !!(vr.ok || vr.enlace || vr.url);
     var pg = c.pago || {}, pago = /^(autorizado|pagado|sin_cobro|continuo)$/.test(pg.estado || '') || !!cp.pago;
-    var pagoOk = /^(autorizado|pagado|sin_cobro|continuo)$/.test(pg.estado || '');   // confirmado (no solo «subió su comprobante»)
+    var sinCobro = !!(a.sinCobro || (a.pago || {}).sinCobro || (a.chequeo || {}).sinCobro);   // SINCOBRO-1227 (Noé 27 dic 22:09): quien no paga sus chequeos (p. ej. su hermana, 5107)
+    var pagoOk = sinCobro || /^(autorizado|pagado|sin_cobro|continuo)$/.test(pg.estado || '');   // confirmado (no solo «subió su comprobante»)
+    if (sinCobro) pago = true;
     return { form: form, fotos: fotos, med: med, video: video, pago: pago, pagoOk: pagoOk, pagoEstado: pg.estado || null, n: [form, fotos, med, video].filter(Boolean).length, reportado: /^(reportado|revisado|entregado)$/.test(c.estado || '') };
   }
   window.panelEstadoChq = function (nip, c) { return estadoChq(nip, c, (window.PANEL_A || {})[nip]); };

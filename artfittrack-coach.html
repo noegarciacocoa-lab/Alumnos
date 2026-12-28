@@ -1502,7 +1502,8 @@ function vCasaViaje(){var C=[],V=[];Object.keys(S.sol.casa||{}).forEach(function
 var RANGOS=[['7','Últimos 7 días'],['30','Últimos 30 días'],['mes','Este mes'],['90','Últimos 3 meses'],['anio','Este año']];
 function rangoNeg(){var r=S.negR||'90',h=hoy();if(r==='mes')return [h.slice(0,8)+'01',h];if(r==='anio')return [h.slice(0,5)+'01-01',h];return [sumaDias(h,-(+r)+1),h]}
 function pagos(){return lista((S.N||{}).pagos)}
-function vNegocio2(){var tab=S.tab.negocio||'fin',R=rangoNeg(),P=pagos(),en=P.filter(function(p){return p.fecha>=R[0]&&p.fecha<=R[1]}),pag=en.filter(function(p){return p.estado==='Pagado'}),sum=function(L){return L.reduce(function(s,p){return s+(+p.monto||0)},0)};
+function vNegocio2(){var tab=S.tab.negocio||'fin',R=rangoNeg(),P=(window.negPanelPagos?window.negPanelPagos():pagos()),   /* NEG-PDF-1227: todos los cobros (Stripe, transferencias, reto, Harbiz) */
+  en=P.filter(function(p){return p.fecha>=R[0]&&p.fecha<=R[1]}),pag=en.filter(function(p){return p.estado==='Pagado'}),sum=function(L){return L.reduce(function(s,p){return s+(+p.monto||0)},0)};
   var head=ph('Datos de negocio','<select class="sel" data-act2="negR">'+RANGOS.map(function(o){return '<option value="'+o[0]+'"'+((S.negR||'90')===o[0]?' selected':'')+'>📅 '+o[1]+'</option>'}).join('')+'</select><span class="tag" style="align-self:center;max-width:none">'+esc(fc(R[0]))+' – '+esc(fc(R[1]))+'</span>')+'<div class="stabs">'+[['fin','Finanzas'],['cli','Clientes'],['serv','Servicios']].map(function(t){return '<button data-tab="'+t[0]+'" aria-current="'+(tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
   var body='';
   if(tab==='fin'){var prog=P.filter(function(p){return p.estado==='Programado'||p.estado==='Pendiente'}),venc=P.filter(function(p){return p.estado==='Vencido'||p.estado==='Reembolsado'}),man=pag.filter(function(p){return /Transferencia|Efectivo/.test(p.metodo)});
@@ -1516,8 +1517,8 @@ function vNegocio2(){var tab=S.tab.negocio||'fin',R=rangoNeg(),P=pagos(),en=P.fi
   else{var PR=lista((S.N||{}).productos);body='<div class="tw"><table class="t" style="min-width:700px"><thead><tr><th>Producto</th><th>Precio</th><th>Cobro</th><th>Alumnos</th></tr></thead><tbody>'+PR.map(function(p){var n=Object.keys(S.A).filter(function(k){var s=S.A[k].suscripcion||{};return s.producto===p.n||s.plan===p.n}).length;return '<tr><td>'+esc(p.n)+'</td><td class="mono">'+(p.precio?'$'+n0(p.precio):'por alumno')+'</td><td>'+esc(p.cada)+'</td><td class="mono">'+n+'</td></tr>'}).join('')+'</tbody></table></div>'}
   return migas('negocio')+riel('negocio',head+body)}
 document.addEventListener('change',function(e){var t=e.target;if(t.dataset&&t.dataset.act2==='negR'){S.negR=t.value;pintar()}});
-function vInformes(){return migas('informes')+riel('informes',ph('Informes')+'<div class="gridc">'+[['pagos','Pagos y facturación','Todos los cobros con fecha, alumno, método y estado'],['alumnos','Alumnos','Datos, modalidad, plan, estado y próximo chequeo'],['cumpl','Cumplimiento','Cumplimiento semanal y de 30 días por alumno']].map(function(x){return '<div class="gc"><h4>'+x[1]+'</h4><div class="small muted">'+x[2]+'</div><div class="acts"><button class="btn sm" data-act="csv" data-k="'+x[0]+'">⬇️ Descargar CSV</button></div></div>'}).join('')+'</div>')}
-ACT.csv=function(el){var k=el.dataset.k,rows;if(k==='pagos')rows=[['fecha','alumno','concepto','monto','metodo','estado']].concat(pagos().map(function(p){return [p.fecha,nombre(p.nip),p.concepto,p.monto,p.metodo,p.estado]}));
+function vInformes(){return migas('informes')+riel('informes',ph('Informes')+'<div class="gridc"><div class="gc" style="border:2px solid var(--hz-link)"><h4>📄 Reporte de contabilidad (PDF)</h4><div class="small muted">Cobros con tarjeta y por transferencia, comisiones de Stripe, depósitos a tu banco y lo que pagaste a Harbiz, del periodo que elijas (días, meses o años)</div><div class="acts"><button class="btn sm pri" data-act="negPdf">📄 Generar PDF</button></div></div>'+[['pagos','Pagos y facturación','Todos los cobros con fecha, alumno, método y estado'],['alumnos','Alumnos','Datos, modalidad, plan, estado y próximo chequeo'],['cumpl','Cumplimiento','Cumplimiento semanal y de 30 días por alumno']].map(function(x){return '<div class="gc"><h4>'+x[1]+'</h4><div class="small muted">'+x[2]+'</div><div class="acts"><button class="btn sm" data-act="csv" data-k="'+x[0]+'">⬇️ Descargar CSV</button></div></div>'}).join('')+'</div>')}
+ACT.csv=function(el){var k=el.dataset.k,rows;if(k==='pagos')rows=[['fecha','alumno','concepto','monto','metodo','estado']].concat((S.NEGU||pagos()).map(function(p){return [p.fecha,p.alumno||nombre(p.nip),p.detalle||p.concepto,p.monto,p.forma||p.metodo,p.estado]}));   /* NEG-PDF-1227: con todos los cobros */
   else if(k==='alumnos')rows=[['nip','nombre','modalidad','grupo','estado','proximo_chequeo']].concat(Object.keys(S.A).map(function(n){var a=S.A[n];return [n,a.nombre,modTxt(a.mod),a.grupo,a.estado||'activo',(a.chequeo||{}).proximo||'']}));
   else rows=[['nip','nombre','semana','30_dias']].concat(activos().map(function(n){var r=S.res[n]||{};return [n,nombre(n),r.s,r.m]}));
   var t=rows.map(function(r){return r.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
@@ -14124,6 +14125,506 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     finally { if (M0 === undefined) delete EV.medidas; else EV.medidas = M0; }
   };
 })();
+/* ===== NEG-PDF-1227 (Noé 27 dic 21:33 y 21:46, «Sí hazlo cinco pasos con el historial de Harbiz y la función de Stripe incluidos»;
+   periodo libre: «de varios años o meses»). Negocio con TODOS los cobros (ya no solo los que se registraban a mano) y el reporte de
+   contabilidad en PDF con el periodo que Noé elija.
+   Fuentes (una sola lista, sin duplicados por el id del pago de Stripe):
+     · aft/alumnos/<nip>/pagos (Stripe: ingreso, suscripción, extensión, enlace; reto por transferencia)
+     · aft/alumnos/<nip>/extensiones/<id>/pago (extensiones pagadas por transferencia o tarjeta)
+     · aft/chequeos/<nip>/<f>/pago y extPago (renovación y extensión por transferencia, con el comprobante leído)
+     · fittrack_ingreso/_pagos_ref (ingreso con tarjeta) y _inscripciones (ingreso por transferencia en México o internacional)
+     · aft/negocio/pagos (los que Noé registra a mano) · aft/coach/avisos_pago (intentos fallidos, pagos sin NIP)
+     · aft/negocio/historial_harbiz (cobros, reembolsos, comisiones y depósitos de Stripe Express de Harbiz + facturas de Harbiz, jul 2025–dic 2026)
+     · reporteStripe (función del servidor, solo lee): comisión de cada cobro, comisiones sueltas, reembolsos, depósitos a BBVA e intentos.
+   El PDF se arma en el navegador (jsPDF + autotable de cdnjs) y se descarga; no se guarda en ningún lado. */
+(function () {
+  'use strict';
+  var FN = 'https://us-central1-fittrack-pro-1ef09.cloudfunctions.net/';
+  var MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+  var CAT = { coaching: 'Coaching (8 semanas)', extension: 'Extensiones', reto: 'Reto Body Art', ingreso: 'Ingresos nuevos (test)', otro: 'Otros' };
+  var MET = { tarjeta: 'Tarjeta (Stripe ArtFit)', tarjeta_harbiz: 'Tarjeta (Stripe Express de Harbiz)', transferencia: 'Transferencia en México',
+    internacional: 'Transferencia internacional', efectivo: 'Efectivo', otro: 'Otro' };
+  var MET_C = { tarjeta: 'Tarjeta · Stripe ArtFit', tarjeta_harbiz: 'Tarjeta · Harbiz', transferencia: 'Transferencia MX', internacional: 'Transf. internacional', efectivo: 'Efectivo', otro: 'Otro' };
+  var EST = { pagado: 'Pagado', por_revisar: 'Por revisar', pendiente: 'Pendiente', vencido: 'Vencido', reembolsado: 'Reembolsado', rebotado: 'Rebotado' };
+  var PRUEBA = { '9054': 1, '7781': 1, '7780': 1 };
+  var LADA = [['598', 'Uruguay'], ['593', 'Ecuador'], ['595', 'Paraguay'], ['591', 'Bolivia'], ['502', 'Guatemala'], ['503', 'El Salvador'], ['504', 'Honduras'],
+    ['505', 'Nicaragua'], ['506', 'Costa Rica'], ['507', 'Panamá'], ['52', 'México'], ['54', 'Argentina'], ['56', 'Chile'], ['57', 'Colombia'], ['58', 'Venezuela'],
+    ['51', 'Perú'], ['53', 'Cuba'], ['34', 'España'], ['46', 'Suecia'], ['49', 'Alemania'], ['44', 'Reino Unido'], ['33', 'Francia'], ['39', 'Italia'], ['1', 'Estados Unidos o Canadá']];
+  var DN = null; try { DN = new Intl.DisplayNames(['es'], { type: 'region' }); } catch (e) { DN = null; }
+
+  function paisCod(c) { if (!c) return null; c = String(c).toUpperCase(); if (c === 'US') return 'Estados Unidos'; try { return DN ? DN.of(c) : c; } catch (e) { return c; } }
+  function paisDe(a) {
+    a = a || {}; var p = a.perfil || {}; if (p.pais) return p.pais;
+    var t0 = String(p.telefono || a.telefono || a.tel || ''), t = t0.replace(/[^\d]/g, ''); if (!t) return null;
+    if (!/^\s*\+/.test(t0) && t.length === 10) return 'México';
+    for (var i = 0; i < LADA.length; i++) if (t.indexOf(LADA[i][0]) === 0) return LADA[i][1];
+    return null;
+  }
+  function fMX(s) { s = String(s || ''); if (/^\d{4}-\d\d-\d\d$/.test(s)) return s; if (/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(s)) return s.slice(0, 10); var t = Date.parse(s); return isNaN(t) ? null : new Date(t - 216e5).toISOString().slice(0, 10); }
+  function hMX(s) { s = String(s || ''); if (/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(s)) return s.slice(11, 16); if (/T\d\d:/.test(s)) { var t = Date.parse(s); if (!isNaN(t)) return new Date(t - 216e5).toISOString().slice(11, 16); } return ''; }
+  function num(x) { var n = +x; return isFinite(n) ? Math.round(n * 100) / 100 : 0; }
+  function suma(L, k) { return Math.round(L.reduce(function (s, x) { return s + (+(k ? x[k] : x) || 0); }, 0) * 100) / 100; }
+  function catDe(t) { t = String(t || '').toLowerCase(); if (/reto/.test(t)) return 'reto'; if (/extensi/.test(t)) return 'extension'; if (/ingreso|test/.test(t)) return 'ingreso'; if (/suscrip|renov|coaching|periodo|factura|chequeo|alta/.test(t)) return 'coaching'; return 'otro'; }
+  function lst(v) { return Array.isArray(v) ? v.filter(function (x) { return x != null; }) : (v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }).filter(function (x) { return x != null; }) : []); }
+  function llamarFn(nombre, datos) {
+    if (!window.aftSesion || typeof window.aftSesion.token !== 'function') return Promise.reject(new Error('sin sesión del coach'));
+    return window.aftSesion.token().then(function (t) {
+      return fetch(FN + nombre, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ data: datos }) });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.result) throw new Error((j.error && j.error.message) || ('error ' + r.status)); return j.result; }); },
+      function () { throw new Error('la función de Stripe todavía no está activada'); });
+  }
+  var _hist = null;
+  function historial() { if (!_hist) _hist = get('aft/negocio/historial_harbiz').catch(function () { _hist = null; return null; }); return _hist; }
+
+  /* ---------- 1) la lista única ---------- */
+  function juntar(opc) {
+    opc = opc || {};
+    var nada = function () { return null; };
+    return Promise.all([get('aft/alumnos'), get('aft/chequeos').catch(nada), get('aft/negocio/pagos').catch(nada), get('fittrack_ingreso/_inscripciones').catch(nada),
+      get('fittrack_ingreso/_pagos_ref').catch(nada), get('aft/coach/avisos_pago').catch(nada), historial(),
+      opc.stripe ? llamarFn('reporteStripe', { desde: opc.desde, hasta: opc.hasta }).then(function (r) { return { r: r }; }, function (e) { return { err: e.message || String(e) }; }) : Promise.resolve(null)
+    ]).then(function (R) { return armar(R, opc); });
+  }
+  function armar(R, opc) {
+    var A = R[0] || {}, CH = R[1] || {}, NP = R[2], INS = R[3] || {}, PR = R[4] || {}, AV = R[5] || {}, H = R[6], ST = R[7];
+    var pagos = [], intentos = [], comisiones = [], reembolsos = [], depositos = [], gastos = [], visto = {}, negUsado = {};
+    var nom = function (nip) { return ((A[nip] || {}).nombre || '').trim() || ('NIP ' + nip); };
+    function add(o) { if (!o || !(o.monto > 0) || !o.fecha) return null; pagos.push(o); return o; }
+    function comp(c) { return c ? { banco: c.banco || null, referencia: c.referencia || null, fecha: c.fecha || null, monto: c.monto != null ? num(c.monto) : null, deMas: c.deMas || null } : null; }
+
+    // a) pagos guardados en cada alumno (Stripe y reto)
+    Object.keys(A).forEach(function (nip) {
+      var a = A[nip] || {}, P = a.pagos || {};
+      Object.keys(P).forEach(function (k) {
+        var v = P[k] || {}; if (v.prueba === true || !(+v.monto > 0)) return;
+        var stripe = /^(pi_|in_|cs_|ch_)/.test(k) || !!(v.sesion || v.recibo);
+        var conc = v.concepto && v.concepto !== 'suscripcion' ? v.concepto : (v.tipo === 'suscripcion' ? 'Suscripción 8 semanas' : (v.tipo === 'ingreso' ? 'Ingreso al coaching' : (v.concepto || v.tipo || 'Pago')));
+        visto[k] = 1;
+        add({ fecha: fMX(v.fecha || v.registradoEn), hora: hMX(v.fecha), nip: nip, alumno: nom(nip), pais: paisDe(a), concepto: conc, cat: catDe(conc + ' ' + (v.tipo || '')),
+          metodo: stripe ? 'tarjeta' : (/transfer/i.test((v.tipo || '') + ' ' + (v.metodo || '')) ? 'transferencia' : 'otro'), monto: num(v.monto), moneda: v.moneda || 'MXN',
+          estado: v.estado === 'rebotado' ? 'rebotado' : 'pagado', fuente: stripe ? 'Stripe ArtFit' : 'ArtFitTrack', id: k, aprobado: stripe ? 'Stripe' : (v.fuente === 'noe' ? 'Noé' : null), nota: v.nota || null });
+      });
+    });
+    // b) extensiones pagadas
+    Object.keys(A).forEach(function (nip) {
+      var a = A[nip] || {};
+      Object.keys(a.extensiones || {}).forEach(function (id) {
+        var e = a.extensiones[id] || {}, p = e.pago || {};
+        if (e.negPago != null) negUsado[e.negPago] = 1;
+        if (p.estado !== 'pagado' || p.prueba === true) return;
+        if (p.idPago && visto[p.idPago]) { pagos.forEach(function (r) { if (r.id === p.idPago) r.cat = 'extension'; }); return; }
+        visto['ext_' + nip + '_' + id] = 1;
+        add({ fecha: fMX(p.fecha || e.aplicadaEn || e.en), hora: hMX(p.fecha), nip: nip, alumno: nom(nip), pais: paisDe(a), concepto: 'Extensión ' + (e.semanas || '?') + ' sem', cat: 'extension',
+          metodo: p.metodo === 'stripe' ? 'tarjeta' : 'transferencia', monto: num(p.monto || e.costo), moneda: e.moneda || 'MXN', estado: 'pagado', fuente: 'ArtFitTrack',
+          id: 'ext_' + nip + '_' + id, comp: comp(p.comprobante), aprobado: p.metodo === 'stripe' ? 'Stripe' : (p.auto ? 'Solo (comprobante leído)' : 'Noé') });
+      });
+    });
+    // c) pagos dentro de cada chequeo (renovación y extensión por transferencia)
+    Object.keys(CH).forEach(function (nip) {
+      var a = A[nip] || {};
+      Object.keys(CH[nip] || {}).forEach(function (f) {
+        var c = CH[nip][f] || {}, pg = c.pago;
+        if (pg && +pg.monto > 0 && pg.prueba !== true && !(pg.idPago && visto[pg.idPago])) {
+          var est = /autorizado|pagado/.test(pg.estado || '') ? 'pagado' : (pg.estado === 'por_revisar' ? 'por_revisar' : 'pendiente');
+          add({ fecha: fMX(pg.autorizadoEn || (pg.comprobante || {}).en || pg.en || f), nip: nip, alumno: nom(nip), pais: paisDe(a), concepto: 'Renovación de coaching · chequeo ' + f, cat: 'coaching',
+            metodo: /stripe|tarjeta/i.test(pg.tipo || '') ? 'tarjeta' : 'transferencia', monto: num(pg.monto), moneda: pg.moneda || 'MXN', estado: est, fuente: 'ArtFitTrack', id: 'chq_' + nip + '_' + f,
+            comp: comp(pg.auto && pg.auto.comprobante), aprobado: est === 'pagado' ? (pg.auto ? 'Solo (comprobante leído)' : 'Noé') : null,
+            nota: pg.autoRevision && est !== 'pagado' ? 'No se aprobó solo: ' + pg.autoRevision.motivo : null });
+        }
+        Object.keys(c.extPago || {}).forEach(function (k) {
+          var x = c.extPago[k] || {}; if (!(+x.monto > 0) || x.prueba === true) return;
+          var e = (a.extensiones || {})[k] || {}; if (e.pago && e.pago.estado === 'pagado') return;   // ya contada en b)
+          add({ fecha: fMX((x.comprobante || {}).en || x.en || f), nip: nip, alumno: nom(nip), pais: paisDe(a), concepto: 'Extensión ' + (x.semanas || '?') + ' sem', cat: 'extension',
+            metodo: 'transferencia', monto: num(x.monto), moneda: x.moneda || 'MXN', estado: x.estado === 'pagado' ? 'pagado' : 'por_revisar', fuente: 'ArtFitTrack', id: 'extp_' + nip + '_' + k,
+            nota: x.autoRevision ? 'No se aprobó solo: ' + x.autoRevision.motivo : null });
+        });
+      });
+    });
+    // d) los que Noé registró a mano en Negocio › Gestión (sin las extensiones, que ya van arriba)
+    var EN = { Pagado: 'pagado', Programado: 'pendiente', Pendiente: 'pendiente', Vencido: 'vencido', Reembolsado: 'reembolsado' };
+    lst(NP).forEach(function (p, i) {
+      if (!p || negUsado[i] || !(+p.monto > 0)) return;
+      add({ fecha: fMX(p.fecha), nip: p.nip || null, alumno: p.nip ? nom(p.nip) : (p.nombre || '—'), pais: paisDe(A[p.nip]), concepto: p.concepto || 'Pago', cat: catDe(p.concepto),
+        metodo: /tarjeta|stripe/i.test(p.metodo || '') ? 'tarjeta' : (/transfer/i.test(p.metodo || '') ? 'transferencia' : (/efectivo/i.test(p.metodo || '') ? 'efectivo' : 'otro')),
+        monto: num(p.monto), estado: EN[p.estado] || 'pendiente', fuente: 'Registrado en el Coach', id: 'neg_' + i, aprobado: p.estado === 'Pagado' ? 'Noé' : null });
+    });
+    // e) test de ingreso: con tarjeta (_pagos_ref) y por transferencia (_inscripciones)
+    Object.keys(PR).forEach(function (ref) {
+      var v = PR[ref] || {}; if (v.estado !== 'confirmado' || v.prueba === true || (v.idPago && visto[v.idPago]) || !(+v.monto > 0)) return;
+      var nip = v.nip, a = A[nip] || {}, d = (INS[nip] || {}).datos || {};
+      if (v.idPago) visto[v.idPago] = 1;
+      add({ fecha: fMX(v.fecha), hora: hMX(v.fecha), nip: nip || null, alumno: v.pruebaProd ? 'Noé García (pago de prueba)' : (a.nombre || ((d.nombres || '') + ' ' + (d.apellidos || '')).trim() || ref), pais: paisDe(a), concepto: 'Ingreso al coaching (test)',
+        cat: 'ingreso', metodo: 'tarjeta', monto: num(v.monto), estado: 'pagado', fuente: 'Stripe ArtFit', id: v.idPago || ref, aprobado: 'Stripe',
+        nota: v.pruebaProd ? 'Pago de prueba con tarjeta real (Noé)' : null });
+    });
+    Object.keys(INS).forEach(function (nip) {
+      var x = INS[nip] || {}, p = x.pago || {}, d = x.datos || {};
+      if (PRUEBA[nip] || x.prueba || !/^(tr|remitly)$/.test(p.metodo || '') || !(+p.monto > 0)) return;
+      var est = /confirm|pagad/.test(p.estado || '') ? 'pagado' : (/revis/.test(p.estado || '') ? 'por_revisar' : 'pendiente');
+      add({ fecha: fMX(p.en || x.fecha), nip: nip, alumno: (A[nip] || {}).nombre || ((d.nombres || '') + ' ' + (d.apellidos || '')).trim() || ('NIP ' + nip), pais: paisDe(A[nip]) || d.pais || null,
+        concepto: 'Ingreso al coaching (test)', cat: 'ingreso', metodo: p.metodo === 'remitly' ? 'internacional' : 'transferencia', monto: num(p.monto), estado: est, fuente: 'Test de ingreso',
+        id: 'ing_' + nip, aprobado: est === 'pagado' ? 'Noé' : null, nota: est === 'pendiente' ? 'Eligió transferencia y aún no sube su comprobante' : null });
+    });
+    // f) avisos de cobro: intentos fallidos y pagos de enlace sin NIP
+    Object.keys(AV).forEach(function (k) {
+      var v = AV[k] || {};
+      if (v.tipo === 'intento_fallido') intentos.push({ id: k, fecha: fMX(v.fecha || v.detectadoEn), nombre: v.nombre || '—', pais: v.pais || null, monto: num(v.monto), concepto: v.concepto || '', motivo: v.motivo || '' });
+      else if (v.tipo === 'pago_sin_identificar' && !v.prueba && !visto[k] && +v.monto > 0) {
+        visto[k] = 1;
+        add({ fecha: fMX(v.fecha || v.en), nip: null, alumno: v.nombre || 'Sin nombre (enlace de pago)', pais: v.pais || null, concepto: v.concepto || 'Pago con enlace de Stripe', cat: catDe(v.concepto),
+          metodo: 'tarjeta', monto: num(v.monto), estado: 'pagado', fuente: 'Stripe ArtFit', id: k, aprobado: 'Stripe', nota: 'Pagó con enlace, sin NIP' });
+      }
+    });
+    // g) historial de Harbiz (Stripe Express + facturas de Harbiz)
+    var tc = 0;
+    if (H) {
+      tc = num((H.meta || {}).tcUsdMxn);
+      lst(H.pagos).forEach(function (p) {
+        add({ fecha: fMX(p.fecha), hora: hMX(p.fecha), nip: null, alumno: p.alumno || p.correo || 'Sin nombre', pais: p.pais === 'Chile*' ? 'Chile' : (p.pais || null), concepto: p.concepto || 'Cobro',
+          cat: catDe(p.concepto), metodo: 'tarjeta_harbiz', monto: num(p.importe), moneda: 'MXN', estado: 'pagado', reembolso: num(p.reembolso), fuente: 'Harbiz', id: p.id, aprobado: 'Stripe',
+          nota: p.estado && p.estado !== 'Cobrado' ? p.estado : null });
+      });
+      lst(H.mov).forEach(function (m) {
+        var f = fMX(m.fecha);
+        if (m.tipo === 'stripe_fee') comisiones.push({ fecha: f, concepto: m.desc || 'Comisión de Stripe', base: -num(m.monto), iva: num(m.iva), total: -num(m.neto), fuente: 'Harbiz' });
+        else if (m.tipo === 'refund') reembolsos.push({ fecha: f, concepto: m.desc || 'Reembolso', monto: -num(m.monto), fuente: 'Harbiz' });
+        else if (m.tipo === 'payout') depositos.push({ fecha: f, llegada: m.llegada || f, monto: -num(m.monto), estado: 'Depositado', cuenta: 'BBVA terminación 4118', fuente: 'Harbiz', id: m.id });
+        else if (m.tipo === 'payout_failure') depositos.push({ fecha: f, llegada: m.llegada || f, monto: -num(m.monto), estado: 'Regresado por el banco', cuenta: 'BBVA terminación 4118', fuente: 'Harbiz', id: m.id });
+      });
+      lst(H.facturas).forEach(function (x) {
+        gastos.push({ fecha: x.fecha, folio: x.folio, concepto: x.concepto, monto: num(x.monto), moneda: x.cur, mxn: x.cur === 'USD' ? (x.mxn != null ? num(x.mxn) : num(x.monto * tc)) : num(x.monto),
+          aprox: x.cur === 'USD' && x.mxn == null, proveedor: 'Harbiz (DUDY SOLUTIONS SL)' });
+      });
+    }
+    // h) Stripe ArtFit en vivo (comisiones, depósitos, reembolsos, intentos)
+    var stripeErr = null, stripe = null;
+    if (ST && ST.err) stripeErr = ST.err;
+    if (ST && ST.r) {
+      stripe = ST.r;
+      var porId = {}; pagos.forEach(function (r) { if (r.id) porId[r.id] = r; });
+      lst(stripe.movimientos).forEach(function (m) {
+        if (m.tipo === 'charge' || m.tipo === 'payment') {
+          var r = (m.pago && porId[m.pago]) || null;
+          if (!r) r = pagos.filter(function (x) { return x.metodo === 'tarjeta' && !x.stripe && x.monto === m.bruto && x.fecha === m.fecha; })[0] || null;
+          if (r) { r.comision = m.comision; r.iva = m.ivaComision; r.neto = m.neto; r.stripe = m.id; if (!r.pais && m.pais) r.pais = paisCod(m.pais); }
+          else add({ fecha: m.fecha, hora: m.hora, nip: m.nip, alumno: (m.nip && A[m.nip] && A[m.nip].nombre) || m.nombre || 'Sin nombre', pais: paisCod(m.pais), concepto: m.descripcion || 'Cobro con tarjeta',
+            cat: catDe(m.descripcion), metodo: 'tarjeta', monto: m.bruto, estado: 'pagado', comision: m.comision, iva: m.ivaComision, neto: m.neto, fuente: 'Stripe ArtFit', id: m.pago || m.id, stripe: m.id,
+            aprobado: 'Stripe', nota: 'Estaba en Stripe pero no en ArtFitTrack' });
+        } else if (m.tipo === 'stripe_fee' || m.tipo === 'tax_fee') comisiones.push({ fecha: m.fecha, concepto: m.descripcion || 'Comisión de Stripe', base: -num(m.bruto), iva: num(m.comision), total: -num(m.neto), fuente: 'Stripe ArtFit' });
+        else if (/refund/.test(m.tipo)) reembolsos.push({ fecha: m.fecha, concepto: m.descripcion || ('Reembolso' + (m.nombre ? ' a ' + m.nombre : '')), monto: -num(m.bruto), fuente: 'Stripe ArtFit' });
+        else if (m.tipo !== 'payout' && m.tipo !== 'payout_failure' && m.tipo !== 'payout_cancel') reembolsos.push({ fecha: m.fecha, concepto: (m.tipoTxt || m.tipo) + (m.descripcion ? ' · ' + m.descripcion : ''), monto: -num(m.neto), fuente: 'Stripe ArtFit', ajuste: true });
+      });
+      var EP = { paid: 'Depositado', pending: 'Próximo', in_transit: 'En camino', canceled: 'Cancelado', failed: 'Rechazado' };
+      lst(stripe.depositos).forEach(function (d) {
+        depositos.push({ fecha: d.creado, llegada: d.llegada, monto: d.estado === 'failed' || d.estado === 'canceled' ? 0 : d.monto, montoTxt: d.monto, estado: EP[d.estado] || d.estado,
+          cuenta: (d.banco || 'Banco') + (d.terminacion ? ' terminación ' + d.terminacion : ''), fuente: 'Stripe ArtFit', id: d.id, nota: d.motivo || null, porLlegar: d.estado === 'pending' || d.estado === 'in_transit' });
+      });
+      lst(stripe.intentos).forEach(function (i) { if (!intentos.some(function (x) { return x.id === i.id; })) intentos.push({ id: i.id, fecha: i.fecha, nombre: i.nombre || (i.nip ? nom(i.nip) : '—'), pais: paisCod(i.pais), monto: i.monto, concepto: i.descripcion || '', motivo: i.motivo || '' }); });
+    }
+    pagos.sort(function (x, y) { return (x.fecha + (x.hora || '')).localeCompare(y.fecha + (y.hora || '')); });
+    return { pagos: pagos, intentos: intentos, comisiones: comisiones, reembolsos: reembolsos, depositos: depositos, gastos: gastos, tc: tc, stripe: stripe, stripeErr: stripeErr,
+      conStripe: !!opc.stripe, hist: H ? { desde: (H.meta || {}).desde, hasta: (H.meta || {}).hasta } : null };
+  }
+
+  /* ---------- 2) cálculo de un periodo ---------- */
+  function periodo(D, desde, hasta) {
+    var en = function (f) { return f && f >= desde && f <= hasta; };
+    var P = D.pagos.filter(function (p) { return en(p.fecha); });
+    var pag = P.filter(function (p) { return p.estado === 'pagado'; });
+    var com = D.comisiones.filter(function (c) { return en(c.fecha); });
+    var comCobros = pag.filter(function (p) { return p.comision > 0; });
+    var reem = D.reembolsos.filter(function (r) { return en(r.fecha); });
+    var dep = D.depositos.filter(function (d) { return en(d.llegada); });
+    var gas = D.gastos.filter(function (g) { return en(g.fecha); });
+    var pend = P.filter(function (p) { return p.estado === 'por_revisar' || p.estado === 'pendiente' || p.estado === 'vencido'; });
+    var inten = D.intentos.filter(function (i) { return en(i.fecha); });
+    var porMet = {}; pag.forEach(function (p) { var m = porMet[p.metodo] = porMet[p.metodo] || { n: 0, monto: 0 }; m.n++; m.monto += p.monto; });
+    var T = {
+      cobros: pag.length, cobrado: suma(pag, 'monto'), reembolsos: suma(reem, 'monto'),
+      comCobros: suma(comCobros, 'comision'), comSueltas: suma(com, 'total'), depositado: suma(dep.filter(function (d) { return !d.porLlegar; }), 'monto'),
+      porLlegar: suma(dep.filter(function (d) { return d.porLlegar; }), 'monto'), gastos: suma(gas, 'mxn'),
+      transfer: suma(pag.filter(function (p) { return /transferencia|internacional|efectivo/.test(p.metodo); }), 'monto'),
+      pendiente: suma(pend, 'monto'), nPend: pend.length, nInt: inten.length
+    };
+    T.comisiones = Math.round((T.comCobros + T.comSueltas) * 100) / 100;
+    T.neto = Math.round((T.cobrado - T.reembolsos - T.comisiones) * 100) / 100;
+    T.resultado = Math.round((T.neto - T.gastos) * 100) / 100;
+    return { P: P, pag: pag, com: com, comCobros: comCobros, reem: reem, dep: dep, gas: gas, pend: pend, inten: inten, porMet: porMet, T: T };
+  }
+
+  /* ---------- 3) Panel de control de Negocio con la lista única ---------- */
+  var EPANEL = { pagado: 'Pagado', por_revisar: 'Pendiente', pendiente: 'Pendiente', vencido: 'Vencido', reembolsado: 'Reembolsado', rebotado: 'Vencido' };
+  var _cargando = false;
+  window.negPanelPagos = function () {
+    if (S.NEGU) return S.NEGU;
+    if (!_cargando) {
+      _cargando = true;
+      juntar({}).then(function (D) {
+        S.NEGU = D.pagos.map(function (p) { return { fecha: p.fecha, monto: p.monto, estado: EPANEL[p.estado] || 'Pendiente', metodo: p.metodo === 'tarjeta' || p.metodo === 'tarjeta_harbiz' ? 'Tarjeta (Stripe)' : (p.metodo === 'efectivo' ? 'Efectivo' : (p.metodo === 'otro' ? 'Otro' : 'Transferencia')), concepto: CAT[p.cat] || p.concepto, nip: p.nip, alumno: p.alumno, forma: MET[p.metodo] || p.metodo, detalle: p.concepto }; });
+        _cargando = false; if (S.v === 'negocio') pintar();
+      }, function () { _cargando = false; });
+    }
+    return lst((S.N || {}).pagos);
+  };
+
+  /* ---------- 4) el PDF ---------- */
+  var _atCarga = null, _jsCarga = null;
+  function cargaScript(src) { return new Promise(function (res) { var s = document.createElement('script'); s.src = src; s.onload = function () { res(true); }; s.onerror = function () { res(false); }; document.head.appendChild(s); }); }
+  function cargarJs() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(true);
+    if (!_jsCarga) _jsCarga = cargaScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then(function (ok) { if (!ok) _jsCarga = null; return ok && !!(window.jspdf && window.jspdf.jsPDF); });
+    return _jsCarga;
+  }
+  function cargarAutoTable() {
+    return cargarJs().then(function (ok) {
+      if (!ok) return false;
+      if (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable) return true;
+      if (_atCarga) return _atCarga;
+      _atCarga = new Promise(function (res) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'; s.onload = function () { res(!!(window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable)); }; s.onerror = function () { _atCarga = null; res(false); }; document.head.appendChild(s); });
+      return _atCarga;
+    });
+  }
+  var LOGO_NEG = 'data:image/png;base64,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';   // logo de ArtFit en blanco para la portada oscura
+  function logoBlanco() { return Promise.resolve({ d: LOGO_NEG, w: 107, h: 140 }); }
+  // jsPDF con letra estándar solo dibuja Latin-1: se cambian guiones largos, viñetas, comillas y se quitan emojis
+  function T(s) {
+    return String(s == null ? '' : s).replace(/[\u2013\u2014\u2212]/g, '-').replace(/[\u2022\u25CF]/g, '·').replace(/\u2026/g, '...').replace(/[\u201C\u201D\u00AB\u00BB]/g, '"')
+      .replace(/[\u2018\u2019]/g, "'").replace(/\u2192/g, '->').replace(/\u00A0/g, ' ').replace(/[^\x00-\xFF]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function $m(x, cero) { x = +x || 0; if (!x && cero !== true) return '-'; var s = Math.abs(x).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return (x < 0 ? '-$' : '$') + s; }
+  function fd(f) { if (!f) return '-'; var p = String(f).slice(0, 10).split('-'); return (+p[2]) + ' ' + MES3[+p[1] - 1] + ' ' + p[0]; }
+  function mesTxt(k) { var p = k.split('-'); var t = MES[+p[1] - 1]; return t.charAt(0).toUpperCase() + t.slice(1) + ' ' + p[0]; }
+
+  function generarPDF(D, desde, hasta) {
+    var X = periodo(D, desde, hasta), TT = X.T;
+    var J = window.jspdf.jsPDF, doc = new J({ unit: 'mm', format: 'letter', compress: true });
+    var W = doc.internal.pageSize.getWidth(), Hh = doc.internal.pageSize.getHeight(), M = 18;
+    var NAVY = [15, 27, 45], TEAL = [11, 110, 117], TEAL2 = [95, 208, 214], GRIS = [107, 118, 133], LINEA = [221, 227, 234], ROJO = [154, 59, 43], SUAVE = [244, 247, 250];
+    var perTxt = fd(desde) + ' - ' + fd(hasta), secs = [], y = 0, nsec = 0;
+    function txt(s, x, yy, o) { doc.text(T(s), x, yy, o || {}); }
+    function parrafo(s, size, color) { doc.setFont('helvetica', 'normal'); doc.setFontSize(size || 8.6); doc.setTextColor.apply(doc, color || GRIS); var L = doc.splitTextToSize(T(s), W - 2 * M); doc.text(L, M, y); y += L.length * (size || 8.6) * 0.42 + 2; }
+    function seccion(titulo, intro, nueva) {
+      if (nueva || y > Hh - 70) { doc.addPage(); y = M + 6; } else y += 8;
+      nsec++; secs.push({ n: nsec, t: titulo, p: doc.getNumberOfPages() });
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor.apply(doc, TEAL); txt(String(nsec), M, y);
+      doc.setTextColor.apply(doc, NAVY); txt(titulo, M + (nsec > 9 ? 9 : 6), y); y += 6;
+      if (intro) parrafo(intro);
+      y += 1;
+    }
+    function tabla(head, body, o) {
+      o = o || {};
+      var der = o.der || [];
+      var cs = {}; der.forEach(function (i) { cs[i] = { halign: 'right' }; }); Object.keys(o.anchos || {}).forEach(function (i) { cs[i] = Object.assign(cs[i] || {}, { cellWidth: o.anchos[i] }); });
+      doc.autoTable({
+        head: [head.map(T)], body: body.map(function (r) { var nr = r.map(function (c) { return (c && typeof c === 'object' && c.content != null) ? Object.assign({}, c, { content: T(c.content) }) : T(c); }); nr.__tipo = r.__tipo; return nr; }),
+        startY: y, margin: { left: M, right: M, top: M, bottom: 16 }, theme: 'plain',
+        styles: { font: 'helvetica', fontSize: o.fs || 7.4, cellPadding: { top: 1.5, bottom: 1.5, left: 1.6, right: 1.6 }, textColor: NAVY, lineColor: LINEA, lineWidth: { bottom: 0.15 }, overflow: 'linebreak', valign: 'middle' },
+        headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', fontSize: (o.fs || 7.4) - 0.6 },
+        columnStyles: cs,
+        didParseCell: function (dt) {
+          var raw = dt.row.raw;
+          if (dt.section === 'head' && der.indexOf(dt.column.index) >= 0) dt.cell.styles.halign = 'right';
+          if (dt.section === 'body' && raw && raw.__tipo) {
+            if (raw.__tipo === 'sub') { dt.cell.styles.fontStyle = 'bold'; dt.cell.styles.fillColor = [232, 238, 243]; }
+            if (raw.__tipo === 'tot') { dt.cell.styles.fontStyle = 'bold'; dt.cell.styles.fillColor = [214, 226, 235]; }
+            if (raw.__tipo === 'grupo') { dt.cell.styles.fontStyle = 'bold'; dt.cell.styles.textColor = 255; dt.cell.styles.fillColor = [31, 52, 78]; }
+          }
+          if (dt.section === 'body' && typeof dt.cell.raw === 'string' && /^-\$/.test(dt.cell.raw)) dt.cell.styles.textColor = ROJO;
+        }
+      });
+      y = doc.lastAutoTable.finalY + 4;
+    }
+    function fila(arr, tipo) { arr.__tipo = tipo; return arr; }
+    function grupo(t, n) { var r = [{ content: t, colSpan: n }]; r.__tipo = 'grupo'; return r; }
+
+    /* --- Portada --- */
+    doc.setFillColor.apply(doc, NAVY); doc.rect(0, 0, W, Hh, 'F');
+    doc.setFillColor(13, 74, 84); doc.circle(W + 6, -8, 70, 'F'); doc.setFillColor.apply(doc, NAVY); doc.circle(W + 12, -2, 50, 'F'); doc.setFillColor(16, 60, 72); doc.circle(W + 6, -8, 32, 'F');
+    if (generarPDF._logo) doc.addImage(generarPDF._logo.d, 'PNG', M, 18, 13 * generarPDF._logo.w / generarPDF._logo.h, 13);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(200, 212, 226); txt('ARTFIT  ·  HAZ ARTE CON TU CUERPO', M + 16, 26);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor.apply(doc, TEAL2); txt('REPORTE DE CONTABILIDAD', M, 58);
+    doc.setFontSize(23); doc.setTextColor(255, 255, 255); doc.text(doc.splitTextToSize(T('Cobros, comisiones, depósitos y gastos de mi coaching'), W - 2 * M - 20), M, 70);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(200, 212, 226);
+    doc.text(doc.splitTextToSize(T('Todo lo que cobré a mis alumnos (con tarjeta y por transferencia), lo que me descontó Stripe, lo que llegó a mi banco y lo que pagué por la plataforma, del ' + fd(desde) + ' al ' + fd(hasta) + '.'), W - 2 * M - 30), M, 92);
+    var yToc = 112;
+    var infoY = Hh - 58;
+    doc.setDrawColor(60, 78, 100); doc.setLineWidth(0.2); doc.line(M, infoY - 6, W - M, infoY - 6);
+    var info = [['TITULAR', 'Noé García Ibarra'], ['PERIODO DEL REPORTE', perTxt],
+      ['CUENTAS DE COBRO', D.hist ? 'Stripe Express de Harbiz · Stripe ArtFit · transferencias' : 'Stripe ArtFit · transferencias'], ['CUENTA DE DEPÓSITO', 'BBVA terminación 4118'],
+      ['MONEDA', 'Pesos mexicanos (MXN)'], ['ELABORADO', fd(fMX(new Date().toISOString())) + ', con los datos de ArtFitTrack' + (D.stripe ? ' y Stripe' : '')]];
+    info.forEach(function (it, i) { var cx = M + (i % 2) * ((W - 2 * M) / 2), cy = infoY + Math.floor(i / 2) * 15;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(143, 163, 187); txt(it[0], cx, cy);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.6); doc.setTextColor(255, 255, 255); txt(it[1], cx, cy + 5); });
+
+    /* --- 1 Resumen --- */
+    seccion('Resumen general', 'Cifras del ' + fd(desde) + ' al ' + fd(hasta) + ' en hora del centro de México. Cada cobro cuenta en la fecha en que se pagó; los depósitos, en la fecha en que llegaron a mi banco.', true);
+    var res = [['Cobrado a mis alumnos (' + TT.cobros + ' pagos)', $m(TT.cobrado, true)]];
+    Object.keys(MET).forEach(function (k) { if (X.porMet[k]) res.push(['   ' + MET[k] + ' (' + X.porMet[k].n + ')', $m(X.porMet[k].monto, true)]); });
+    res.push(['Reembolsos', $m(-TT.reembolsos, true)]);
+    res.push(['Comisiones de Stripe (con IVA)', $m(-TT.comisiones, true)]);
+    res.push(fila(['Me quedó de lo cobrado', $m(TT.neto, true)], 'sub'));
+    if (X.gas.length) { res.push(['Lo que pagué a Harbiz por la plataforma (en MXN)', $m(-TT.gastos, true)]); res.push(fila(['Resultado después de la plataforma', $m(TT.resultado, true)], 'tot')); }
+    res.push(['Depositado por Stripe a mi banco', $m(TT.depositado, true)]);
+    if (TT.porLlegar) res.push(['Depósitos de Stripe en camino', $m(TT.porLlegar, true)]);
+    res.push(['Transferencias que llegaron directo a mi cuenta', $m(TT.transfer, true)]);
+    if (D.stripe && D.stripe.saldo && hasta >= fMX(new Date().toISOString())) res.push(['Saldo en Stripe ArtFit que falta depositar (hoy)', $m(D.stripe.saldo.disponible + D.stripe.saldo.enCamino, true)]);
+    if (TT.nPend) res.push(['Pendiente o por revisar (' + TT.nPend + ')', $m(TT.pendiente, true)]);
+    if (TT.nInt) res.push(['Intentos de pago con tarjeta que no se completaron', String(TT.nInt)]);
+    tabla(['Concepto', 'Monto (MXN)'], res, { der: [1], fs: 8.4, anchos: { 1: 40 } });
+    var notas = [];
+    if (D.conStripe && !D.stripe) notas.push('No pude leer Stripe ArtFit (' + (D.stripeErr || 'sin respuesta') + '): las comisiones y los depósitos de esa cuenta no están incluidos.');
+    if (!D.conStripe) notas.push('Este reporte se generó sin consultar Stripe ArtFit: no incluye sus comisiones ni sus depósitos.');
+    if (D.hist && desde <= D.hist.hasta) notas.push('Lo de antes del 20 dic 2026 viene del historial de Harbiz (Stripe Express de Harbiz y su portal de facturación), cargado en ArtFitTrack el 27 dic 2026.');
+    notas.push('Las transferencias no pasan por Stripe: llegan directo a mi cuenta y no tienen comisión de Stripe.');
+    notas.forEach(function (n) { parrafo('· ' + n, 8); });
+
+    /* --- 2 Por mes --- */
+    var meses = {}, mk = function (f) { return String(f).slice(0, 7); }, Mm = function (k) { return meses[k] = meses[k] || { n: 0, cob: 0, ree: 0, com: 0, dep: 0, gas: 0 }; };
+    X.pag.forEach(function (p) { var m = Mm(mk(p.fecha)); m.n++; m.cob += p.monto; m.com += p.comision || 0; });
+    X.reem.forEach(function (r) { Mm(mk(r.fecha)).ree += r.monto; }); X.com.forEach(function (c) { Mm(mk(c.fecha)).com += c.total; });
+    X.dep.forEach(function (d) { if (!d.porLlegar) Mm(mk(d.llegada)).dep += d.monto; }); X.gas.forEach(function (g) { Mm(mk(g.fecha)).gas += g.mxn; });
+    var ks = Object.keys(meses).sort();
+    if (ks.length) {
+      seccion('Ingresos y gastos por mes', 'Neto = cobrado - reembolsos - comisiones de Stripe. La columna de Harbiz es lo que me cobró la plataforma, en pesos.', false);
+      var body = [], anio = null, acc = null, tot = { n: 0, cob: 0, ree: 0, com: 0, dep: 0, gas: 0 };
+      var cierra = function () { if (acc) body.push(fila(['Total ' + anio, String(acc.n), $m(acc.cob), $m(-acc.ree), $m(-acc.com), $m(acc.cob - acc.ree - acc.com), $m(acc.dep), $m(acc.gas)], 'sub')); };
+      ks.forEach(function (k) { var y4 = k.slice(0, 4), m = meses[k];
+        if (y4 !== anio) { cierra(); anio = y4; acc = { n: 0, cob: 0, ree: 0, com: 0, dep: 0, gas: 0 }; body.push(grupo(y4, 8)); }
+        Object.keys(acc).forEach(function (q) { acc[q] += m[q]; tot[q] += m[q]; });
+        body.push([mesTxt(k), String(m.n), $m(m.cob), $m(-m.ree), $m(-m.com), $m(m.cob - m.ree - m.com), $m(m.dep), $m(m.gas)]); });
+      cierra(); if (ks.length > 1 && Object.keys(meses).map(mk).length) body.push(fila(['Total del periodo', String(tot.n), $m(tot.cob), $m(-tot.ree), $m(-tot.com), $m(tot.cob - tot.ree - tot.com), $m(tot.dep), $m(tot.gas)], 'tot'));
+      tabla(['Mes', 'Pagos', 'Cobrado', 'Reembolsos', 'Com. Stripe', 'Neto', 'Depositado', 'Harbiz'], body, { der: [1, 2, 3, 4, 5, 6, 7] });
+    }
+
+    /* --- 3 Método · 4 Concepto · 5 País --- */
+    if (X.pag.length) {
+      seccion('Ingresos por forma de pago', null, false);
+      tabla(['Forma de pago', 'Pagos', 'Cobrado', '% del total'], Object.keys(MET).filter(function (k) { return X.porMet[k]; }).map(function (k) { return [MET[k], String(X.porMet[k].n), $m(X.porMet[k].monto), (TT.cobrado ? (X.porMet[k].monto / TT.cobrado * 100).toFixed(1) : '0') + ' %']; })
+        .concat([fila(['Total', String(TT.cobros), $m(TT.cobrado), '100 %'], 'tot')]), { der: [1, 2, 3] });
+      var pc = {}; X.pag.forEach(function (p) { var c = pc[p.cat] = pc[p.cat] || { n: 0, m: 0, al: {} }; c.n++; c.m += p.monto; c.al[p.alumno] = 1; });
+      seccion('Ingresos por concepto', null, false);
+      tabla(['Concepto', 'Alumnos', 'Pagos', 'Cobrado'], Object.keys(CAT).filter(function (k) { return pc[k]; }).map(function (k) { return [CAT[k], String(Object.keys(pc[k].al).length), String(pc[k].n), $m(pc[k].m)]; })
+        .concat([fila(['Total', '', String(TT.cobros), $m(TT.cobrado)], 'tot')]), { der: [1, 2, 3] });
+      var pp = {}; X.pag.forEach(function (p) { var k = p.pais || 'Sin registro', c = pp[k] = pp[k] || { n: 0, m: 0, al: {} }; c.n++; c.m += p.monto; c.al[p.alumno] = 1; });
+      seccion('Ingresos por país', 'El país sale del registro del alumno (o de la lada de su teléfono); en lo de Harbiz, del país de su tarjeta o de su perfil.', false);
+      tabla(['País', 'Alumnos', 'Pagos', 'Cobrado', '% del total'], Object.keys(pp).sort(function (a, b) { return pp[b].m - pp[a].m; }).map(function (k) { return [k, String(Object.keys(pp[k].al).length), String(pp[k].n), $m(pp[k].m), (TT.cobrado ? (pp[k].m / TT.cobrado * 100).toFixed(1) : '0') + ' %']; }), { der: [1, 2, 3, 4] });
+
+      /* --- 6 Por alumno --- */
+      var pa = {}; X.pag.forEach(function (p) { var c = pa[p.alumno] = pa[p.alumno] || { pais: p.pais, n: 0, m: 0, ree: 0, ini: p.fecha, fin: p.fecha }; c.n++; c.m += p.monto; c.ree += p.reembolso || 0; if (p.fecha < c.ini) c.ini = p.fecha; if (p.fecha > c.fin) c.fin = p.fecha; });
+      seccion('Ingresos por alumno', 'Ordenados de mayor a menor cobro. «Reembolsado» solo aplica a lo de Harbiz (los reembolsos de Stripe ArtFit salen en el resumen).', true);
+      tabla(['Alumno', 'País', 'Pagos', 'Cobrado', 'Reembolsado', 'Primer pago', 'Último pago'], Object.keys(pa).sort(function (a, b) { return pa[b].m - pa[a].m || a.localeCompare(b); }).map(function (k) { var c = pa[k]; return [k, c.pais || '-', String(c.n), $m(c.m), $m(-c.ree), fd(c.ini), fd(c.fin)]; }), { der: [2, 3, 4], anchos: { 0: 52 } });
+
+      /* --- 7 Detalle --- */
+      seccion('Detalle de los ' + X.pag.length + ' pagos', 'Cada pago con su forma de pago. En tarjeta, la comisión de Stripe ArtFit (con IVA) y lo que me quedó; en lo de Harbiz, Stripe Express cobraba sus comisiones aparte (sección de comisiones).', true);
+      var det = [], mes0 = null;
+      X.pag.forEach(function (p) { var k = mk(p.fecha); if (k !== mes0) { mes0 = k; det.push(grupo(mesTxt(k), 8)); }
+        det.push([fd(p.fecha), p.alumno, p.pais || '-', p.concepto + (p.nota ? ' (' + p.nota + ')' : ''), MET_C[p.metodo] || p.metodo, $m(p.monto), p.comision ? $m(-p.comision) : '-', p.neto != null ? $m(p.neto) : (p.comision ? $m(p.monto - p.comision) : $m(p.monto))]); });
+      tabla(['Fecha', 'Alumno', 'País', 'Concepto', 'Forma de pago', 'Cobrado', 'Comisión', 'Me quedó'], det, { der: [5, 6, 7], fs: 6.8, anchos: { 0: 18, 1: 38, 2: 21, 4: 29, 5: 18, 6: 15, 7: 18 } });
+    }
+
+    /* --- 8 Transferencias --- */
+    var trs = X.P.filter(function (p) { return /transferencia|internacional/.test(p.metodo); });
+    if (trs.length) {
+      seccion('Transferencias y sus comprobantes', 'Lo que leí del comprobante que subió el alumno y quién aprobó el pago: «Solo» = se aprobó automáticamente porque el comprobante cubría el monto; «Noé» = lo autoricé yo. Confírmalo con tu estado de cuenta.', false);
+      tabla(['Fecha', 'Alumno', 'Concepto', 'Monto', 'Comprobante', 'Aprobó', 'Estado'], trs.map(function (p) { var c = p.comp; return [fd(p.fecha), p.alumno, p.concepto, $m(p.monto),
+        c ? [c.monto != null ? 'Leí ' + $m(c.monto) : '', c.banco || '', c.referencia ? 'ref. ' + c.referencia : '', c.fecha ? fd(c.fecha) : '', c.deMas ? 'pagó ' + $m(c.deMas) + ' de más' : ''].filter(Boolean).join(' · ') : (p.nota || '-'),
+        p.aprobado || '-', EST[p.estado] || p.estado]; }), { der: [3], fs: 7, anchos: { 0: 20, 3: 20, 5: 22, 6: 18 } });
+    }
+
+    /* --- 9 Depósitos --- */
+    if (X.dep.length) {
+      seccion('Depósitos a mi banco', 'Lo que Stripe mandó a mi cuenta, en la fecha en que llegó. Las transferencias de alumnos llegan directo y no aparecen aquí.', X.dep.length > 25);
+      tabla(['Salió', 'Llegó', 'Cuenta', 'Origen', 'Monto', 'Estado'], X.dep.slice().sort(function (a, b) { return a.llegada.localeCompare(b.llegada); }).map(function (d) { return [fd(d.fecha), fd(d.llegada), d.cuenta, d.fuente === 'Harbiz' ? 'Stripe Express (Harbiz)' : 'Stripe ArtFit', $m(d.montoTxt != null ? d.montoTxt : d.monto), d.estado + (d.nota ? ' · ' + d.nota : '')]; })
+        .concat([fila(['Total depositado', '', '', '', $m(TT.depositado), TT.porLlegar ? $m(TT.porLlegar) + ' en camino' : ''], 'tot')]), { der: [4] });
+    }
+
+    /* --- 10 Comisiones --- */
+    if (X.com.length || X.comCobros.length) {
+      seccion('Comisiones de Stripe', 'En Stripe ArtFit la comisión se descuenta de cada cobro (aquí sale junto con su cobro); en Stripe Express de Harbiz y en Radar (revisión antifraude) se cobraban aparte.', X.com.length > 25);
+      var cb = X.comCobros.map(function (p) { return { f: p.fecha, r: [fd(p.fecha), 'Comisión del cobro de ' + p.alumno + ' (' + $m(p.monto) + ')', 'Stripe ArtFit', $m(-(p.comision - (p.iva || 0))), $m(-(p.iva || 0)), $m(-p.comision)] }; })
+        .concat(X.com.map(function (c) { return { f: c.fecha, r: [fd(c.fecha), c.concepto, c.fuente === 'Harbiz' ? 'Stripe Express (Harbiz)' : 'Stripe ArtFit', $m(-c.base), $m(-c.iva), $m(-c.total)] }; }))
+        .sort(function (a, b) { return a.f.localeCompare(b.f); }).map(function (z) { return z.r; });
+      tabla(['Fecha', 'Concepto', 'Origen', 'Comisión', 'IVA', 'Total'], cb.concat([fila(['Total', '', '', '', '', $m(-TT.comisiones)], 'tot')]), { der: [3, 4, 5], fs: 7 });
+    }
+
+    /* --- 11 Harbiz --- */
+    if (X.gas.length) {
+      seccion('Lo que pagué a Harbiz', 'Facturas que Harbiz (DUDY SOLUTIONS SL, Madrid) me cobró a mi tarjeta. Las de dólares se pasan a pesos con el tipo de cambio de su recibo o, si no lo trae, con el promedio ($' + (D.tc || 0).toFixed(2) + ' por dólar).', false);
+      tabla(['Fecha', 'Folio', 'Concepto', 'Moneda', 'Monto', 'En pesos'], X.gas.map(function (g) { return [fd(g.fecha), g.folio, g.concepto, g.moneda, (g.moneda === 'USD' ? 'US' : '') + $m(g.monto), $m(g.mxn) + (g.aprox ? ' aprox.' : '')]; })
+        .concat([fila(['Total', '', '', '', '', $m(TT.gastos)], 'tot')]), { der: [4, 5], fs: 7 });
+    }
+
+    /* --- 12 Pendientes --- */
+    if (X.pend.length || X.inten.length) {
+      seccion('Pendientes e intentos que no se completaron', null, false);
+      if (X.pend.length) { parrafo('Pagos por revisar o que todavía no llegan:', 8.6, NAVY);
+        tabla(['Fecha', 'Alumno', 'Concepto', 'Forma de pago', 'Monto', 'Estado'], X.pend.map(function (p) { return [fd(p.fecha), p.alumno, p.concepto + (p.nota ? ' (' + p.nota + ')' : ''), MET[p.metodo] || p.metodo, $m(p.monto), EST[p.estado] || p.estado]; }), { der: [4] }); }
+      if (X.inten.length) { parrafo('Intentos de pago con tarjeta que no se completaron (no entró dinero):', 8.6, NAVY);
+        tabla(['Fecha', 'Nombre', 'País', 'Monto', 'Concepto', 'Motivo'], X.inten.map(function (i) { return [fd(i.fecha), i.nombre, i.pais || '-', $m(i.monto), i.concepto, i.motivo]; }), { der: [3], fs: 7 }); }
+    }
+
+    /* --- 13 Notas --- */
+    seccion('Notas y fuentes', null, false);
+    [
+      'ArtFitTrack: pagos con tarjeta que registró Stripe ArtFit (ingreso, renovación, extensión), pagos por transferencia con su comprobante, los del reto y los que registré a mano en Negocio.',
+      D.stripe ? 'Stripe ArtFit (consultado al generar este reporte): comisión de cada cobro, comisiones sueltas, reembolsos, depósitos a mi banco e intentos fallidos.' : 'Stripe ArtFit no se consultó o no respondió: faltan sus comisiones y depósitos.',
+      D.hist ? 'Historial de Harbiz (' + fd(D.hist.desde) + ' - ' + fd(D.hist.hasta) + '): los cobros de Stripe Express de Harbiz, sus reembolsos, comisiones y depósitos a BBVA, y las facturas que Harbiz me cobró.' : '',
+      'Fechas en hora del centro de México. Montos en pesos mexicanos; los pagos en otra moneda se muestran como los convirtió Stripe.',
+      'Este reporte sirve como control de mis ingresos. Para lo fiscal (facturas del SAT, CFDI), hay que preguntarle al contador.'
+    ].filter(Boolean).forEach(function (n) { parrafo('· ' + n, 8.4, NAVY); });
+
+    /* --- índice en la portada y pie de página --- */
+    doc.setPage(1);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(143, 163, 187); txt('CONTENIDO', M, yToc); txt('PÁGINA', W / 2 + 18, yToc, { align: 'right' });
+    var yy = yToc + 6; doc.setDrawColor(60, 78, 100);
+    secs.forEach(function (s) { doc.setFontSize(8.2); doc.setTextColor.apply(doc, TEAL2); txt(String(s.n), M, yy); doc.setTextColor(230, 236, 242); txt(s.t, M + 6, yy); txt(String(s.p), W / 2 + 18, yy, { align: 'right' });
+      doc.setLineDashPattern([0.6, 0.8], 0); doc.line(M, yy + 2.2, W / 2 + 18, yy + 2.2); doc.setLineDashPattern([], 0); yy += 7; });
+    var N = doc.getNumberOfPages();
+    for (var i = 2; i <= N; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor.apply(doc, GRIS);
+      doc.setDrawColor.apply(doc, LINEA); doc.setLineWidth(0.2); doc.line(M, Hh - 11, W - M, Hh - 11);
+      txt('Noé García Ibarra · Reporte de contabilidad · ' + perTxt, M, Hh - 7); txt('Página ' + i + ' de ' + N, W - M, Hh - 7, { align: 'right' }); }
+    return { doc: doc, X: X, paginas: N };
+  }
+
+  window.negReporte = { juntar: juntar, periodo: periodo, generarPDF: generarPDF, cargarAutoTable: cargarAutoTable, logoBlanco: logoBlanco };
+
+  /* ---------- 5) la ventana para elegir el periodo ---------- */
+  function rangoAtajo(k) {
+    var h = hoy(), y = +h.slice(0, 4), m = +h.slice(5, 7);
+    var pad = function (n) { return String(n).padStart(2, '0'); }, finMes = function (yy, mm) { return yy + '-' + pad(mm) + '-' + pad(new Date(yy, mm, 0).getDate()); };
+    if (k === 'mes') return [h.slice(0, 8) + '01', h];
+    if (k === 'mesPas') { var yy = m === 1 ? y - 1 : y, mm = m === 1 ? 12 : m - 1; return [yy + '-' + pad(mm) + '-01', finMes(yy, mm)]; }
+    if (k === '3m') return [sumaDias(h, -90), h];
+    if (k === 'anio') return [y + '-01-01', h];
+    if (k === 'anioPas') return [(y - 1) + '-01-01', (y - 1) + '-12-31'];
+    return ['2025-07-01', h];
+  }
+  ACT.negPdf = function () {
+    var r = rangoAtajo('anio');
+    modal('<h3>📄 Reporte de contabilidad (PDF)</h3><p class="tiny" style="margin:4px 0 12px">Elige el periodo: puede ser de días, meses o varios años. Incluye lo de Harbiz (jul 2025 – 20 dic 2026), lo de ArtFitTrack y, si está activada, Stripe ArtFit.</p>' +
+      '<div class="row" style="gap:10px;flex-wrap:wrap"><label class="tiny">Desde<br><input type="date" id="npD" class="sel" value="' + r[0] + '" min="2025-01-01" max="' + hoy() + '"></label><label class="tiny">Hasta<br><input type="date" id="npH" class="sel" value="' + r[1] + '" min="2025-01-01" max="' + hoy() + '"></label></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0">' + [['mes', 'Este mes'], ['mesPas', 'Mes pasado'], ['3m', 'Últimos 3 meses'], ['anio', 'Este año'], ['anioPas', 'Año pasado'], ['todo', 'Todo']].map(function (x) { return '<button class="chipf" data-act="negPdfR" data-k="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<label class="tiny" style="display:flex;gap:6px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="npS" checked> Incluir comisiones y depósitos de Stripe ArtFit (lo lee en el momento)</label>' +
+      '<div class="row" style="gap:8px"><button class="btn pri" id="npGo" data-act="negPdfGo">⬇️ Generar PDF</button><span class="tiny" id="npE"></span></div>', '520px');
+  };
+  ACT.negPdfR = function (el) { var r = rangoAtajo(el.dataset.k); document.getElementById('npD').value = r[0]; document.getElementById('npH').value = r[1]; };
+  ACT.negPdfGo = function () {
+    var d = document.getElementById('npD').value, h = document.getElementById('npH').value, st = document.getElementById('npS').checked, E = document.getElementById('npE'), B = document.getElementById('npGo');
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || !/^\d{4}-\d\d-\d\d$/.test(h) || d > h) { E.textContent = 'Revisa las fechas: «desde» debe ser antes de «hasta».'; return; }
+    B.disabled = true; E.textContent = 'Juntando los pagos' + (st ? ' y leyendo Stripe' : '') + '…';
+    Promise.all([juntar({ stripe: st, desde: d, hasta: h }), cargarAutoTable(), generarPDF._logo ? Promise.resolve(generarPDF._logo) : logoBlanco()]).then(function (R) {
+      if (!R[1]) throw new Error('no se pudo cargar el generador de PDF (revisa tu internet)');
+      generarPDF._logo = R[2];
+      E.textContent = 'Armando el PDF…';
+      var out = generarPDF(R[0], d, h);
+      out.doc.save('ArtFit_Contabilidad_' + d + '_a_' + h + '.pdf');
+      E.textContent = '✓ Listo: ' + out.paginas + ' páginas · ' + out.X.T.cobros + ' pagos · ' + $m(out.X.T.cobrado, true) + (R[0].conStripe && !R[0].stripe ? ' · ⚠️ sin Stripe ArtFit: ' + R[0].stripeErr : '');
+      B.disabled = false;
+    }).catch(function (e) { E.textContent = '⚠️ ' + (e && e.message || e); B.disabled = false; });
+  };
+})();
+
 </script>
 </body>
 </html>
