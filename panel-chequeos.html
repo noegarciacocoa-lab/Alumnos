@@ -9815,6 +9815,39 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return window.panelEvento(accion, { nip: nip || null, resumen: resumen, ref: ref || ('coach/panel/db/sesiones~' + F + '~alumnos' + (nip ? '/' + nip : '')), fecha: F }).catch(function (x) { console.warn('evento', x); aviso2('⚠️ No pude avisarle a Claude al momento: lo verá en su siguiente revisión.', true); return null; });
   }
   window.panelAvisa = ev;
+  /* COLA-PANEL-1228 (Noé 28 dic 12:40 «espero que ya no falle con alumnos futuros»): lo que Noé decide en el Panel también entra a la cola
+     del despertador de la sesión principal (aft/coach/despertar), que la revisa cada hora; aft/eventos solo lo veía la autorrevisión 2 veces al día. */
+  function colaDespertar(motivo) {
+    var d = new Date(), id = new Date(d.getTime() - 6 * 3600e3).toISOString().replace(/[-:T]/g, '').slice(0, 14) + '_' + Math.random().toString(36).slice(2, 5);
+    return rest('aft/coach/despertar/' + id, 'PATCH', { en: d.toISOString(), motivos: [String(motivo)], atendido: false, por: 'panel' }).catch(function (x) { console.warn('cola', x); aviso2('⚠️ No pude dejarle el aviso a Claude en su cola: ' + motivo, true); });
+  }
+  window.panelCola = colaDespertar;
+  /* GRASA-REVISADO-1228 (Noé 28 dic 12:34): al marcar «Revisado» el Panel registra él mismo, al instante, el % de grasa estimado del análisis
+     (fotos.pctGrasa.ahora; un rango «33–34 %» se guarda como 33.5) en aft/evolucion/<nip>/medidas/<fecha del chequeo>, con respaldo.
+     Si el alumno ya registró el suyo ese día, no se toca. Si no hay % o falla, se deja en la cola para Claude. */
+  function numGrasa(v) {
+    if (typeof v === 'number') return v > 3 && v < 70 ? v : null;
+    var m = String(v || '').replace(/,/g, '.').match(/(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?/); if (!m) return null;
+    var r = Math.round(((+m[1]) + (m[2] ? +m[2] : +m[1])) / 2 * 10) / 10; return r > 3 && r < 70 ? r : null;
+  }
+  function registraGrasa(id, eid) {
+    var nip = String(id).split(',')[0].trim(), f = (window.PANEL_CHQ_FECHA || {})[nip], nom = nombreDe(id);
+    var a = (DATA.alumnos || []).find(function (x) { return x.id === id || x.id === nip; }) || {}, pg = (a.fotos || {}).pctGrasa || {}, v = numGrasa(pg.ahora);
+    var cierra = function (nota) { if (!eid) return; var t = new Date().toISOString(); rest('aft/eventos/' + eid, 'PATCH', { estado: 'atendido', atendidoEn: t, atendidoPor: 'panel', nota: nota }).catch(function () {}); };
+    var aClaude = function (por) { colaDespertar('REVISADO ' + nip + ' ' + nom + ': registrar su % de grasa estimado en Mi progreso (' + por + ')'); aviso2('⚠️ ' + nom + ': ' + por + '; ya le dejé a Claude el aviso para registrarlo.', true); };
+    if (!f) return aClaude('no encontré la fecha de su chequeo');
+    if (v == null) return aClaude('su análisis todavía no trae el % de grasa estimado');
+    var r = 'aft/evolucion/' + nip + '/medidas/' + f;
+    rest(r).then(function (m) {
+      if (m && m.grasa != null && m.grasa !== '') { cierra('Ya tenía grasa ' + m.grasa + ' % el ' + f + ': no se tocó.'); aviso2(nom + ' ya tenía su % de grasa del ' + f + ' (' + m.grasa + ' %): no lo toqué.'); return; }
+      var t = new Date().toISOString();
+      return rest('aft/coach/respaldos/evolucion_' + nip + '_' + f.replace(/-/g, '') + '_grasa', 'PUT', { ruta: r, antes: m || 'vacío', en: t })
+        .then(function () { return rest(r, 'PATCH', { grasa: v, grasaFuente: 'estimado del coach (' + String(pg.ahora) + ', fotos y medidas del chequeo)', grasaEn: t, grasaPor: 'panel · Revisado por Noé' }); })
+        .then(function () { return rest(r + '/grasa'); })
+        .then(function (g) { if (+g !== v) throw new Error('no quedó'); cierra('Registré grasa ' + v + ' % en aft/evolucion/' + nip + '/medidas/' + f + '.'); aviso2('✅ ' + nom + ': registré su ' + v + ' % de grasa estimado en Mi progreso (' + f + ').'); });
+    }).catch(function (x) { console.warn('grasa', x); aClaude('no pude registrar su % de grasa'); });
+  }
+  window.panelGrasa = registraGrasa;
   var REF = { REPORTE0_APROBADO: 'ingreso', REHACER_REPORTE0: 'ingreso' };
   var avisar = function (tipo, id, nombre) {
     String(id || '').split(',').filter(Boolean).forEach(function (n) {
@@ -9830,10 +9863,10 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       var antes = Object.assign({}, docDe(id)), r = _g.apply(this, arguments);
       try {
         var c = cambios || {}, nom = nombreDe(id);
-        if (c.decisionesListasEn && !antes.decisionesListasEn) ev('DECISIONES_LISTAS', id, 'Noé terminó las decisiones de ' + nom + ': integrar feedback y planeación (paso 6) en sesiones/' + F + '/propuestas/' + id);
-        if (c.estado === 'revisado' && antes.estado !== 'revisado') ev('REVISADO', id, nom + ' revisado (paso 4): registrar su % de grasa estimado en aft/evolucion (fecha del chequeo)');
-        if (c.estado === 'aprobado' && antes.estado !== 'aprobado') ev('FEEDBACK_APROBADO', id, 'Noé aprobó el feedback y la planeación de ' + nom + ' (paso 6)');
-        if (c.cambios && c.cambios.estado === 'pedido') ev('CAMBIOS_PEDIDOS', id, 'Noé pide cambios en la propuesta de ' + nom + ' (ver planInd / sus indicaciones)');
+        if (c.decisionesListasEn && !antes.decisionesListasEn) { ev('DECISIONES_LISTAS', id, 'Noé terminó las decisiones de ' + nom + ': integrar feedback y planeación (paso 6) en sesiones/' + F + '/propuestas/' + id); colaDespertar('DECISIONES LISTAS ' + id + ' ' + nom + ' (sesión ' + F + '): armar su feedback y planeación del paso 6'); }
+        if (c.estado === 'revisado' && antes.estado !== 'revisado') ev('REVISADO', id, nom + ' revisado (paso 4): registrar su % de grasa estimado en aft/evolucion (fecha del chequeo)').then(function (eid) { registraGrasa(id, eid); }, function () { registraGrasa(id, null); });
+        if (c.estado === 'aprobado' && antes.estado !== 'aprobado') { ev('FEEDBACK_APROBADO', id, 'Noé aprobó el feedback y la planeación de ' + nom + ' (paso 6)'); colaDespertar('FEEDBACK APROBADO ' + id + ' ' + nom + ' (sesión ' + F + '): paso 7, carga en ArtFitTrack'); }
+        if (c.cambios && c.cambios.estado === 'pedido') { ev('CAMBIOS_PEDIDOS', id, 'Noé pide cambios en la propuesta de ' + nom + ' (ver planInd / sus indicaciones)'); colaDespertar('CAMBIOS PEDIDOS ' + id + ' ' + nom + ' (sesión ' + F + '): rehacer con sus observaciones'); }
         if (c.planeacion && c.planeacion.estado === 'confirmada' && (antes.planeacion || {}).estado !== 'confirmada') ev('CARGA_CONFIRMADA', id, 'Carga confirmada (paso 7) de ' + nom + ': cargar en aft/planes + aft/agenda, verificar, subir el reporte a fittrack_chequeos y escribir el avance en carga7');
         if (c.pago === true && !antes.pago) autorizaPago(id);
       } catch (x) { console.warn(x); }
