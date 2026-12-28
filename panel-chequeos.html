@@ -4821,6 +4821,7 @@ function pintaWaLista(){
 // (config/historialWA, lo escribe la revisión horaria desde Escritorio › ArtFit-Chequeos › historial whatsapp) o lectura
 // completa ya hecha desde WhatsApp Web (DATA.waLectura, de datos/<id>/whatsapp_analisis.json). Solo pide exportar lo que falta.
 window.HIST_WA = window.HIST_WA || null;
+function fWa1228(s){ try { const d=new Date(s); if(isNaN(d)) return String(s||''); return d.toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',''); } catch(e){ return String(s||''); } }   // WA-VISPERA-1228
 function pintaWaHist337(){ const el=document.getElementById('waHist337'); if(!el) return;
   const nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const arch=(window.HIST_WA&&window.HIST_WA.archivos)||[];
@@ -4830,16 +4831,20 @@ function pintaWaHist337(){ const el=document.getElementById('waHist337'); if(!el
   const fil=L.map(x=>{ const n=nz(x.nombre).split(' ').filter(w=>w.length>2); const coincide=f=>{const fn=nz(f.nombre); return n.filter(w=>fn.includes(w)).length>=Math.min(2,n.length);};
     const man=arch.find(f=>!f.auto&&coincide(f)), au=arch.find(f=>f.auto&&coincide(f));
     const w=(DATA.waLectura||{})[x.id];
+    // WA-VISPERA-1228 (Noé 28 dic 10:49): también cuenta la lectura que guarda la víspera en sesiones/<F>/analisis/<nip>.lecturas.whatsapp
+    const lw=(x.lecturas||{}).whatsapp;
     let st, ok=false, manual=false;
-    if(man){ st='📥 Historial exportado ('+esc(man.fecha||'')+')'; ok=true; }
+    if(lw && lw.estado==='ok'){ st='✅ Leído por la víspera ('+esc(fWa1228(lw.en))+(lw.detalle?' · '+esc(lw.detalle):'')+')'; ok=true; }
+    else if(man){ st='📥 Historial exportado ('+esc(man.fecha||'')+')'; ok=true; }
     else if(au && au.completo!==false){ st='🤖 Capturado automáticamente ('+esc(au.fecha||'')+')'; ok=true; }
     else if(au){ st='⚠️ Captura incompleta (llegó hasta '+esc(au.desde||'—')+'): exporta su chat'; manual=true; }
     else if(w && w.hasta && w.hasta>=DATA.fecha.slice(0,8)+'01'){ st='✅ Leído completo desde WhatsApp Web ('+esc(w.mtime||'')+')'; ok=true; }
     else st='⏳ Pendiente: lo capturo automáticamente el día antes del chequeo';
     return {n:x.nombre,st,ok,manual}; });
   const falta=fil.filter(f=>!f.ok), manual=fil.filter(f=>f.manual);
+  const ulV=L.map(x=>((x.lecturas||{}).whatsapp||{}).en||'').filter(Boolean).sort().pop();   // WA-VISPERA-1228
   el.style.borderLeftColor = manual.length ? 'var(--ora)' : falta.length ? 'var(--muted, #94a3b8)' : 'var(--ok, #22c55e)';
-  el.innerHTML = '<b>📥 Historiales de WhatsApp de la sesión</b> <span class="muted">· revisado '+esc((window.HIST_WA&&window.HIST_WA.revisado)||'—')+'</span>'+
+  el.innerHTML = '<b>📥 Historiales de WhatsApp de la sesión</b> <span class="muted">· '+(ulV ? 'última lectura de la víspera: '+esc(fWa1228(ulV))+' · '+(fil.length-falta.length)+' de '+fil.length+' listos' : 'revisado '+esc((window.HIST_WA&&window.HIST_WA.revisado)||'—'))+'</span>'+
     '<div style="margin:4px 0 6px">'+(manual.length
       ? 'Los capturo automáticamente desde WhatsApp Web el día antes del chequeo. La captura de '+manual.length+' quedó incompleta: solo de '+(manual.length===1?'ese alumno':'esos alumnos')+' exporta el chat (⋮ → Más → Exportar chat → Sin archivos) y guárdalo en <b>Escritorio › ArtFit-Chequeos › historial whatsapp</b>.'
       : falta.length ? 'Los capturo automáticamente desde WhatsApp Web el día antes del chequeo; no necesitas exportar nada.'
