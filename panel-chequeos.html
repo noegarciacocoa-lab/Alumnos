@@ -1861,7 +1861,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
           var yt = x.yt || x.video || x.y || '', nom = x.n || x.name || x.nombre || '';
           var tags = (x.t || x.tags || x.grupos || []).slice(); (x.p || []).forEach(function (m) { tags.push(String(MU[m] || m).toLowerCase()); }); Object.keys(x.s || {}).forEach(function (m) { tags.push(String(MU[m] || m).toLowerCase()); });
           if (x.reg === 'peso_corporal') tags.push('peso corporal');
-          return { id: String(x.id || x.k || ('aft_' + i)), name: String(nom).trim(), owner: 'noe', url: yt ? 'https://youtu.be/' + yt : (x.url || ''), thumbnailUrl: yt ? 'https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg' : '', tags: tags };
+          return { id: String(x.id || x.k || ('aft_' + i)), name: String(nom).trim(), owner: 'SiawdF3xm94GTsWYW' /* MINIATURAS-1228: la biblioteca de ArtFitTrack es la de Noé (S346_NOE), no «catálogo general» */, url: yt ? 'https://youtu.be/' + yt : (x.url || ''), thumbnailUrl: yt ? 'https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg' : '', tags: tags };
         }).filter(function (x) { return x.name; });
       });
     return BIB;
@@ -5003,9 +5003,12 @@ const esCalent = x => /^calentamiento/i.test((x.n||'').trim());
 const principal = g => { const e = Object.entries(g||{}).sort((p,q)=>q[1]-p[1])[0]; return e ? e[0] : null; };
 function semaforo(a, x){ if (x.sem) return x.sem; const P = ((a.pesas||{}).progresion)||[]; const n = (x.n||'').trim().toLowerCase();
   const p = P.find(q => (q.ejercicio||'').trim().toLowerCase() === n); if (!p) return {c:'nuevo', m:'Entra en este bloque'};
-  if (p.cambio_pct > 0) return {c:'verde', m:`Progresa: ${p.inicio} → ${p.final} (+${p.cambio_pct}%)`};
-  if (p.cambio_pct < 0) return {c:'amarillo', m:`Bajó: ${p.inicio} → ${p.final}; revisar fatiga o ajustar rango`};
-  return {c: p.sesiones >= 6 ? 'rojo' : 'amarillo', m:`Sin progreso ${p.desde} → ${p.hasta} (${p.final})`}; }
+  const igual = p.inicio === p.final; /* SEMAFORO-1228: sin «undefined» (desde/hasta eran de Harbiz) y sin «Bajó» si el peso quedó igual */
+  if (p.cambio_pct > 0 && !igual) return {c:'verde', m:`Progresa: ${p.inicio} → ${p.final} (+${p.cambio_pct}%)`};
+  if (p.cambio_pct < 0 && !igual) return {c:'amarillo', m:`Bajó: ${p.inicio} → ${p.final}; revisar fatiga o ajustar rango`};
+  if (p.sinPeso) return {c:'amarillo', m:'Sin peso registrado' + (p.sesiones ? ` (${p.sesiones} sesiones)` : '')};
+  const ses = p.sesiones ? ` (${p.sesiones} ${p.sesiones === 1 ? 'sesión' : 'sesiones'})` : '';
+  return {c: p.sesiones >= 6 ? 'rojo' : 'amarillo', m: p.desde != null && p.hasta != null ? `Sin progreso ${p.desde} → ${p.hasta} (${p.final})` : `Sin progreso: se quedó en ${p.final}${ses}`}; }
 const DIAS_N = {2:['Lun','Jue'],3:['Lun','Mié','Vie'],4:['Lun','Mar','Jue','Vie'],5:['Lun','Mar','Mié','Jue','Vie'],6:['Lun','Mar','Mié','Jue','Vie','Sáb']};
 const PATRON_M = {2:'IS',3:'ISI',4:'ISIS',5:'ISISI',6:'ISISII'};
 function sufijo(rs){ const n = (rs.find(r=>/\|/.test(r.nombre))||{}).nombre || ''; return n.split('|').slice(1).join('|').trim(); }
@@ -5098,7 +5101,13 @@ function totalesDietaVivo(root, id, AJ){ const r0 = Math.round, q = sel => root.
 function hashTxt(s){ let h=0; for (const c of String(s)) h=(h*31+c.charCodeAt(0))|0; return 'r'+(h>>>0).toString(36); }
 function bandejaDecisiones(L5){
   const items=[]; L5.forEach(a=>{ const P=a.propuesta||{}; const res=docDe(a.id).resoluciones||{};
-    (P.paraNoe||[]).forEach(x=>{ if(!x||!x.pregunta) return; const k=hashTxt(x.pregunta); items.push({a, tipo:x.tipo||'decidir', preg:x.pregunta, sug:x.sugiero||'', k, r:res[k]}); }); });
+    (P.paraNoe||[]).forEach(x=>{ if(!x||!x.pregunta) return; const k=hashTxt(x.pregunta); items.push({a, tipo:x.tipo||'decidir', preg:x.pregunta, sug:x.sugiero||'', k, r:res[k]}); });
+    /* BANDEJA-BOTONES-1228 (Noé 15:21/15:33 «no muestras los botones de selección para las decisiones pendientes»): lo que la verificación
+       deja como decisión tuya (pendientes) o de salud (contraindicaciones) y no está ya en paraNoe entra aquí, con sus botones. */
+    const V=P.verificacion||{}, ya=(P.paraNoe||[]).map(x=>String((x&&x.pregunta)||'').toLowerCase());
+    [['salud',V.contraindicaciones],['decidir',V.pendientes]].forEach(([t,arr])=>(arr||[]).forEach(x=>{ const q=typeof x==='string'?x:((x&&(x.pregunta||x.texto))||''); if(!q) return;
+      const lo=q.toLowerCase().replace(/\s*\(paranoe\)\s*$/,''), cab=lo.slice(0,30); if(ya.some(y=>y&&(y.indexOf(cab)>=0||lo.indexOf(y.slice(0,30))>=0))) return;
+      const k=hashTxt(q); items.push({a, tipo:t==='salud'?'salud':'decidir', preg:(t==='salud'?'⚠️ Salud/lesión: ':'')+q, sug:(x&&x.sugiero)||'', k, r:res[k]}); })); });
   if(!items.length) return '';
   const dec=items.filter(i=>i.tipo!=='privado'), pri=items.filter(i=>i.tipo==='privado');
   const hechas=items.filter(i=>i.r&&i.r.decision).length; const abierto=store.get('bandejaAbierta', true);
@@ -5241,10 +5250,10 @@ function pintaPaso6(force){
       ${justificacionHTML(P)}
       ${(()=>{ const V=P.verificacion; if(!V) return `<div class="verif pend">🔎 Verificación independiente en curso…</div>`;
         const li=(arr,ic)=> (arr||[]).map(x=>`<li>${ic} ${esc(typeof x==='string'?x:JSON.stringify(x))}</li>`).join('');
-        const nP=(V.pendientes||[]).length, nC=(V.contraindicaciones||[]).length;
+        const _res=docDe(a.id).resoluciones||{}, _abierta=x=>!_res[hashTxt(typeof x==='string'?x:((x&&(x.pregunta||x.texto))||''))];
+        const nP=(V.pendientes||[]).filter(_abierta).length, nC=(V.contraindicaciones||[]).filter(_abierta).length;   /* BANDEJA-BOTONES-1228: se cuentan solo las que siguen abiertas */
         return `<details class="verif ${nC?'alerta':nP?'pend':'ok'}" ${nC||nP?'open':''}><summary><b>🔎 Verificación independiente</b> · ${nC?`⚠️ ${nC} punto(s) de salud/lesión · `:''}${nP} decisión(es) tuya(s) · ${(V.cambios||[]).length} corrección(es) hechas</summary>
-          ${nC?`<p style="margin:8px 0 2px"><b>Salud y lesiones: decide antes de aprobar</b></p><ul>${li(V.contraindicaciones,'⚠️')}</ul>`:''}
-          ${nP?`<p style="margin:8px 0 2px"><b>Necesita tu decisión</b></p><ul>${li(V.pendientes,'❓')}</ul>`:''}
+          ${nC||nP?`<p style="margin:8px 0 2px"><b>${nC?'⚠️ Salud y lesiones · ':''}Necesita tu decisión:</b> la contestas arriba, en «🧭 Lo que necesito de ti», con sus botones.</p>`:''}
           ${(V.cambios||[]).length?`<p style="margin:8px 0 2px"><b>Ya corregido</b></p><ul>${li(V.cambios,'✔')}</ul>`:''}
           ${(V.verificados||[]).length?`<details style="margin-top:6px"><summary class="muted">✔ Lo que se revisó y está bien (${V.verificados.length})</summary><ul>${li(V.verificados,'✔')}</ul></details>`:''}</details>`; })()}
       ${d.cambios&&d.cambios.estado==='pedido'?`<div class="pl-demo">✏️ Pediste cambios ${fmtD(d.cambios.en.slice(0,10))}: los rehago en 2 minutos o menos.</div>`:''}
@@ -6230,10 +6239,10 @@ function s346DeTags(x){ const T = (x.tags || []).map(s346Norm), I = s346Info(x.n
   if (!m.length && T.length) { const t0 = (x.tags || []).find(t => !S346_SINE[s346Norm(t)]); if (t0) m.push(t0.charAt(0).toUpperCase() + t0.slice(1)); }
   if (m.length) I.m = m; if (e.length) I.e = e; return I; }
 const s346Vid = u => { const m = String(u || '').match(/(?:shorts\/|youtu\.be\/|[?&]v=|\/vi\/|embed\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; };
-function s346Img(x, w){ const v = x && (s346Vid(x.url) || s346Vid(x.thumbnailUrl)), src = v && S346.th[v];
-  return src ? `<img class="s346-th" style="width:${w}px" src="${esc(src)}" alt="">` : `<span class="s346-th s346-thx" style="width:${w}px">${x ? '▶' : '—'}</span>`; }
+function s346Img(x, w){ const v = x && (s346Vid(x.url) || s346Vid(x.thumbnailUrl)), src = v && (S346.th[v] || 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg'); /* MINIATURAS-1228 (Noé 15:56): miniaturas.json ya no existe en github.io → directo de YouTube */
+  return src ? `<img class="s346-th" style="width:${w}px" src="${esc(src)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;s346-th s346-thx&quot; style=&quot;width:${w}px&quot;>▶</span>'">` : `<span class="s346-th s346-thx" style="width:${w}px">${x ? '▶' : '—'}</span>`; }
 function s346Usar(L, cuando){ S346.bib = []; S346.cat = []; S346.porId = {}; S346.porNom = {};
-  L.forEach(x => { x._i = s346DeTags(x); S346.porId[x.id] = x; (x.owner === S346_NOE ? S346.bib : S346.cat).push(x);
+  L.forEach(x => { if (x.owner === 'noe') x.owner = S346_NOE; /* MINIATURAS-1228: lista guardada (bib346p) de antes */ x._i = s346DeTags(x); S346.porId[x.id] = x; (x.owner === S346_NOE ? S346.bib : S346.cat).push(x);
     const k = s346Norm(x.name); if (!S346.porNom[k] || (x.owner === S346_NOE && S346.porNom[k].owner !== S346_NOE)) S346.porNom[k] = x; });
   S346.estado = 'lista'; S346.msg = `Tu biblioteca: ${S346.bib.length} ejercicios tuyos · catálogo general: ${S346.cat.length}` + (cuando ? ' · ' + cuando : ''); plPintar(true); try { pintaPaso6(false); } catch(e){} s346Lista(); }
 const S346_ERR = {needs_reauth: 'Reconecta HARBIZ en claude.ai → Configuración → Conectores.', server_not_connected: 'Agrega el conector HARBIZ en claude.ai → Configuración → Conectores.', not_in_manifest: 'El panel no pudo leer tu biblioteca de ArtFitTrack.', approval_required: 'Falta tu aprobación para leer tu biblioteca: acepta el permiso.', blocked_by_policy: 'No se pudo consultar la biblioteca.'};
