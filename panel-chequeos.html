@@ -5314,11 +5314,16 @@ function agendaFinal(a){
 function vistaPrevia(a){
   const G = agendaFinal(a); if(!G) return '<p class="muted">Evaluación inicial: aquí solo se guarda el reporte 0; la planeación la haces tú.</p>';
   const cal = calHTML(G);
+  /* DIETA-DESDE-VISTA-1228 (Noé 16:33 «asegurar que quede bien para los próximos chequeos»): la carga pone la dieta nueva desde dietaDesde
+     (un día antes del entrenamiento, CH-79; spec_carga/aft_cargar DIETA-DESDE-1219); la vista previa ahora lo muestra y lo cuenta. */
+  const _ini = String(G.FP.inicio || '').slice(0, 10), _dP = String(((a.propuesta || {}).dietaDesde) || '').slice(0, 10);
+  const _dd = /^\d{4}-\d{2}-\d{2}$/.test(_dP) && _dP < _ini ? _dP : (/^\d{4}-\d{2}-\d{2}$/.test(_ini) ? new Date(Date.parse(_ini + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) : '');
+  const _ddN = _dd ? Math.round((Date.parse(_ini + 'T12:00:00Z') - Date.parse(_dd + 'T12:00:00Z')) / 864e5) : 0;
   return `<div class="pl-b"><h3>👀 Vista previa antes de cargar en ArtFitTrack</h3>
-    <table class="pl-det"><tr><td><b>Dieta</b></td><td>${esc(G.nombre)} · ${esc(G.tipo)} · ${esc(G.fase)} · ${G.kcal} kcal (P ${G.p} · C ${G.c} · G ${G.g}) · todos los días</td></tr>
+    <table class="pl-det"><tr><td><b>Dieta</b></td><td>${esc(G.nombre)} · ${esc(G.tipo)} · ${esc(G.fase)} · ${G.kcal} kcal (P ${G.p} · C ${G.c} · G ${G.g}) · todos los días${_ddN > 0 && !a.regla518 ? ` · <b>desde el ${fmtD(_dd)}</b> (${_ddN === 1 ? 'un día' : _ddN + ' días'} antes del entrenamiento)` : ''}</td></tr>
     <tr><td><b>Entrenamiento</b></td><td>${G.ruts.map(r=>`${esc(r.dia)}: ${esc(r.nombre)} (${r.n} ejercicios)`).join('<br>')}</td></tr>
     <tr><td><b>Cardio</b></td><td>${G.cOn ? esc(G.cDias.join(', ')+' · '+G.cardioTxt) : 'Deshabilitado'}</td></tr>
-    <tr><td><b>Total en agenda</b></td><td>${G.nW} entrenamientos · ${G.nC} cardios${(G.extrasN||0)?` + ${G.extrasN} cardios extra`:''} · ${a.regla518 ? 'dieta: NO va en la agenda (autogestión: solo se asigna el plan)' : G.dias.length + ' días de dieta'} · ${G.FP.tareas.length} tareas del chequeo · chequeo ${fmtD(G.FP.chequeo)}</td></tr><tr><td><b>Periodo</b></td><td>${fmtD(G.FP.inicio)} – ${fmtD(G.FP.fin)} · ${G.FP.sem} semanas</td></tr></table>
+    <tr><td><b>Total en agenda</b></td><td>${G.nW} entrenamientos · ${G.nC} cardios${(G.extrasN||0)?` + ${G.extrasN} cardios extra`:''} · ${a.regla518 ? 'dieta: NO va en la agenda (autogestión: solo se asigna el plan)' : (G.dias.length + (_ddN > 0 ? _ddN : 0)) + ' días de dieta'} · ${G.FP.tareas.length} tareas del chequeo · chequeo ${fmtD(G.FP.chequeo)}</td></tr><tr><td><b>Periodo</b></td><td>${fmtD(G.FP.inicio)} – ${fmtD(G.FP.fin)} · ${G.FP.sem} semanas${_ddN > 0 && !a.regla518 ? ` · dieta desde el ${fmtD(_dd)}` : ''}</td></tr></table>
     <div style="margin-top:8px">${cal}</div></div>`;
 }
 window.DATA_INI = DATA.ingreso || [];
@@ -6239,8 +6244,23 @@ function s346DeTags(x){ const T = (x.tags || []).map(s346Norm), I = s346Info(x.n
   if (!m.length && T.length) { const t0 = (x.tags || []).find(t => !S346_SINE[s346Norm(t)]); if (t0) m.push(t0.charAt(0).toUpperCase() + t0.slice(1)); }
   if (m.length) I.m = m; if (e.length) I.e = e; return I; }
 const s346Vid = u => { const m = String(u || '').match(/(?:shorts\/|youtu\.be\/|[?&]v=|\/vi\/|embed\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; };
-function s346Img(x, w){ const v = x && (s346Vid(x.url) || s346Vid(x.thumbnailUrl)), src = v && (S346.th[v] || 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg'); /* MINIATURAS-1228 (Noé 15:56): miniaturas.json ya no existe en github.io → directo de YouTube */
-  return src ? `<img class="s346-th" style="width:${w}px" src="${esc(src)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;s346-th s346-thx&quot; style=&quot;width:${w}px&quot;>▶</span>'">` : `<span class="s346-th s346-thx" style="width:${w}px">${x ? '▶' : '—'}</span>`; }
+/* MINIATURAS-1228 (Noé 15:56 «No me salen las miniaturas de los videos»; 16:27 «Siguen sin verse» · 16:28 «Ni tampoco son reproducibles»):
+   miniaturas.json ya no existe en github.io → directo de YouTube (img.youtube.com, el mismo del Coach), sin carga diferida y con una copia
+   en memoria (S346.pre) para que al repintar el plan salgan al instante; en el plan, la miniatura abre el video aquí mismo. */
+function s346Img(x, w, ver){ const v = x && (s346Vid(x.url) || s346Vid(x.thumbnailUrl)), src = v && (S346.th[v] || 'https://img.youtube.com/vi/' + v + '/mqdefault.jpg');
+  if (src) { S346.pre = S346.pre || {}; if (!S346.pre[src]) { const im = new Image(); im.decoding = 'async'; im.src = src; S346.pre[src] = im; } }
+  const pic = src ? `<img class="s346-th" style="width:${w}px" src="${esc(src)}" alt="" decoding="async" onerror="this.outerHTML='<span class=&quot;s346-th s346-thx&quot; style=&quot;width:${w}px&quot;>▶</span>'">` : `<span class="s346-th s346-thx" style="width:${w}px">${x ? '▶' : '—'}</span>`;
+  return ver && v ? `<button type="button" class="s346-play" data-s346vid="${esc(v)}" title="Ver el video de «${esc(x.name || '')}»" aria-label="Ver el video">${pic}<span class="s346-pl" aria-hidden="true">▶</span></button>` : pic; }
+function s346Video(v, nom){
+  let h = document.getElementById('s346Vid');
+  if (!h) { h = document.createElement('div'); h.id = 's346Vid'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true'); document.body.appendChild(h);
+    h.addEventListener('click', ev => { if (ev.target === h || (ev.target.closest && ev.target.closest('[data-s346vcerrar]'))) { h.hidden = true; h.innerHTML = ''; } });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !h.hidden) { h.hidden = true; h.innerHTML = ''; } }); }
+  h.innerHTML = `<div class="s346-vbox"><div class="s346-vtop"><b>${esc(nom || 'Video del ejercicio')}</b><button type="button" class="pn-cam" data-s346vcerrar="1">✕ Cerrar</button></div>`
+    + `<div class="s346-vfr"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}?autoplay=1&playsinline=1&rel=0" title="${esc(nom || 'Video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`
+    + `<a class="s346-vyt" href="https://www.youtube.com/watch?v=${encodeURIComponent(v)}" target="_blank" rel="noopener">Si no se reproduce aquí, ábrelo en YouTube ↗</a></div>`;
+  h.hidden = false; }
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-s346vid]'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); const t = (b.getAttribute('title') || '').match(/«(.*)»/); s346Video(b.dataset.s346vid, t ? t[1] : ''); }, true);
 function s346Usar(L, cuando){ S346.bib = []; S346.cat = []; S346.porId = {}; S346.porNom = {};
   L.forEach(x => { if (x.owner === 'noe') x.owner = S346_NOE; /* MINIATURAS-1228: lista guardada (bib346p) de antes */ x._i = s346DeTags(x); S346.porId[x.id] = x; (x.owner === S346_NOE ? S346.bib : S346.cat).push(x);
     const k = s346Norm(x.name); if (!S346.porNom[k] || (x.owner === S346_NOE && S346.porNom[k].owner !== S346_NOE)) S346.porNom[k] = x; });
@@ -6271,7 +6291,7 @@ function s346Fila(id, ri, ei, e, est, d){
   else if (c) st = `<span class="pn-cam wait">⏳ ${c.a ? (c.a.origen === 'nuevo' ? 'Lo creo en ArtFitTrack y lo cambio' : 'Lo cambio') + ' por «' + esc(c.a.nombre) + '»' + (c.a.origen === 'harbiz' ? ' (del catálogo general)' : '') : ''}${c.a && c.desc ? ' · ' : ''}${c.desc ? 'descripción: «' + esc(c.desc) + '»' : ''} en 2 minutos o menos</span>`;
   const acc = prop && !(c && c.hecho) ? `<span class="s346-acc"><button type="button" class="pn-cam" data-s346c="${esc(id)}|${k}">🔄 Cambiar ejercicio</button><button type="button" class="pn-cam" data-s346d="${esc(id)}|${k}">✏️ Descripción</button>${c ? `<button type="button" class="pn-cam" data-s346u="${esc(id)}|${k}">↺ Deshacer</button>` : ''}</span>` : '';
   const ed = S346.abiertoDesc[id + '|' + k] ? `<div class="s346-ed"><label for="s346t-${esc(id)}-${k}">Rango o protocolo (lo que ve junto a las series)</label><textarea id="s346t-${esc(id)}-${k}" data-s346ta="${esc(id)}|${k}">${esc(c && c.desc != null ? c.desc : (e.reps || ''))}</textarea><button type="button" class="btn" data-s346g="${esc(id)}|${k}">Guardar descripción</button></div>` : '';
-  return {img: s346Img(x, 64), tag: x ? (x.owner === S346_NOE ? '' : ' <span class="s346-cat">del catálogo general</span>') : (S346.estado === 'lista' ? ' <span class="s346-cat">no está en tu biblioteca</span>' : ''), extra: (st ? '<div>' + st + '</div>' : '') + acc + ed};
+  return {img: s346Img(x, 64, true), tag: x ? (x.owner === S346_NOE ? '' : ' <span class="s346-cat">del catálogo general</span>') : (S346.estado === 'lista' ? ' <span class="s346-cat">no está en tu biblioteca</span>' : ''), extra: (st ? '<div>' + st + '</div>' : '') + acc + ed};
 }
 function s346Hoja(){ let h = document.getElementById('s346Hoja'); if (h) return h;
   h = document.createElement('div'); h.id = 's346Hoja'; h.hidden = true; h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true'); h.setAttribute('aria-labelledby', 's346T');
@@ -6333,7 +6353,9 @@ document.addEventListener('click', ev => { const b = ev.target && ev.target.clos
   if (b.dataset.s346u) { const CE = Object.assign({}, (PLN[id] || {}).cambiosEj || {}); delete CE[k]; return plGuardar(id, {cambiosEj: CE}); }
   if (b.dataset.s346d) { S346.abiertoDesc[id + '|' + k] = !S346.abiertoDesc[id + '|' + k]; return plPintar(true); }
   const ta = document.querySelector(`[data-s346ta="${CSS.escape(id + '|' + k)}"]`); S346.abiertoDesc[id + '|' + k] = false; s346Guardar(id, k, undefined, ta ? ta.value.trim() : ''); });
-(function(){ const st = document.createElement('style'); st.textContent = `.s346-th{display:inline-grid;place-items:center;aspect-ratio:16/9;border-radius:6px;object-fit:cover;background:var(--line,#dce7ea);flex:none;vertical-align:middle;color:var(--muted,#5b7680);font-size:12px}
+(function(){ const st = document.createElement('style'); st.textContent = `.s346-play{position:relative;padding:0;border:0;background:none;cursor:pointer;flex:none;line-height:0;border-radius:6px;vertical-align:middle}.s346-play:focus-visible{outline:2px solid var(--accent,#0F7C8C);outline-offset:2px}.s346-pl{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:15px;line-height:1;text-shadow:0 1px 4px rgba(0,0,0,.8);pointer-events:none}
+#s346Vid{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px}#s346Vid[hidden]{display:none}.s346-vbox{width:min(760px,100%);background:#12343B;color:#EAF4F5;box-shadow:0 10px 40px rgba(0,0,0,.5);border-radius:12px;padding:10px;display:grid;gap:8px}.s346-vtop{display:flex;justify-content:space-between;align-items:center;gap:8px}.s346-vfr{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}.s346-vfr iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.s346-vyt{font-size:13px;color:#7FD3DF}.s346-vtop b{font-size:15px}.s346-vtop .pn-cam{color:#EAF4F5;border-color:#7FD3DF}
+.s346-th{display:inline-grid;place-items:center;aspect-ratio:16/9;border-radius:6px;object-fit:cover;background:var(--line,#dce7ea);flex:none;vertical-align:middle;color:var(--muted,#5b7680);font-size:12px}
 .pn-ej li.s346-li{display:flex;gap:10px;align-items:flex-start}.pn-ej li.s346-li>div{min-width:0;flex:1}.s346-cat{font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px;background:#FDEBDC;color:#B5530A}
 .s346-chq{display:flex;gap:8px;align-items:flex-start;margin:4px 0}.s346-chq>div{min-width:0;flex:1}.s346-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.s346-ed{margin-top:6px}.s346-ed label{font-size:12px;font-weight:700;display:block}.s346-ed textarea{width:100%;box-sizing:border-box;min-height:56px;font:inherit}
 #s346Hoja{position:fixed;inset:0;z-index:10050;background:rgba(5,20,25,.45);display:flex;justify-content:flex-end}#s346Hoja[hidden]{display:none!important}
@@ -6357,7 +6379,7 @@ function s346FilaChq(a, ri, xi, x, ed){
   const fin = ['aprobado', 'enviado'].includes(estadoDe(a));
   const st = nu ? `<span class="pn-cam wait">⏳ Ejercicio nuevo: lo creo en ArtFitTrack al cargar («${esc(nu.nombre)}»)</span>`
     : (ed[b + 'origen346'] ? `<span class="pn-cam ok">🔄 Cambiado en el selector${ed[b + 'origen346'] === 'harbiz' ? ' · del catálogo general' : ''}</span>` : '');
-  return `<div class="s346-chq">${s346Img(m, 64)}<div>${m && m.owner !== S346_NOE ? '<span class="s346-cat">del catálogo general</span> ' : (!m && S346.estado === 'lista' ? '<span class="s346-cat">no está en tu biblioteca</span> ' : '')}${st}`
+  return `<div class="s346-chq">${s346Img(m, 64, true)}<div>${m && m.owner !== S346_NOE ? '<span class="s346-cat">del catálogo general</span> ' : (!m && S346.estado === 'lista' ? '<span class="s346-cat">no está en tu biblioteca</span> ' : '')}${st}`
     + (fin ? '' : `<span class="s346-acc"><button type="button" class="pn-cam" data-s346q="${esc(a.id)}|${ri}_${xi}">🔄 Cambiar ejercicio</button>${(ed[b + 'origen346'] || nu) ? `<button type="button" class="pn-cam" data-s346qu="${esc(a.id)}|${ri}_${xi}">↺ Deshacer</button>` : ''}</span>`) + '</div></div>';
 }
 function s346AbrirChq(aid, k){ const a = (DATA.alumnos || []).find(z => z.id === aid); if (!a) return; const [ri, xi] = k.split('_').map(Number), r = rutinasDe(a)[ri], x = r && r.ej[xi]; if (!x) return;
