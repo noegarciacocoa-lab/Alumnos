@@ -619,7 +619,7 @@ function vClientes(){var ks=Object.keys(S.A),cnt={activo:0,pausa:0,baja:0};ks.fo
       h+='<tr class="cl" data-al="'+k+'"><td><div class="row" style="flex-wrap:nowrap;gap:12px"><input type="checkbox" onclick="event.stopPropagation()"><span class="tiny" style="font-size:16px;color:#70707B">⋮</span><span class="av s">'+esc(ini(a.nombre))+'</span><div class="nm"><a href="#">'+esc(a.nombre)+'</a><small>NIP '+esc(k)+' · '+esc(a.nivel||'')+' · '+esc(a.esfuerzo||'RIR')+'</small></div></div></td>'+
        '<td>'+lista(a.etiquetas).map(function(t){return '<span class="tag">'+esc(t)+'</span>'}).join('')+'</td><td>'+modTxt(a.mod)+'</td><td><span class="small">'+esc(a.revision||'—')+'</span>'+((S.C.propuestas||{})[k]?'<div><span class="p p-am">📝 Propuesta lista</span></div>':'')+'</td>'+
        '<td class="small" style="white-space:nowrap">Sem. '+Math.max(1,Math.floor((new Date(hoy())-new Date(a.desde||hoy()))/(7*864e5))+1)+' de 8<br><span class="tiny">chequeo '+esc(fc((a.chequeo||{}).proximo))+'</span></td>'+
-       '<td>'+(sus.pendienteMigrar?'<span class="p p-am dotst">Crear suscripción</span>':'<span class="p p-g dotst">Sin plan de pago</span>')+'</td>'+
+       '<td>'+(sus.estado==='activa'?'<span class="p p-ok dotst">Activa</span>':sus.pendienteMigrar?'<span class="p p-am dotst">La activa en su chequeo</span>':'<span class="p p-g dotst">Sin plan de pago</span>')+'</td>'+
        '<td><span class="p '+pc(e.aprob)+'">'+(e.aprob==null?'—':e.aprob+'%')+'</span></td><td><span class="p '+pc(e.rend)+'">'+(e.rend==null?'—':e.rend+'%')+'</span></td>'+
        '<td><span class="cum"><span class="'+(r.s>=70?'up':'dn')+'">'+(r.s>=70?'↑':'↓')+' S. '+(r.s==null?'—':r.s+'%')+'</span><span class="'+(r.m>=70?'up':'dn')+'">'+(r.m>=70?'↑':'↓')+' M. '+(r.m==null?'—':r.m+'%')+'</span></span></td><td class="small">'+esc(fc(r.ult))+'</td></tr>'});
     h+='</tbody></table></div><div class="row sp" style="margin-top:14px;color:#313447"><span>1 - '+vis.length+' de '+vis.length+' elementos · Número de filas por página <select class="sel"><option>10</option><option selected>25</option><option>50</option></select></span><span class="tiny">El estado (activo, pausa, archivado) se cambia solo en la ficha, con motivo.</span></div>';
@@ -641,7 +641,7 @@ function ficha(){var nip=S.sel,a=S.A[nip]||{},e=(S.C.evaluacion||{})[nip]||{},p=
   var h='<div class="crumbs"><span class="c0">👥 Clientes /</span><span class="c1" data-go="clientes">Mis clientes</span><span class="c0">/</span><span class="av s">'+esc(ini(a.nombre))+'</span><b style="text-transform:uppercase;font-weight:400">'+esc(a.nombre)+'</b></div>'+
    '<div class="fhead"><span class="av">'+esc(ini(a.nombre))+'</span><div style="flex:1"><h2>'+esc(a.nombre)+' ✏️</h2>'+(a.condicion?'<span class="p" style="background:#fde7f1;color:#a3245d">🤰 '+esc(a.condicion)+'</span> ':'')+'<div class="muted small">Nivel '+esc(a.nivel||'—')+' · '+modTxt(a.mod)+' · NIP '+esc(nip)+' · '+esc(a.esfuerzo||'RIR')+(a.soloAlimentos?' · solo alimentos':'')+'</div>'+
    '<div class="row" style="margin-top:6px"><span class="p '+pc(e.aprob)+'">✅ Aprob. '+(e.aprob==null?'—':e.aprob+'%')+'</span><span class="p '+pc(e.rend)+'">📊 Rend. '+(e.rend==null?'—':e.rend+'%')+'</span><span class="p p-t">Sem. '+Math.max(1,Math.floor((new Date(hoy())-new Date(a.desde||hoy()))/(7*864e5))+1)+'</span><span class="p '+((a.estado||'activo')==='activo'?'p-ok':a.estado==='pausa'?'p-am':'p-red')+'">'+esc(a.estado||'activo')+'</span></div></div></div>';
-  if((a.suscripcion||{}).pendienteMigrar)h+='<div class="warn">⚠️ En su próximo chequeo hay que crearle la suscripción de ArtFitTrack (pagaba con suscripción automática en Harbiz).</div>';
+  if((a.suscripcion||{}).pendienteMigrar&&!a.noRenueva&&(a.suscripcion||{}).estado!=='activa')h+='<div class="warn">💳 Su suscripción de ArtFitTrack la activa en el paso del pago de su chequeo'+((a.chequeo||{}).proximo?' del '+esc(fc(a.chequeo.proximo)):'')+' (primer cobro ese día a las 6:00 a. m.). Aún no la activa. Pagaba con suscripción automática en Harbiz.</div>';
   var IC={plan:'📅',rend:'📊',info:'🪪',nut:'🍴',evo:'📈',notas:'💬',rep:'📄'};
   h+='<div class="fgrid"><div class="frail">'+tabs.map(function(t){return '<button data-ft="'+t[0]+'" aria-current="'+(S.ft===t[0])+'" title="'+t[1]+'"><span>'+IC[t[0]]+'</span>'+t[1]+'</button>'}).join('')+'</div><div class="fbody">';
   h+='<div class="ftabs">'+tabs.map(function(t){return '<button data-ft="'+t[0]+'" aria-current="'+(S.ft===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
@@ -1492,11 +1492,12 @@ ACT.calF=function(el){S.calF=S.calF||{};S.calF[el.dataset.k]=!S.calF[el.dataset.
 ACT.calDia=function(el){var f=el.dataset.f,cm=S.calMes||[+hoy().slice(0,4),+hoy().slice(5,7)-1],L=eventos(cm[0],cm[1])[f]||[];modal('<h3>'+esc(fc(f))+'</h3>'+(L.length?L.map(function(e){return '<div class="row sp" style="padding:9px 0;border-top:1px solid var(--hz-ln2)"><span><span class="chp '+(e.k==='ini'||e.k==='fin'?'pasos':e.k)+'">'+EVT[e.k][1]+' '+EVT[e.k][0]+'</span> <b style="font-weight:500">'+esc(nombre(e.nip))+'</b></span><button class="btn sm gh" data-abrir="'+e.nip+'" data-fta="'+(e.k==='chq'?'chq':e.k==='cobro'?'info':'plan')+'">Abrir ficha</button></div>'}).join(''):'<div class="muted">Sin eventos.</div>'))};
 
 /* ── En casa y viajes ── */
+function cuandoCV(t){if(!t)return '';var d=new Date(t);if(isNaN(d))return String(t).slice(0,10);return d.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'})+', '+d.toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'})}
 function vCasaViaje(){var C=[],V=[];Object.keys(S.sol.casa||{}).forEach(function(nip){lista(S.sol.casa[nip]).forEach(function(x){C.push([nip,x])})});Object.keys(S.sol.viaje||{}).forEach(function(nip){lista(S.sol.viaje[nip]).forEach(function(x){V.push([nip,x])})});
-  var est=function(x){return x.estado==='cargada'?'<span class="p p-ok">Cargada sola ✓</span><div class="tiny">'+esc(fc(String(x.cargada||'').slice(0,10)))+' '+esc(hm(x.cargada))+'</div>':'<span class="p p-am">Cargándose…</span>'};
+  var est=function(x){/* CAMPANA-1228: revertida = atendida (sigue con su programación habitual), con su aviso */var cg=x.cargada||x.cargadaEn;if(x.estado==='revertida'||x.revertidaEn)return '<span class="p p-ok">Atendida ✓</span><div class="tiny">'+esc(cuandoCV(x.revertidaEn))+'</div>'+((x.aviso||{}).texto?'<div class="tiny">'+esc(x.aviso.texto)+'</div>':'');return x.estado==='cargada'||cg?'<span class="p p-ok">Cargada sola ✓</span><div class="tiny">'+esc(cuandoCV(cg))+'</div>':'<span class="p p-am">Cargándose…</span>'};
   return migas('casaviaje')+ph('En casa y viajes')+nota('Las solicitudes se cargan solas en su plan en cuanto llegan; no necesitas revisarlas. Aquí ves qué llegó y cuándo quedó cargado.')+
    '<div class="sem">🏠 Entrenar en casa</div>'+(C.length?'<div class="tw"><table class="t" style="min-width:760px"><thead><tr><th>Alumno</th><th>Días</th><th>Motivo</th><th>Recibida</th><th>Estado</th></tr></thead><tbody>'+C.map(function(z){var x=z[1];return '<tr><td><div class="nmc" style="min-width:200px">'+av(z[0],'s')+'<a href="#" data-abrir="'+z[0]+'" data-fta="plan" data-fdia="'+esc(lista(x.dias)[0]||'')+'">'+esc(nombre(z[0]))+'</a></div></td><td class="small">'+lista(x.dias).map(fc).map(esc).join(', ')+'</td><td class="small">'+esc(x.motivo||'')+'</td><td class="small">'+esc(fc(String(x.ts).slice(0,10)))+' '+esc(hm(x.ts))+'</td><td>'+est(x)+'</td></tr>'}).join('')+'</tbody></table></div>':vacio('Sin solicitudes.'))+
-   '<div class="sem">✈️ Viajes</div>'+(V.length?'<div class="tw"><table class="t" style="min-width:820px"><thead><tr><th>Alumno</th><th>Fechas</th><th>Destino</th><th>Equipo</th><th>Recibida</th><th>Estado</th></tr></thead><tbody>'+V.map(function(z){var x=z[1];return '<tr><td><div class="nmc" style="min-width:200px">'+av(z[0],'s')+'<a href="#" data-abrir="'+z[0]+'" data-fta="plan" data-fdia="'+esc(x.desde)+'">'+esc(nombre(z[0]))+'</a></div></td><td class="small">'+esc(fc(x.desde))+' – '+esc(fc(x.hasta))+'</td><td class="small">'+esc(x.destino||'')+'</td><td class="small">'+esc(x.equipo||'')+'</td><td class="small">'+esc(fc(String(x.ts).slice(0,10)))+' '+esc(hm(x.ts))+'</td><td>'+est(x)+'</td></tr>'}).join('')+'</tbody></table></div>':vacio('Sin viajes.'))}
+   '<div class="sem">✈️ Viajes</div>'+(V.length?'<div class="tw"><table class="t" style="min-width:820px"><thead><tr><th>Alumno</th><th>Fechas</th><th>Destino</th><th>Equipo</th><th>Recibida</th><th>Estado</th></tr></thead><tbody>'+V.map(function(z){var x=z[1];return '<tr><td><div class="nmc" style="min-width:200px">'+av(z[0],'s')+'<a href="#" data-abrir="'+z[0]+'" data-fta="plan" data-fdia="'+esc(x.desde)+'">'+esc(nombre(z[0]))+'</a></div></td><td class="small">'+esc(fc(x.desde||lista(x.fechas)[0]))+' – '+esc(fc(x.hasta||lista(x.fechas).slice(-1)[0]))+'</td><td class="small">'+esc(x.destino||[x.viaje==='otro'?x.viajeOtro:x.viaje,x.balanza?'eligió: '+({proceso:'mantener mi proceso',equilibrio:'equilibrio',disfrutar:'disfrutar el viaje'}[x.balanza]||x.balanza):'',x.motivo?(window.aftEnEs1228?aftEnEs1228(x.motivo,x.motivoEs,x.esDe):x.motivo):''].filter(Boolean).join(' · '))+'</td><td class="small">'+esc(x.equipo||'')+'</td><td class="small">'+esc(cuandoCV(x.ts||x.recibidaEn||x.creada))+'</td><td>'+est(x)+'</td></tr>'}).join('')+'</tbody></table></div>':vacio('Sin viajes.'))}
 
 /* ── Negocio: Datos de negocio (Panel de control · Informes), Gestión y Productos ── */
 var RANGOS=[['7','Últimos 7 días'],['30','Últimos 30 días'],['mes','Este mes'],['90','Últimos 3 meses'],['anio','Este año']];
@@ -1536,7 +1537,7 @@ ACT.regPagoOk=function(){var p={nip:document.getElementById('rpA').value,monto:+
 function vProductos(){var tab=S.tab.productos||'prod',PR=lista((S.N||{}).productos);
   var h=migas('productos')+ph('Productos','<button class="btn pri" data-act="prodNuevo">＋ Nuevo producto</button>')+'<div class="stabs">'+[['prod','Productos'],['sus','Suscripciones'],['desc','Descuentos']].map(function(t){return '<button data-tab="'+t[0]+'" aria-current="'+(tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
   if(tab==='sus'){var ks=Object.keys(S.A).filter(function(k){return S.A[k].suscripcion||((S.A[k].pago||{}).tipo==='suscripcion')});
-    return h+nota('Los alumnos que pagaban con suscripción automática en Harbiz necesitan su suscripción de ArtFitTrack en su próximo chequeo.')+'<div class="tw"><table class="t" style="min-width:860px"><thead><tr><th>Alumno</th><th>Plan</th><th>Origen</th><th>Próximo cobro</th><th>Estado</th><th></th></tr></thead><tbody>'+ks.map(function(k){var s=S.A[k].suscripcion||{};return '<tr><td><div class="nmc" style="min-width:200px">'+av(k,'s')+'<a href="#" data-abrir="'+k+'" data-fta="info">'+esc(nombre(k))+'</a></div></td><td class="small">'+esc(s.producto||s.plan||'—')+'</td><td>'+(s.origen==='harbiz'?'Harbiz':'ArtFitTrack')+'</td><td class="small">'+esc(fc(s.inicio||(S.A[k].chequeo||{}).proximo))+'</td><td>'+(s.pendienteMigrar?'<span class="p p-am">Por crear</span>':'<span class="p p-ok">'+esc(s.estado||'Activa')+'</span>')+'</td><td>'+(s.pendienteMigrar?'<button class="btn sm pri" data-act="creaSus" data-nip="'+k+'">Crear suscripción</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+    return h+nota('Los alumnos que pagaban con suscripción automática en Harbiz la activan ellos mismos en el paso del pago de su chequeo («Activar mi suscripción» en «Mis chequeos»): el primer cobro es el día de su chequeo a las 6:00 a. m. (o en ese momento si la activan ese día). No necesitas crearla tú; la campana te avisa 14 días antes quién no la ha activado.')+'<div class="tw"><table class="t" style="min-width:860px"><thead><tr><th>Alumno</th><th>Plan</th><th>Origen</th><th>Próximo cobro</th><th>Estado</th><th></th></tr></thead><tbody>'+ks.map(function(k){var s=S.A[k].suscripcion||{};return '<tr><td><div class="nmc" style="min-width:200px">'+av(k,'s')+'<a href="#" data-abrir="'+k+'" data-fta="info">'+esc(nombre(k))+'</a></div></td><td class="small">'+esc(s.producto||s.plan||'—')+'</td><td>'+(s.origen==='harbiz'?'Harbiz':'ArtFitTrack')+'</td><td class="small">'+esc(fc(s.inicio||(S.A[k].chequeo||{}).proximo))+'</td><td>'+(s.pendienteMigrar?'<span class="p p-am">Por crear</span>':'<span class="p p-ok">'+esc(s.estado||'Activa')+'</span>')+'</td><td>'+(s.pendienteMigrar?'<button class="btn sm pri" data-act="creaSus" data-nip="'+k+'">Crear suscripción</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
   if(tab==='desc'){var D=lista((S.N||{}).cupones);return h+'<div class="row sp" style="margin-bottom:10px"><span class="muted small">Cupones de descuento para tus productos</span><button class="btn sm pri" data-act="cupNuevo">＋ Nuevo cupón</button></div>'+(D.length?'<div class="tw"><table class="t" style="min-width:560px"><thead><tr><th>Código</th><th>Descuento</th><th>Producto</th><th>Vence</th></tr></thead><tbody>'+D.map(function(c){return '<tr><td><b>'+esc(c.codigo)+'</b></td><td>'+c.pct+'%</td><td class="small">'+esc(c.producto)+'</td><td>'+esc(c.vence?fc(c.vence):'—')+'</td></tr>'}).join('')+'</tbody></table></div>':vacio('Sin cupones. En Harbiz usabas «Descuento del 20 %».'))}
   return h+'<div class="gridc" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">'+PR.map(function(p,i){return '<div class="gc"><div class="row sp" style="flex-wrap:nowrap"><h4>'+esc(p.n)+'</h4><span class="p '+(p.activo?'p-ok':'p-g')+'">'+(p.activo?'Visible':'Oculto')+'</span></div><div class="row" style="gap:6px"><span class="p p-t">'+(p.precio?'$'+n0(p.precio)+' MXN':'Precio por alumno')+'</span><span class="tag">'+esc(p.tipo)+'</span><span class="tag">'+esc(p.cada)+'</span></div><div class="tiny" style="margin-top:4px">Al comprar:</div>'+lista(p.auto).map(function(a){return '<div class="small">• '+esc(a)+'</div>'}).join('')+'<div class="acts"><button class="btn sm gh" data-act="prodEdit" data-i="'+i+'">✏️ Editar</button><button class="btn sm" data-act="prodLink" data-i="'+i+'">🔗 Enlace de compra</button></div></div>'}).join('')+'</div>'}
 function prodForm(i){var p=i==null?{n:'',precio:null,cada:'8 semanas',tipo:'Suscripción',auto:[],activo:true,desc:''}:lista(S.N.productos)[i],AU=['Etiqueta «coaching completo»','Etiqueta «reto body art 3»','Formulario de registro plan completo','Formulario de registro para reto BODY ART','Guías de entrenamiento y nutrición','Mensaje de bienvenida','Crear su NIP y cuenta'];
@@ -14840,6 +14841,236 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
   };
 })();
 
+</script>
+<script id="campana-1228">
+/* CAMPANA-1228 (Noé 28 dic 14:06-14:12):
+   1) todo en español: lo que el alumno escribió en otro idioma sale traducido (lo traduce la función del servidor TRADUCIR-1228 en
+      aft/bitacora/<nip>/<id>.es y en el motivoEs de las solicitudes); abajo, en chiquito, el original. Mientras llega: «🌐 traduciendo…».
+   2) fecha y hora en todos los avisos.  3) avisos de chequeo: «✓ Completo» o «Le falta: …».
+   4) casa y viaje: solo las PENDIENTES, con la opción que eligió (las cargadas o revertidas ya se atendieron; p. ej. María Yanet 9501, 24 nov).
+   5) suscripciones: ya se activan en el paso del pago de «Mis chequeos»; aquí solo las de los próximos 14 días, con la fecha y si ya la activó.
+   6) noRenueva (TingWen 9498): sin aviso de chequeo ni de suscripción. */
+(function () {
+  if (typeof alertas !== 'function') return;
+  var DIAMS = 864e5;
+  function nomb(nip) { var a = (S.A || {})[nip]; return (a && a.nombre) || 'alumno'; }
+  function h32(t) { var h = 0; t = String(t); for (var i = 0; i < t.length; i++) { h = ((h << 5) - h + t.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
+  function fechaCorta(f) { try { return new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return f; } }
+  function cuando(ts) {
+    if (!ts) return ''; if (typeof ts === 'string' && /^\d{4}-\d\d-\d\d$/.test(ts)) return fechaCorta(ts);
+    var d = new Date(ts); if (isNaN(d)) return '';
+    return d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+  }
+  function diasA(f) { return Math.round((new Date(f + 'T12:00:00') - new Date(hoy() + 'T12:00:00')) / DIAMS); }
+  var IDI = { zh: 'chino', 'zh-tw': 'chino', 'zh-cn': 'chino', en: 'inglés', pt: 'portugués', it: 'italiano', fr: 'francés', de: 'alemán', ru: 'ruso', ar: 'árabe', pl: 'polaco', ja: 'japonés', ko: 'coreano' };
+  var NO_LAT = /[\u0370-\u03FF\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+  /* texto del alumno en español: traducción del servidor, o aviso de que se está traduciendo */
+  function enEs(orig, es, de) {
+    orig = String(orig || '').trim(); if (!orig) return '';
+    if (es && String(es).trim() && String(es).trim() !== orig) return '🌐 ' + String(es).trim() + ' · original (' + (IDI[String(de || '').toLowerCase()] || de || 'otro idioma') + '): ' + orig;
+    if (NO_LAT.test(orig)) return '🌐 traduciendo… · original: ' + orig;
+    return orig;
+  }
+  window.aftEnEs1228 = enEs;
+  var BAL = { proceso: 'mantener mi proceso', equilibrio: 'equilibrio', disfrutar: 'disfrutar el viaje' };
+  var ATENDIDA = /^(cargada|revertida|rechazada|cancelada|atendida|descartada|aplicada|sin_cambio)$/;
+  function solPendiente(x) { return x && !ATENDIDA.test(String(x.estado || '')) && !x.cargadaEn && !x.revertidaEn && !x.cargada; }
+  function solFechas(x) {
+    var f = lista(x.fechas || x.dias); if (!f.length && x.desde) f = [x.desde, x.hasta || x.desde];
+    f = f.filter(Boolean).sort(); if (!f.length) return '';
+    return f.length === 1 || f[0] === f[f.length - 1] ? fechaCorta(f[0]) : (f.length > 2 && x.dias ? f.map(fechaCorta).join(', ') : 'del ' + fechaCorta(f[0]) + ' al ' + fechaCorta(f[f.length - 1]));
+  }
+  /* chequeos de hoy y mañana: lo que trae su aft/chequeos/<nip>/<fecha> (se lee una vez y se repinta la campana) */
+  var CH = {}, CHP = {};
+  function repintar() { clearTimeout(repintar.t); repintar.t = setTimeout(function () { try { document.querySelectorAll('.pnl').forEach(function (p) { var h = p.querySelector('h4'); if (h && /^Alertas \(/.test(h.textContent || '')) p.innerHTML = panelAlertas(); }); } catch (e) {} }, 250); }
+  function chq(nip, f) {
+    var k = nip + '|' + f; if (CH[k] !== undefined) return CH[k];
+    var T = ((S.CHQ || {})[nip] || (S.CHQT || {})[nip] || null); if (T && T[f]) { CH[k] = T[f]; return CH[k]; }
+    if (!CHP[k]) { CHP[k] = 1; get('aft/chequeos/' + nip + '/' + f).then(function (x) { CH[k] = x || {}; repintar(); }).catch(function () { CH[k] = {}; }); }
+    return null;
+  }
+  var PIEZA = { pago: 'pago', formulario: 'formulario', medidas: 'medidas', fotos: 'fotos', video: 'video' };
+  function estadoChq(nip, f) {
+    var c = chq(nip, f); if (c === null) return 'revisando lo que lleva…';
+    if (c.estado === 'reportado' || c.estado === 'revisado' || c.estado === 'entregado' || c.confirmadoEn) return '✓ Completo' + (c.confirmadoEn ? ' · confirmado ' + cuando(c.confirmadoEn) : '');
+    var co = c.completo || {}, falta = ['pago', 'formulario', 'medidas', 'fotos'].filter(function (k) { return !co[k]; });
+    if (co.video === false) falta.push('video');
+    return falta.length ? 'Le falta: ' + falta.map(function (k) { return PIEZA[k]; }).join(', ') : '✓ Completo, falta que lo confirme';
+  }
+  var _a = alertas;
+  alertas = function () {
+    var o = [], h = hoy(), man = sumaDias(h, 1);
+    try { o = _a.apply(this, arguments) || []; } catch (e) { console.warn('campana 1228', e); return []; }
+    var keep = [];
+    o.forEach(function (x) {
+      if (!x) return;
+      /* las de casa/viaje y suscripciones se arman abajo */
+      if ((x.e === '🏠' || x.e === '✈️') && x.ir === 'casaviaje') return;
+      if (x.e === '💳' && x.ir === 'suscripciones') return;
+      keep.push(x);
+    });
+    o = keep;
+    /* 1) molestias: en español y con fecha y hora */
+    var porTs = {};
+    Object.keys(S.B || {}).forEach(function (nip) { var B = S.B[nip] || {}; Object.keys(B).forEach(function (id) { var b = B[id]; if (b && b.de === 'alumno' && /Molestia|Lesi/i.test(b.tipo || '')) porTs[nip + '|' + (b.ts || '')] = b; }); });
+    o.forEach(function (x) {
+      if (x.e === '🩹' && x.abrir) { var b = porTs[x.abrir + '|' + (x.ts || '')]; if (b) x.s = enEs(b.texto, b.es, b.esDe); }
+    });
+    /* 3) chequeos de hoy y mañana: fecha, límite y lo que le falta; sin los que no renuevan */
+    o = o.filter(function (x) {
+      if (x.e !== '📋' || x.ir !== 'chequeos' || !/^Chequeo de /.test(x.t || '')) return true;
+      var nip = null; Object.keys(S.A || {}).some(function (n) { var a = S.A[n]; if (a && a.chequeo && (a.chequeo.proximo === h || a.chequeo.proximo === man) && x.t.indexOf('Chequeo de ' + a.nombre + ' ') === 0) { nip = n; return true; } return false; });
+      if (!nip) return true;
+      var a = S.A[nip]; if (a.noRenueva) return false;
+      var f = a.chequeo.proximo; x.s = fechaCorta(f) + ', límite 10:00 a. m. · ' + estadoChq(nip, f); x.abrir = x.abrir || null; return true;
+    });
+    /* «envió su chequeo»: con la hora en que lo confirmó */
+    o.forEach(function (x) {
+      if (x.e === '📋' && / envió su chequeo$/.test(x.t || '') && !/,/.test(x.s || '')) {
+        var nip = null; Object.keys(S.A || {}).some(function (n) { if (x.t.indexOf((S.A[n] || {}).nombre + ' envió') === 0) { nip = n; return true; } return false; });
+        if (nip) { var f = Object.keys(((S.CHQ || {})[nip]) || ((S.CHQT || {})[nip]) || {}).filter(function (k) { return fechaCorta(k) === x.s; })[0]; var c = f && chq(nip, f); if (c && c.confirmadoEn) x.s = 'Chequeo del ' + fechaCorta(f) + ' · enviado ' + cuando(c.confirmadoEn); }
+      }
+    });
+    /* 4) casa y viaje: solo las pendientes, con lo que eligió */
+    ['casa', 'viaje'].forEach(function (k) {
+      var src = (S.sol || {})[k] || {};
+      Object.keys(src).forEach(function (nip) {
+        var L = src[nip] || {}; if (Array.isArray(L)) L = Object.assign({}, L); else if (typeof L === 'object' && (L.estado || L.ts || L.fechas || L.creada)) L = { _: L };
+        Object.keys(L).forEach(function (id) {
+          var x = L[id]; if (!solPendiente(x) || (S.A[nip] || {}).estado === 'baja') return;
+          var fe = solFechas(x), env = x.recibidaEn || x.creada || x.ts || x.en || null;
+          var elig = k === 'viaje' ? [x.viaje && x.viaje !== 'otro' ? x.viaje : x.viajeOtro, x.balanza ? 'eligió: ' + (BAL[x.balanza] || x.balanza) : '', x.destino || ''].filter(Boolean).join(' · ') : [x.equipo || x.opcion || x.lugar || ''].filter(Boolean).join(' · ');
+          var mot = x.motivo ? enEs(x.motivo, x.motivoEs, x.esDe) : '';
+          var vieja = env && (Date.now() - Date.parse(env) > 3600e3);
+          o.push({ e: k === 'casa' ? '🏠' : '✈️', t: nomb(nip) + ' pidió ' + (k === 'casa' ? 'entrenar en casa' : 'viaje') + (fe ? ' ' + fe : ''),
+            s: [elig, mot, env ? 'enviada ' + cuando(env) : '', vieja ? '⚠️ aún sin cargarse en su plan' : 'se está cargando sola en su plan'].filter(Boolean).join(' · '),
+            ir: 'casaviaje', ts: env, k: 's' + h32('sol|' + k + '|' + nip + '|' + id) });
+        });
+      });
+    });
+    /* 5) suscripciones: la activa en el pago de su chequeo; solo las de los próximos 14 días */
+    Object.keys(S.A || {}).forEach(function (nip) {
+      var a = S.A[nip] || {}, su = a.suscripcion || {};
+      if (a.estado !== 'activo' || !su.pendienteMigrar || su.noRenueva || a.noRenueva || su.estado === 'activa') return;
+      var r = a.reto || {}, f = (r.coachingRenuevaEn && r.coachingRenuevaEn > h) ? r.coachingRenuevaEn : (a.chequeo || {}).proximo;
+      if (!f || diasA(f) < 0 || diasA(f) > 14) return;
+      o.push({ e: '💳', t: 'Suscripción de ' + nomb(nip) + ': aún no la activa', s: 'La activa en el pago de su chequeo del ' + fechaCorta(f) + ' (faltan ' + diasA(f) + (diasA(f) === 1 ? ' día' : ' días') + '); el primer cobro es ese día a las 6:00 a. m.', abrir: nip, ft: 'info', k: 'u' + h32('sus|' + nip + '|' + f) });
+    });
+    /* 2) fecha y hora en todos los avisos que todavía no la traen */
+    o.forEach(function (x) {
+      if (!x) return;
+      var s = String(x.s || ''), tiene = /\b\d{1,2}:\d{2}\b|\b(lun|mar|mié|jue|vie|sáb|dom)\.?,? \d{1,2}\b|\b\d{1,2} (de )?(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)/i.test(s);
+      if (tiene) return;
+      if (x.ts) { x.s = (s ? s + ' · ' : '') + cuando(x.ts); return; }
+      if (x.e === '🪫' && x.abrir) { var b = (S.C.bateria || {})[x.abrir] || {}, f2 = b.lunes || b.semana || null, t2 = b.actualizado || b.en || null; x.s = (s ? s + ' · ' : '') + (f2 ? 'semana del ' + fechaCorta(String(f2).slice(0, 10)) : '') + (t2 ? (f2 ? ', ' : '') + 'calculada ' + cuando(t2) : (f2 ? '' : 'esta semana')); }
+    });
+    return o;
+  };
+  try { if (typeof window.campanaBadge === 'function') setTimeout(window.campanaBadge, 500); } catch (e) {}
+})();
+</script>
+<script id="tabla-cumpl-1228">
+/* TABLA-CUMPL-1228 (Noé 28 dic 14:25, captura del Inicio: «Esto no se está mostrando correctamente y creo que también falta el Pinocho
+   me agradaría mucho ver las narices de todos»).
+   1) Apego / balance / pesas / cardio / pasos: se calculan por alumno en cuanto llegan sus 30 días (antes se esperaba a los 436 alumnos,
+      bajas incluidas, y se rendía al minuto → «—» para todos).
+   2) Los lunes: la semana pasada completa; de martes en adelante: la semana en curso (el subtítulo dice cuál).
+   3) Columna 🤥 Pinocho: nariz y etapa desde su último chequeo (el mismo cálculo de Seguimiento; fórmula con faltantes 1.5).
+   4) Sin datos: «sin datos» en gris y al final de la lista; sin pila verde. La batería sigue saliendo solo de fittrack_bateria. */
+(function () {
+  if (typeof vInicio !== 'function') return;
+  var Q = { cola: null, viv: 0, tP: 0, tm: null, n30: -1 };
+  function semObj() { var L = lunesDe(hoy()); return hoy() === L ? sumaDias(L, -7) : L; }
+  function semana(nip) {
+    var x = (S.r30 || {})[nip]; if (!x || !x.ag) return null;
+    var res = null; try { res = aftfRes(nip, x.ag, x.rg || {}, sumaDias(hoy(), -30), hoy()) } catch (e) {} if (!res) return null;
+    var L = semObj(), s = (res.semanas || []).filter(function (w) { return w.lunes === L })[0]; if (!s) return null;
+    var b = s.bateria || {}, d = s.dieta || {};
+    return { apego: d.apego, balance: b.consumo, pesas: (s.pesas || {}).pct, cardio: (s.cardio || {}).pct, pasos: (s.pasos || {}).pct, extras: d.extras, reventada: b.estado === 'exceso' };
+  }
+  function pin(nip) {
+    var D = (S.segD || {})[nip]; if (!D || D.cargando || D.err) return null;
+    var R = null; try { R = aftfRes(nip, D.ag, D.rg, D.desde, D.hasta, true, D.chq) } catch (e) {}
+    return R && R.pinocho && R.pinocho.nariz != null ? { p: R.pinocho, desde: D.desde, hasta: D.hasta } : null;
+  }
+  function enInicio() { return S.v === 'inicio' && !S.sel }
+  function repinta() {
+    if (!enInicio() || document.querySelector('.modal.on')) return;
+    var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    var n = Date.now(); if (n - Q.tP < 3000) { clearTimeout(Q.tm); Q.tm = setTimeout(repinta, 3000 - (n - Q.tP)); return }
+    Q.tP = n; try { pintar() } catch (e) {}
+  }
+  /* periodo de cada activo para su Pinocho: lo mismo que lee Seguimiento (segCarga) y en la misma caja S.segD (la ficha lo reusa),
+     pero sin cargar su evolución (cargaEv repinta por cada alumno); 6 a la vez */
+  function cargaPer(nip, fin) {
+    S.segD = S.segD || {}; var p = planDe(nip, hoy()) || plan(nip) || {}, a = S.A[nip] || {}, per = (a.chequeo || {}).periodo,
+      desde = (per && per.desde) || p.desde || sumaDias(hoy(), -55), hasta = (per && per.hasta) || p.hasta || hoy(), D = S.segD[nip];
+    if (D && D.desde === desde && D.hasta === hasta && !D.err) return fin(D.cargando ? null : D);
+    D = S.segD[nip] = { desde: desde, hasta: hasta, cargando: true, t: Date.now() };
+    var listo = false, to = setTimeout(function () { if (listo) return; listo = true; D.cargando = false; D.err = 'la lectura tardó más de 25 s'; D.t = Date.now(); fin(D) }, 25000);
+    Promise.all([get('aft/agenda/' + nip, rango(desde, hasta)), get('aft/registros/' + nip, rango(desde, hasta)), get('aft/chequeos/' + nip).catch(function () { return null }), get('aft/coach/mapa/' + nip).catch(function () { return null })]).then(function (r) {
+      D.ag = r[0] || {}; D.rg = r[1] || {}; D.chq = r[2] || {}; D.mapa = r[3] || {}; delete D.err;
+      if (listo) return; listo = true; clearTimeout(to); D.cargando = false; fin(D);
+    }).catch(function (e) { if (listo) return; listo = true; clearTimeout(to); D.cargando = false; D.err = (e && e.message) || 'error de lectura'; D.t = Date.now(); fin(D) });
+  }
+  function bombea() {
+    if (!Q.cola) Q.cola = activosApp().filter(function (k) { return (S.A[k] || {}).mod !== 'autogestion' });
+    while (Q.viv < 6 && Q.cola.length) {
+      var nip = Q.cola.shift(); Q.viv++;
+      try { cargaPer(nip, function () { Q.viv--; repinta(); setTimeout(bombea, 0) }) } catch (e) { Q.viv--; }
+    }
+  }
+  /* si la ficha abre a alguien cuyo periodo ya cargó la tabla, su evolución se carga como siempre */
+  var _sc = segCarga; segCarga = function (nip) { var D = _sc.apply(this, arguments); try { if (S.sel === nip && (!S.EV || S.EV[nip] === undefined)) cargaEv(nip) } catch (e) {} return D };
+  (function vigila() {   /* mientras llegan los 30 días de cada quien, repinta el Inicio (máx. cada 3 s, 3 min) */
+    var t0 = Date.now(); (function v() {
+      var n = Object.keys(S.r30 || {}).length; if (n !== Q.n30) { Q.n30 = n; repinta() }
+      if (Date.now() - t0 < 180000) setTimeout(v, 3000);
+    })();
+  })();
+  var pc2 = function (v) { return v == null ? '' : v >= 80 ? 'ok' : v >= 50 ? 'med' : 'mal' };
+  var pcN = function (n) { return n <= 35 ? 'ok' : n <= 55 ? 'med' : 'mal' };
+  var gris = function (t) { return '<span class="tiny" style="color:var(--hz-mut,#98A2B3)">' + t + '</span>' };
+  function tarjeta(nhz) {
+    try { bombea() } catch (e) {}
+    var app = activosApp(), BS = {}; try { BS = batSombra() } catch (e) {}
+    var L = semObj(), lun = hoy() === lunesDe(hoy()), F = {};
+    app.forEach(function (k) {
+      var w = semana(k) || {}, b = BS[k] || {}, auto = (S.A[k] || {}).mod === 'autogestion';
+      F[k] = { bateria: b.bateria, reventada: !!(b.reventada || w.reventada), apego: w.apego, balance: w.balance, pesas: w.pesas, cardio: w.cardio, pasos: w.pasos, extras: w.extras, auto: auto, pin: auto ? null : pin(k) };
+      F[k].datos = F[k].bateria != null || ['apego', 'balance', 'pesas', 'cardio', 'pasos'].some(function (q) { return F[k][q] != null }) || !!F[k].pin;
+    });
+    var f = { Todos: app, 'Sin energía': app.filter(function (k) { return F[k].bateria != null && F[k].bateria < 30 }), 'Reventada': app.filter(function (k) { return F[k].reventada }),
+      'Sin pasos': app.filter(function (k) { return F[k].pasos === 0 }), 'Con extras': app.filter(function (k) { return F[k].extras }), '🤥 Nariz alta': app.filter(function (k) { return F[k].pin && F[k].pin.p.nariz > 55 }) };
+    var IC2 = { 'Sin energía': '🪫', 'Reventada': '💥', 'Sin pasos': '👣', 'Con extras': '🍽️' };
+    if (!f[S.bf]) S.bf = 'Todos';
+    var rk = function (k) { var x = F[k]; return x.bateria != null ? 0 : x.datos ? 1 : 2 };
+    var vis = f[S.bf].slice().sort(function (a, b) { var r = rk(a) - rk(b); if (r) return r; if (rk(a) === 0) { var d = (+F[a].bateria) - (+F[b].bateria); if (d) return d } return String(nombre(a)).localeCompare(String(nombre(b))) });
+    var carg = (Q.cola && Q.cola.length) || Q.viv, sem = 'Semana del ' + esc(fc(L)) + ' al ' + esc(fc(sumaDias(L, 6))) + (lun ? ' (hoy es lunes: la semana pasada completa)' : ' (en curso)');
+    var h = '<div class="card" id="tablaCumpl1228"><h3>📈 Cumplimiento de tus alumnos</h3><div class="tiny" style="margin-bottom:10px">' + sem + ' · batería: su última semana real · 🤥 Pinocho: desde su último chequeo' + (carg ? ' · calculando narices…' : '') + '</div>' +
+      '<div class="row" style="margin-bottom:10px">' + Object.keys(f).map(function (k) { return '<button class="chipf" data-bf="' + k + '" aria-pressed="' + (S.bf === k) + '">' + (IC2[k] ? IC2[k] + ' ' : '') + k + ' <span class="n">' + f[k].length + '</span></button>' }).join('') + '</div>' +
+      '<div style="overflow-x:auto"><table class="mini" style="min-width:600px"><thead><tr><th>Alumno</th><th>Batería</th><th title="Nariz de Pinocho: 0 = todo registrado a tiempo; sube con lo registrado tarde, de golpe o sin registrar">🤥 Pinocho</th><th>Apego</th><th>Balance</th><th>Pesas</th><th>Cardio</th><th>Pasos</th></tr></thead><tbody>' +
+      vis.map(function (k) {
+        var x = F[k], P = x.pin, pp = P && P.p;
+        var cPin = x.auto ? gris('autogestión') : pp ? '<span class="mono ' + pcN(pp.nariz) + '" style="font-weight:700" title="Etapa ' + pp.etapa + ' · ' + (pp.pctATiempo == null ? '—' : pp.pctATiempo + ' % a tiempo') + (pp.sinRegistro ? ' · ' + pp.sinRegistro + ' sin registro' : '') + ' · del ' + esc(fc(P.desde)) + ' al ' + esc(fc(P.hasta)) + '">🤥 ' + pp.nariz + '</span> ' + gris('etapa ' + pp.etapa) : (S.segD && S.segD[k] && S.segD[k].cargando) || (Q.cola && Q.cola.indexOf(k) >= 0) ? gris('…') : gris('sin datos');
+        return '<tr class="cl" data-abrir="' + k + '" data-fta="rend" style="cursor:pointer"><td><b>' + esc(nombre(k)) + '</b></td>' +
+          '<td class="mono">' + (x.bateria == null ? gris('sin datos') : (x.bateria < 30 ? '🪫' : '🔋') + ' ' + x.bateria + '%') + '</td><td style="white-space:nowrap">' + cPin + '</td>' +
+          ['apego', 'balance', 'pesas', 'cardio', 'pasos'].map(function (q) { return '<td class="mono ' + pc2(x[q]) + '" style="font-weight:600">' + (x[q] == null ? gris('—') : x[q] + '%') + '</td>' }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' + notaHz(nhz) + '</div>';
+    return h;
+  }
+  var _vi = vInicio;
+  vInicio = function () {
+    var h = _vi.apply(this, arguments); if (typeof h !== 'string') return h;
+    var i = h.indexOf('<div class="card"><h3>📈 Cumplimiento de tus alumnos</h3>'), j = h.indexOf('<div class="card"><div class="row sp"><h3 style="margin:0">🕒 Actividad reciente');
+    if (i < 0 || j < i) return h;
+    var nhz = 0; try { nhz = activos().length - activosApp().length } catch (e) {}
+    var t = ''; try { t = tarjeta(nhz) } catch (e) { console.warn('tabla-1228', e); return h }
+    return h.slice(0, i) + t + h.slice(j);
+  };
+  if (typeof VIEWS === 'object' && VIEWS) VIEWS.inicio = vInicio;
+  window.aftTabla1228 = { semana: semana, pin: pin, Q: Q };
+})();
 </script>
 </body>
 </html>
