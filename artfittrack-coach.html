@@ -3690,7 +3690,7 @@ function chqTarjeta(nip, f, c) {
   var h = '<div class="card"><div class="row sp"><h3 style="margin:0">Chequeo del ' + esc(fc(f)) + '</h3><span class="p ' + e[0] + '">' + esc(e[1]) + '</span></div>' +
     '<div class="tiny" style="margin-top:4px">' + (c.confirmadoEn ? 'Confirmado ' + esc(fc(String(c.confirmadoEn).slice(0, 10))) + ' ' + esc(hm(c.confirmadoEn)) : 'Sin confirmar') + (c.tipoPlan ? ' · ' + esc(c.tipoPlan) : '') + '</div>' +
     '<div class="mg3" style="margin-top:10px"><div class="card"><div class="cap">Pago</div><div class="small">' + esc(pg.tipo === 'suscripcion' ? 'Suscripción' : pg.tipo === 'transferencia' ? 'Transferencia' : pg.tipo || '—') + (pg.monto ? ' · $' + Number(pg.monto).toLocaleString('es-MX') + ' ' + esc(pg.moneda || 'MXN') : '') + '</div><div class="tiny">' + esc(CHQ_PAGO[pg.estado] || pg.estado || '—') + (pg.cobro ? ' · cobro ' + esc(pg.cobro.estado || '') : '') + '</div>' +
-    ((pg.comprobante || {}).ruta ? '<button class="btn sm gh" style="margin-top:6px" data-act="chqComp" data-k="' + esc(pg.comprobante.ruta) + '" data-t="' + esc(pg.comprobante.tipo || '') + '">Ver comprobante</button>' : '') + '</div>' +
+    ((pg.comprobante || {}).ruta ? '<button class="btn sm gh" style="margin-top:6px" data-act="chqComp" data-k="' + esc(pg.comprobante.ruta) + '" data-u="' + esc(pg.comprobante.url || '') + '" data-t="' + esc(pg.comprobante.tipo || '') + '">Ver comprobante</button>' : '') + '</div>' +
     '<div class="card"><div class="cap">Modalidad</div><div class="small">' + esc(MOD[mo.actual] || mo.actual || '—') + '</div><div class="tiny">' + (mo.eleccion === 'cambio' ? '<b style="color:var(--vi,#6B4BC4)">Pide cambiar a ' + esc(MOD[mo.pide] || mo.pide || '?') + '</b>' + (lista(mo.compromisos).length ? ' · compromisos ' + lista(mo.compromisos).filter(Boolean).length + '/' + lista(mo.compromisos).length : '') : mo.eleccion === 'sigo' ? 'Sigue igual' : '—') + '</div></div>' +
     '<div class="card"><div class="cap">Completo</div><div class="small">' + ['pago', 'formulario', 'medidas', 'fotos'].map(function (k) { return ((c.completo || {})[k] ? '✓ ' : '· ') + k }).join(' &nbsp; ') + '</div>' + (c.solicitud ? '<div class="tiny" style="margin-top:4px">Solicitud: ' + esc(c.solicitud.tipo) + ' ' + esc(c.solicitud.semanas || '') + ' sem · ' + esc(c.solicitud.estado || '') + '</div>' : '') + '</div></div>';
   var ps = ['frente', 'perfil_d', 'perfil_i', 'espalda'].filter(function (p) { return fo[p] && fo[p].ok !== false });
@@ -3701,10 +3701,17 @@ function chqTarjeta(nip, f, c) {
   if ((c.feedback || {}).texto) h += '<div class="tiny apn" style="margin-top:10px">Tu feedback: ' + esc(c.feedback.texto) + '</div>';
   return h + '</div>';
 }
-ACT.chqComp = function (el) {
-  var k = el.dataset.k, t = el.dataset.t; el.disabled = true;
-  get(k + '/d').then(function (d) { el.disabled = false; if (!fotoUrl(d) && !/^data:application\/pdf/.test(String(d || ''))) return aviso('No encontré el comprobante', 1);
-    modal('<h3>Comprobante</h3>' + (/pdf/.test(t) || /^data:application\/pdf/.test(d) ? '<iframe src="' + esc(d) + '" style="width:100%;height:70vh;border:0"></iframe>' : '<img src="' + esc(d) + '" style="max-width:100%;border-radius:10px">'), '720px') }).catch(function (e) { el.disabled = false; aviso(e.message, 1) });
+ACT.chqComp = function (el) {   /* COMP-NUBE-1228: desde STORAGE-AFT-1219 el comprobante vive en la nube ({url, sto}, sin d); los viejos traen d (base64) */
+  var k = el.dataset.k, t = el.dataset.t || '', u = el.dataset.u || '';
+  function ver(src) { var pdf = /pdf/i.test(t) || /^data:application\/pdf/.test(src);
+    modal('<h3>Comprobante</h3>' + (pdf ? '<iframe src="' + esc(src) + '" style="width:100%;height:70vh;border:0"></iframe>' : '<img src="' + esc(src) + '" style="max-width:100%;border-radius:10px">') +
+      (/^https:\/\//.test(src) ? '<div class="tiny" style="margin-top:8px"><a href="' + esc(src) + '" target="_blank" rel="noopener">Abrir en otra pestaña</a></div>' : ''), '720px'); }
+  if (/^https:\/\//.test(u)) return ver(u);
+  el.disabled = true;
+  get(k).then(function (n) { el.disabled = false; n = n || {};
+    var src = typeof n === 'string' ? n : (/^https:\/\//.test(String(n.url || '')) ? n.url : n.d);
+    if (!fotoUrl(src) && !/^data:application\/pdf/.test(String(src || ''))) return aviso('No encontré el comprobante', 1);
+    ver(src); }).catch(function (e) { el.disabled = false; aviso(e.message, 1) });
 };
 (function () {
   var _chq = fChq;
@@ -13904,11 +13911,33 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
      referencia no repetida y la lectura no marca alteración → se autoriza, se aplica sola, queda en Negocio y el aviso a Noé dice «revísalo en tu
      banco». Si algo no cuadra, NO se aprueba y a Noé le llega el motivo para que lo autorice él en el Coach. */
   var DUDA_RE = /edit|alterad|recort|en proceso|programad|futur|borros|ilegible|manipul|prueba|falso|falsific|sospech|no coincide|no corresponde|duplicad/i;
+  /* COMP-AUTO-1228 (Noé 28 dic 09:45 «Si», caso Anais: «no debería haber sido un comprobante con problemas»): las dudas NORMALES ya no frenan la
+     aprobación (el concepto con el nombre de quien paga, el titular de origen que no se ve, el «$» sin moneda); solo las señales de alteración. Y si
+     el servidor leyó la terminación del destino, tiene que ser la cuenta o la tarjeta de Noé (lista privada aft/coach/config/destinosPago.ult4). */
+  var DUDA_NORMAL_RE = /concepto|beneficiari|titular|ordenante|emisor|remitente|cuenta de origen|quién realizó|quien realizó|moneda|\bMXN\b|"\$"|«\$»|signo de pesos/i;
+  var DUDA_FUERTE_RE = /edit|alterad|recort|manipul|falsific|falso|borros|ilegible|en proceso|programad|futur|duplicad|sospech/i;
+  function dudasReales(d) {
+    return String(d || '').replace(/([.;])\s+/g, '$1\n').split(/\n+/).filter(function (x) { x = x.trim(); return x && (DUDA_FUERTE_RE.test(x) || !DUDA_NORMAL_RE.test(x)); }).join(' ').trim();
+  }
+  var DEST = null;
+  /* terminaciones válidas = cuenta, CLABE y tarjeta de los datos de transferencia que ven los alumnos (fittrack_ingreso/_config/transferencia)
+     + las extra de aft/coach/config/destinosPago.ult4 (p. ej. la tarjeta donde también le depositan) */
+  function destinos() {
+    if (DEST) return DEST;
+    var c4 = function (x) { return String(x || '').replace(/\D/g, '').slice(-4); };
+    DEST = Promise.all([get('fittrack_ingreso/_config/transferencia').catch(function () { return null; }), get('aft/coach/config/destinosPago').catch(function () { return null; })]).then(function (R) {
+      var t = R[0] || {}, x = R[1] || {}, L = ['cuenta', 'clabe', 'tarjeta'].map(function (k) { return c4(t[k]); }).concat([].concat(x.ult4 || []).map(c4));
+      return L.filter(function (v, i) { return v.length === 4 && L.indexOf(v) === i; });
+    });
+    return DEST;
+  }
+  function destinoAjeno(v, L) { var d = String((v || {}).destinoUltimos4 || '').replace(/\D/g, '').slice(-4); return d.length === 4 && L && L.length && L.indexOf(d) < 0 ? d : null; }
+  window.aftDudasReales = dudasReales; window.aftDestinoAjeno = destinoAjeno;
   function transfAuto(nip, id, a, e, AV, RUTA) {
     var fch = e.solicitud, ruta = 'aft/chequeos/' + nip + '/' + fch + '/extPago/' + id, w = Math.min(4, Math.max(1, +e.semanas || 1));
     if (!fch) return Promise.resolve(null);
-    return Promise.all([get(ruta), get('fittrack_precio/' + nip)]).then(function (R) {
-      var xp = R[0], pr = R[1] || {};
+    return Promise.all([get(ruta), get('fittrack_precio/' + nip), destinos()]).then(function (R) {
+      var xp = R[0], pr = R[1] || {}, DL = R[2] || [];
       if (!xp || xp.tipo !== 'transferencia' || xp.estado !== 'por_revisar' || xp.autoRevision) return null;
       var hits = Object.keys(AV).filter(function (k) { var v = AV[k] || {}; return v.tipo === 'comprobante' && String(v.nip) === String(nip) && RUTA[v.evento] === ruta; })
         .sort(function (x, y) { return String((AV[y] || {}).en || '').localeCompare(String((AV[x] || {}).en || '')); });
@@ -13933,7 +13962,8 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       if (v.fecha > h || v.fecha < d10) return revisar('la fecha no es de estos días', v);
       var rf = String(v.referencia || '').replace(/\s+/g, '').toLowerCase();
       if (rf.length >= 4 && Object.keys(AV).some(function (k2) { var o = AV[k2] || {}; return k2 !== k && o.evento !== v.evento && String(o.referencia || '').replace(/\s+/g, '').toLowerCase() === rf; })) return revisar('esa referencia ya aparece en otro comprobante', v);
-      if (v.dudas && DUDA_RE.test(String(v.dudas))) return revisar('la lectura marcó dudas: ' + String(v.dudas).slice(0, 140), v);
+      var dAj = destinoAjeno(v, DL); if (dAj) return revisar('el destino (terminación ' + dAj + ') no es tu cuenta ni tu tarjeta', v);
+      var dR = dudasReales(v.dudas); if (dR && DUDA_RE.test(dR)) return revisar('la lectura marcó dudas: ' + dR.slice(0, 140), v);
       var t = new Date().toISOString(), cam = {}, por = 'automático (comprobante leído)';
       cam[ruta + '/estado'] = 'autorizado'; cam[ruta + '/autorizadoEn'] = t; cam[ruta + '/autorizadoPor'] = por;
       cam['aft/alumnos/' + nip + '/extensiones/' + id + '/pago'] = {estado: 'pagado', metodo: 'transferencia', monto: esp, fecha: v.fecha, autorizadoPor: por, auto: true, en: t,
@@ -13950,8 +13980,8 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
      pago.autoRevision con el motivo y a Noé le llega para que lo autorice él (su chequeo › ✅ Autorizar pago). Stripe ya se confirmaba solo. */
   function chqPagoAuto(nip, f, a, AV, RUTA) {
     var ruta = 'aft/chequeos/' + nip + '/' + f + '/pago';
-    return Promise.all([get(ruta), get('fittrack_precio/' + nip)]).then(function (R) {
-      var xp = R[0], pr = R[1] || {};
+    return Promise.all([get(ruta), get('fittrack_precio/' + nip), destinos()]).then(function (R) {
+      var xp = R[0], pr = R[1] || {}, DL = R[2] || [];
       if (!xp || xp.tipo !== 'transferencia' || xp.estado !== 'por_revisar' || xp.autoRevision) return null;
       var hits = Object.keys(AV).filter(function (k) { var v = AV[k] || {}; return v.tipo === 'comprobante' && String(v.nip) === String(nip) && RUTA[v.evento] === ruta; })
         .sort(function (x, y) { return String((AV[y] || {}).en || '').localeCompare(String((AV[x] || {}).en || '')); });
@@ -13977,7 +14007,8 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       if (v.fecha > h || v.fecha < d10) return revisar('la fecha no es de estos días', v);
       var rf = String(v.referencia || '').replace(/\s+/g, '').toLowerCase();
       if (rf.length >= 4 && Object.keys(AV).some(function (k2) { var o = AV[k2] || {}; return k2 !== k && o.evento !== v.evento && String(o.referencia || '').replace(/\s+/g, '').toLowerCase() === rf; })) return revisar('esa referencia ya aparece en otro comprobante', v);
-      if (v.dudas && DUDA_RE.test(String(v.dudas))) return revisar('la lectura marcó dudas: ' + String(v.dudas).slice(0, 140), v);
+      var dAj = destinoAjeno(v, DL); if (dAj) return revisar('el destino (terminación ' + dAj + ') no es tu cuenta ni tu tarjeta', v);
+      var dR = dudasReales(v.dudas); if (dR && DUDA_RE.test(dR)) return revisar('la lectura marcó dudas: ' + dR.slice(0, 140), v);
       var t = new Date().toISOString(), cam = {}, por = 'automático (comprobante leído)';
       var txt = '💳 Aprobé solo el pago del chequeo de ' + nom + ' (' + corta(f) + '): leí ' + pesos(v.monto) + ' del ' + corta(v.fecha) + (v.banco ? ' (' + v.banco + ')' : '') + '.' + (deMas ? ' Pagó ' + pesos(deMas) + ' de más (su chequeo cuesta ' + pesos(esp) + ').' : '') + ' Revísalo en tu banco.';
       cam[ruta + '/estado'] = 'autorizado'; cam[ruta + '/autorizadoEn'] = t; cam[ruta + '/autorizadoPor'] = por;
