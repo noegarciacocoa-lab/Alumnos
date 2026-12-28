@@ -4505,7 +4505,8 @@ cumpl = function (ag, rg, desde, hasta) {
    (nodo privado del coach: NO toca la cola, que es de Claude/la regla). Botón «Marcar todo como visto». Filtro por estado. */
 var EVT_TIPO = { extra_foto: '📸 Extra con foto', extra_texto: '🍔 Extra', chequeo_enviado: '📋 Chequeo enviado', chequeo_pago: '💳 Comprobante de pago', dolor: '🩹 Dolor / molestia', atrasado: '⏰ Registro atrasado', masivo: '📚 Registro masivo',
   no_realizado: '🚫 Día no realizado', mensaje: '💬 Mensaje en bitácora', solicitud_casa: '🏠 Rutina en casa', solicitud_viaje: '✈️ Viaje', mover: '↔️ Mover entrenamiento', modalidad: '🔁 Cambio de modalidad', pausa: '⏸️ Pausa', extension: '➕ Extensión',
-  ingreso_completo: '🆕 Ingreso completo', bienvenida: '👋 Primer acceso', propuesta_eval: '📝 Propuesta de evaluación', arranque: '🚀 Arranque', rehacer: '♻️ Rehacer', edicion_noe: '✏️ Edición de Noé' };
+  ingreso_completo: '🆕 Ingreso completo', bienvenida: '👋 Primer acceso', propuesta_eval: '📝 Propuesta de evaluación', arranque: '🚀 Arranque', rehacer: '♻️ Rehacer', edicion_noe: '✏️ Edición de Noé',
+  falta_registro: '📝 Falta registro', otra_comida: '🍽️ Comió otra cosa', libre_comida: '🍕 Comida libre', placas_foto: '📸 Foto de las placas', reloj: '⌚ Datos del reloj', panel: '🗂️ Panel de chequeos', prueba_reglas: '🧪 Prueba' };   // ALERTAS-NOMBRE-1228
 var EVT_EST = { nuevo: ['Nuevo', 'p-am'], tomado: ['Tomado', 'p-t'], atendido: ['Atendido', 'p-ok'], descartado: ['Descartado', 'p-g'] };
 function evtCarga(silencio) {
   if (S._evtCargando) return; S._evtCargando = 1;
@@ -12637,6 +12638,17 @@ function chqvSeccion(nip) {
   function hora(t) { if (!t) return ''; var d = new Date(t); return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) }
   function money(n) { return '$' + Number(n || 0).toLocaleString('es-MX') }
 
+  /* ALERTAS-NOMBRE-1228 (Noé 28 dic 12:07: «En los avisos ponme los nombres, no me pongas los nips»): si el nombre del alumno
+     todavía no está cargado (p. ej. en el celular, si abres la campana antes de que termine de cargar), lo leo de aft/alumnos/<nip>/nombre
+     y vuelvo a pintar la campana; nunca se muestra el NIP. */
+  var NOMC = {}, NOMP = {};
+  function repintaCamp() { clearTimeout(repintaCamp.t); repintaCamp.t = setTimeout(function () { try { document.querySelectorAll('.pnl').forEach(function (p) { var h = p.querySelector('h4'); if (h && /^Alertas \(/.test(h.textContent || '')) p.innerHTML = panelAlertas(); }); } catch (e) {} }, 200); }
+  function nomCamp(nip) {
+    var a = (S.A || {})[nip]; if (a && a.nombre) return a.nombre;
+    if (NOMC[nip]) return NOMC[nip];
+    if (!NOMP[nip]) { NOMP[nip] = 1; get('aft/alumnos/' + nip + '/nombre').then(function (n) { if (n) { NOMC[nip] = String(n); repintaCamp(); } }).catch(function () {}); }
+    return 'alumno';
+  }
   /* ── lo de los vigías ── */
   function extras() {
     var o = [], lim = Date.now() - 7 * 864e5, V = S.EVTV || {};
@@ -12645,7 +12657,7 @@ function chqvSeccion(nip) {
       var quiere = x.prioridad === 'alta' || x.estado === 'error' || EVT_NOE[x.tipo] || !EVT_NO[x.tipo];
       if (!quiere || (x.nip && esPrueba(x.nip))) return;
       var tit = (typeof EVT_TIPO === 'object' && EVT_TIPO[x.tipo]) || x.tipo || 'Evento';
-      o.push({ e: '📡', t: tit + (x.nip ? ' · ' + nombre(x.nip) : ''), s: [x.resumen || '', hora(tsDe(x.en))].filter(Boolean).join(' · '), evt: x.id, k: 'v' + hash('evt|' + x.id), ts: x.en });
+      o.push({ e: '📡', t: tit + (x.nip ? ' · ' + nomCamp(x.nip) : ''), s: [x.resumen || '', hora(tsDe(x.en))].filter(Boolean).join(' · '), evt: x.id, k: 'v' + hash('evt|' + x.id), ts: x.en });
     });
     if (X.pagos) Object.keys(X.pagos).forEach(function (id) { var a = X.pagos[id]; if (!a || a.leido || a.prueba) return;
       var nom = a.nombre || (a.nip ? nombre(a.nip) : ''), tit = a.tipo === 'intento_fallido' ? 'Pago que no pasó' : a.tipo === 'pago_sin_identificar' ? 'Pago sin identificar' : 'Aviso de pago';

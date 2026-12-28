@@ -10018,8 +10018,15 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   function foto(ruta, el) {
     if (FOTO[ruta] !== undefined) { pon(FOTO[ruta]); return; }
     FOTO[ruta] = null;
-    rest(ruta + '/m').then(function (m) { return m || rest(ruta + '/d'); }).then(function (u) { FOTO[ruta] = typeof u === 'string' && /^(data:image|https:)/.test(u) ? u : ''; pon(FOTO[ruta]); }).catch(function () { FOTO[ruta] = ''; pon(''); });
-    function pon(u) { if (!el.isConnected && !document.querySelector('[data-aftfoto="' + ruta + '"]')) return; var t = document.querySelector('[data-aftfoto="' + ruta + '"]') || el; t.innerHTML = u ? '<img alt="" src="' + e(u) + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (u === '' ? '<span class="muted" style="font-size:11px">sin foto</span>' : '<span class="muted" style="font-size:11px">…</span>'); }
+    var leer = function (r) { return rest(r + '/m').then(function (m) { return m || rest(r + '/d'); }); }, vale = function (u) { return typeof u === 'string' && /^(data:image|https:)/.test(u); };
+    /* FOTO-PERFIL-1228 (Noé 28 dic 12:07): los chequeos que vienen de Harbiz traen un solo «perfil»; ahora se piden los dos.
+       Si el set no tiene perfil_d, se muestra ese perfil único; en perfil_i se aclara que ese registro solo traía uno. */
+    leer(ruta).then(function (u) {
+      if (vale(u) || !/\/perfil_[di]$/.test(ruta)) return u;
+      var r1 = ruta.replace(/\/perfil_[di]$/, '/perfil');
+      return leer(r1).then(function (u1) { return vale(u1) ? (/\/perfil_d$/.test(ruta) ? u1 : 'UNO') : u; });
+    }).then(function (u) { FOTO[ruta] = u === 'UNO' ? 'UNO' : vale(u) ? u : ''; pon(FOTO[ruta]); }).catch(function () { FOTO[ruta] = ''; pon(''); });
+    function pon(u) { if (!el.isConnected && !document.querySelector('[data-aftfoto="' + ruta + '"]')) return; var t = document.querySelector('[data-aftfoto="' + ruta + '"]') || el; t.innerHTML = u === 'UNO' ? '<span class="muted" style="font-size:11px;text-align:center;padding:4px">ese chequeo solo traía un perfil</span>' : u ? '<img alt="" src="' + e(u) + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (u === '' ? '<span class="muted" style="font-size:11px">sin foto</span>' : '<span class="muted" style="font-size:11px">…</span>'); }
   }
   function expedienteExtra(a) {
     var R = a._aftf || {}, dias = R.dias || [], nip = a.id, chqF = (window.PANEL_CHQ_FECHA || {})[nip], H = [];
