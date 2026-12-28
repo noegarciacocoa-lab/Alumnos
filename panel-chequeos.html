@@ -10420,4 +10420,199 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 })();
 
 </script>
+<script type="text/x-panel" id="cmp-panel">
+/* ===== COMPROMISO-REGISTRO-1228 · paso 5 del Panel de chequeos (Noé 28 dic 01:11 «Si claro») =====
+   Recuadro «🧭 Compromiso con el registro» en las decisiones de cada alumno: nivel, faltas con fecha, si vio sus avisos, periodo anterior,
+   si pidió Autogestión y lo que dirá el feedback (reglas COMPROMISO-REGISTRO-1228). Lee aft/alumnos/<nip>/compromiso y /mod en vivo (lo
+   escribe la app de los alumnos; el Coach escribe _ag, propuesta y solicitudAG), la MISMA cuenta que el Coach (estado/nivel/propuesta).
+   · Si es reincidente con 2+ faltas (propuesta del Coach), la recomendación del switch de autogestión pasa a «pasar a autogestión».
+   · Renglón del alumno: «🧭 1.ª llamada de registro», etc.
+   Solo lee: no escribe nada en la base. */
+(function () {
+  'use strict';
+  if (window.__cmp5) return; window.__cmp5 = 1;
+  var FECHA = /^\d{4}-\d\d-\d\d$/, DBU = window.AFT_DB_URL || 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/';
+  var C = {d: {}, t: {}, err: {}, carga: null};
+  var E5 = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+  var F5 = function (s) { try { return fmtD(s); } catch (e) { return String(s || '').slice(0, 10); } };
+  function nipDe(a) {
+    var p = {}; try { p = perfDe(a.id) || {}; } catch (e) {}
+    var n = String(((p.links || {}).nip) || a.nip || '').split(',')[0].trim();
+    if (!n && /^\d{3,5}$/.test(String(a.id))) n = String(a.id);
+    return n;
+  }
+  function nF(p) { return Object.keys((p || {}).faltas || {}).length; }
+  function estado(d, desde) {   /* igual que el Coach (cmp_coach.js) */
+    d = d || {}; var ks = Object.keys(d).filter(function (k) { return FECHA.test(k) && k < desde; }).sort();
+    var inicio = 0, reinc = false, racha = 0, prevF = 0, hist = [];
+    ks.forEach(function (k) {
+      var f = nF(d[k]); hist.push({desde: k, f: f});
+      if (f === 0) { racha = 0; inicio = 0; reinc = false; }
+      else if (f < prevF) { racha = 0; inicio = 0; reinc = false; }
+      else { racha++; reinc = f >= 3 || racha >= 2; inicio = reinc ? 0 : 1; }
+      prevF = f;
+    });
+    var cur = d[desde] || {}, fl = Object.keys(cur.faltas || {}).map(function (id) { return Object.assign({id: id}, cur.faltas[id]); })
+      .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')); });
+    return {desde: desde, inicio: inicio, reinc: reinc, hist: hist, fc: fl.length, faltas: fl, cur: cur};
+  }
+  function nivel(E) { if (!E.fc) return null; if (E.reinc) return 'reinc'; var n = E.fc + E.inicio; return n >= 3 ? 'n3' : n === 2 ? 'n2' : 'n1'; }
+  /* periodo que se evalúa = el último que escribió la app (el siguiente empieza hasta que se carga el plan nuevo) */
+  function info(a) {
+    var nip = nipDe(a); if (!nip) return null;
+    if (C.err[nip] && !C.d[nip]) return {nip: nip, error: true};
+    var x = C.d[nip]; if (!x) return {nip: nip, cargando: true};
+    var d = x.comp || {}, gi = !x.mod || x.mod === 'gestion', ag = d._ag || null;
+    var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(), desde = ks[ks.length - 1] || null;
+    if (!desde) return {nip: nip, gi: gi, mod: x.mod, ag: ag, desde: null, E: {fc: 0, faltas: [], hist: [], cur: {}}, nv: null};
+    var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
+    var propuesta = gi && E.reinc && E.fc >= 2 && pr.estado !== 'confirmada' && !(pr.estado === 'pospuesta' && (pr.fc || 0) >= E.fc);
+    return {nip: nip, gi: gi, mod: x.mod, ag: ag, desde: desde, E: E, nv: nv, propuesta: propuesta, pospuesta: pr.estado === 'pospuesta' ? pr : null,
+      sol: cur.solicitudAG || null, limpio: !!(cur.cierre || {}).limpio, meta: cur.meta || {}};
+  }
+  var NV = {n1: ['1.ª llamada', 'p5-am'], n2: ['2.ª llamada', 'p5-am'], n3: ['3.ª llamada o más', 'p5-red'], reinc: ['Reincidente · última llamada', 'p5-red']};
+  function ndias(x) { var v = x.dias; return Array.isArray(v) ? v.length : (v && typeof v === 'object') ? Object.keys(v).length : (+v || 0); }
+  function txtFalta(x) {
+    if (x.tipo === 'repartido') { var nd = ndias(x); return 'semana del ' + F5(x.fecha) + ': ' + (nd ? nd + ' días' : 'varios días') + ' registrados después, en otros días'; }
+    return F5(x.fecha) + ': registró de golpe ' + (x.n ? x.n + ' tareas' : 'varias tareas') + ' de días anteriores';
+  }
+  function txtAvisos(I) {
+    var av = I.E.cur.avisos || {}, ks = Object.keys(av).filter(function (k) { return (av[k] || {}).nivel !== 'limpio'; });
+    if (!I.E.fc) return null;
+    if (!ks.length) return '⏳ Aún no le sale: le aparece al abrir su app';
+    var vis = ks.filter(function (k) { return (av[k] || {}).entendidoEn; }).sort(function (x, y) { return String(av[x].entendidoEn).localeCompare(String(av[y].entendidoEn)); });
+    if (!vis.length) return '⏳ Le salió ' + (ks.length === 1 ? 'su aviso' : 'sus ' + ks.length + ' avisos') + ', sin «Entendido» todavía';
+    return '✓ Marcó «Entendido» en ' + vis.length + ' de ' + ks.length + ' (' + vis.map(function (k) { return F5(String(av[k].entendidoEn).slice(0, 10)); }).join(', ') + ')';
+  }
+  function txtHist(I) {
+    var h = I.E.hist || []; if (!h.length) return 'Sin historial (se cuenta desde el 27 dic)';
+    return h.slice(-3).map(function (p) { return 'periodo del ' + F5(p.desde) + ': ' + (p.f ? p.f + (p.f === 1 ? ' falta' : ' faltas') : 'limpio'); }).join(' · ');
+  }
+  function txtFeedback(I) {
+    var fc = I.E.fc;
+    if (I.ag && I.mod === 'autogestion') return 'ya está en Autogestión: el feedback usa la plantilla de cambio (lo que pierde y lo que conserva).';
+    if (I.propuesta) return 'va en <b>Reincidencias</b> con su historial. Si la pasas a Autogestión, usa la plantilla de cambio (lo que pierde y lo que conserva), sin plan de acción.';
+    if (I.nv === 'reinc') return 'va en <b>Reincidencias</b> con su historial y la advertencia de la última llamada: si la tendencia sigue, pasa a Autogestión por bajo desempeño sin regreso.';
+    if (fc >= 3) return 'va en el <b>plan de acción</b>, con el recordatorio de que las advertencias son para corregir a tiempo y la invitación amable a Autogestión si hoy no tiene la disponibilidad.';
+    if (fc === 2) return 'va en <b>Oportunidades</b> y con un punto de registro el mismo día en el <b>plan de acción</b> (pídelo abajo si estás de acuerdo).';
+    if (fc === 1) return 'va en <b>Oportunidades</b>: le explico que mi monitoreo en tiempo real depende de su registro diario. Sin plan de acción por esto.';
+    if (I.limpio) return 'va en <b>Logros</b>: cerró un periodo limpio.';
+    return 'sin faltas de registro en este periodo, nada que señalar.';
+  }
+  function pill(I) {
+    if (I.ag && I.mod === 'autogestion') return ['Ya en Autogestión', 'p5-gr'];
+    if (I.propuesta) return ['Reincidente · te propongo Autogestión', 'p5-red'];
+    if (I.nv) return NV[I.nv];
+    if (I.limpio) return ['🎉 Periodo limpio', 'p5-ok'];
+    return ['Sin faltas', 'p5-ok'];
+  }
+  function chipTxt(I) {
+    if (!I || I.cargando || I.error) return '';
+    if (I.ag && I.mod === 'autogestion') return '🧭 ya en Autogestión';
+    if (I.propuesta) return '🧭 reincidente en el registro';
+    if (I.nv) return '🧭 ' + NV[I.nv][0].toLowerCase().replace(' · última llamada', '') + ' de registro';
+    if (I.limpio) return '🧭 periodo limpio';
+    return '';
+  }
+  function bloque(a) {
+    var I = info(a); if (!I) return '';
+    var cab = '<h4>🧭 Compromiso con el registro <span class="p5-sub">(avisos en su app)</span>';
+    if (I.cargando) return '<div class="cmp5">' + cab + '</h4><div class="p5-sub">Leyendo su compromiso…</div></div>';
+    if (I.error) return '<div class="cmp5">' + cab + '</h4><div class="p5-sub">No pude leer su compromiso ahora; lo vuelvo a intentar al repintar el paso 5.</div></div>';
+    if (!I.gi && !I.ag) return '';
+    var p = pill(I), fc = I.E.fc, filas = [];
+    if (I.ag && I.mod === 'autogestion') {
+      filas.push(['Cambio', 'Desde el ' + E5(F5(I.ag.fecha)) + ' · ' + (I.ag.origen === 'eleccion' ? 'porque lo pidió (puede regresar)' : 'por bajo desempeño, sin regreso') +
+        ' · motivo: ' + E5((I.ag.motivos || []).map(function (m) { return m === 'registro' ? 'falta de compromiso con el registro' : m === 'cumplimiento' ? 'cumplimiento muy bajo' : m; }).join(' y ') || '—')]);
+      filas.push(['Su aviso', I.ag.entendidoEn ? '✓ Lo vio el ' + E5(F5(String(I.ag.entendidoEn).slice(0, 10))) : '⏳ Aún no lo ve']);
+    }
+    if (I.desde) filas.push(['Periodo', E5(F5(I.desde)) + (I.meta.hasta ? ' → ' + E5(F5(I.meta.hasta)) : '') + ' · <b>' + fc + (fc === 1 ? ' falta' : ' faltas') + '</b>']);
+    else filas.push(['Periodo', 'Sin faltas registradas']);
+    if (fc) filas.push(['Faltas', I.E.faltas.map(function (x) { return E5(txtFalta(x)); }).join('<br>')]);
+    var av = txtAvisos(I); if (av) filas.push([fc > 1 ? 'Sus avisos' : 'Su aviso', E5(av)]);
+    filas.push(['Periodo anterior', E5(txtHist(I))]);
+    if (I.sol) filas.push(['Pidió Autogestión', '🙋 Sí, el ' + E5(F5(String(I.sol.en || '').slice(0, 10))) + ' desde su aviso' + (I.sol.atendidaEn ? ' · lo dejaste para platicarlo' : '') +
+      (I.propuesta ? '' : '<div class="p5-sub">Si la pasas con el botón de abajo, la aplico como «lo pidió» (puede regresar), no como bajo desempeño.</div>')]);
+    else if (I.gi) filas.push(['Pidió Autogestión', 'No']);
+    if (I.pospuesta) filas.push(['En tu Coach', 'Le dijiste «Todavía no» el ' + E5(F5(String(I.pospuesta.en || '').slice(0, 10))) + ' (con ' + (I.pospuesta.fc || 0) + ' faltas)']);
+    return '<div class="cmp5 ' + (p[1] === 'p5-red' ? 'rojo' : '') + '">' + cab + ' <span class="p5-pill ' + p[1] + '">' + E5(p[0]) + '</span></h4>' +
+      '<div class="p5-g">' + filas.map(function (f) { return '<span class="p5-k">' + f[0] + '</span><span>' + f[1] + '</span>'; }).join('') + '</div>' +
+      '<div class="p5-fb">💡 En el feedback: ' + txtFeedback(I) + '</div>' +
+      '<div class="p5-sub" style="margin-top:6px">Es aparte de los «Llamados de atención por FitTrack» (uso de la app, por WhatsApp).</div></div>';
+  }
+  function txtRec(I) {
+    if (I.ag && I.mod === 'autogestion') return 'ya la pasaste a Autogestión en tu Coach el ' + F5(I.ag.fecha);
+    var h = (I.E.hist || []).slice(-1)[0];
+    return 'por bajo desempeño: reincidente en el registro (' + I.E.fc + ' faltas este periodo' + (h ? ' y ' + h.f + ' el anterior' : '') + ')';
+  }
+  var NOTA_LIB = '⤵ Al aprobar en el paso 6: estatus "Liberado por bajo desempeño", tipo de coaching Autogestión (por tu decisión).';
+
+  /* decisiones del alumno: recuadro arriba + recomendación del switch */
+  var _de = decisionesExtra;
+  decisionesExtra = function (a, dc) {
+    var I = null, a2 = a;
+    try {
+      I = info(a);
+      var R = a.recomendacion, cat = R && R.categoria;
+      if (I && cat && (I.propuesta || (I.ag && I.mod === 'autogestion'))) {
+        var t = txtRec(I), nt = cat.accion === 'autogestion' ? (cat.texto ? cat.texto + ' · y ' : '') + t : t.charAt(0).toUpperCase() + t.slice(1) + (cat.texto ? ' · además: ' + cat.texto : '');
+        a2 = Object.assign({}, a, {recomendacion: Object.assign({}, R, {categoria: Object.assign({}, cat, {accion: 'autogestion', texto: nt})})});
+      }
+    } catch (e) { console.warn('compromiso paso 5', e); a2 = a; }
+    var h = _de.call(this, a2, dc);
+    try {
+      if (I && I.propuesta && h.indexOf(NOTA_LIB) >= 0) h = h.replace(NOTA_LIB, '⤵ Al aprobar en el paso 6: Autogestión por bajo desempeño, sin regreso, motivo «falta de compromiso con el registro» (queda igual que si lo confirmaras en tu Coach y le sale su aviso en su app con lo que pierde).');
+      else if (I && I.sol && !I.propuesta && I.gi && h.indexOf(NOTA_LIB) >= 0) h = h.replace(NOTA_LIB, '⤵ Al aprobar en el paso 6: tipo de coaching Autogestión porque lo pidió desde su aviso (puede regresar a Gestión Integral).');
+      var b = bloque(a), k = '<div class="d5">', i = h.indexOf(k);
+      if (b) h = i >= 0 ? h.slice(0, i + k.length) + b + h.slice(i + k.length) : b + h;
+    } catch (e) { console.warn('compromiso paso 5', e); }
+    return h;
+  };
+
+  /* renglón del alumno + lectura en vivo */
+  function chips() {
+    document.querySelectorAll('#p5 [data-d5ab]').forEach(function (dt) {
+      var a = (DATA.alumnos || []).find(function (x) { return x.id === dt.dataset.d5ab; }); if (!a) return;
+      var t = chipTxt(info(a)), s = dt.querySelector('summary > span'); if (!t || !s || s.querySelector('.cmp5-chip')) return;
+      s.insertAdjacentHTML('beforeend', ' · <b class="cmp5-chip">' + E5(t) + '</b>');
+    });
+  }
+  function repinta() {
+    var ae = document.activeElement;
+    if (ae && ae.dataset && ae.dataset.obs) { setTimeout(repinta, 4000); return; }
+    try { pintaPaso5(); } catch (e) { console.warn('compromiso paso 5', e); }
+  }
+  function leer(ruta) { return fetch(DBU + ruta + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function cargar() {
+    if (C.carga) return;
+    var nips = [];
+    document.querySelectorAll('#p5 [data-d5ab]').forEach(function (dt) {
+      var a = (DATA.alumnos || []).find(function (x) { return x.id === dt.dataset.d5ab; }), n = a && nipDe(a);
+      if (n && nips.indexOf(n) < 0 && !(C.t[n] && Date.now() - C.t[n] < 120000)) nips.push(n);
+    });
+    if (!nips.length) return;
+    C.carga = Promise.all(nips.map(function (n) {
+      return Promise.all([leer('aft/alumnos/' + n + '/compromiso'), leer('aft/alumnos/' + n + '/mod')])
+        .then(function (r) { C.d[n] = {comp: r[0] || null, mod: r[1] || null}; delete C.err[n]; })
+        .catch(function (e) { C.err[n] = String(e && e.message || e); })
+        .then(function () { C.t[n] = Date.now(); });
+    })).then(function () { C.carga = null; repinta(); });
+  }
+  var _p5 = pintaPaso5;
+  pintaPaso5 = function () { var r = _p5.apply(this, arguments); try { chips(); cargar(); } catch (e) { console.warn('compromiso paso 5', e); } return r; };
+
+  var st = document.createElement('style'); st.id = 'cmp5-css';
+  st.textContent = '.cmp5{border:2px solid var(--accent);border-radius:12px;padding:10px 12px;background:var(--surface)}.cmp5.rojo{border-color:var(--bad)}' +
+    '.cmp5 h4{margin:0 0 6px;font-size:14.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.p5-sub{color:var(--muted);font-weight:600;font-size:12px}' +
+    '.p5-pill{font:700 12px var(--f-ui);padding:3px 9px;border-radius:999px}.p5-am{background:var(--warn-bg);color:var(--warn)}.p5-red{background:var(--bad-bg);color:var(--bad)}' +
+    '.p5-ok{background:var(--ok-bg);color:var(--ok)}.p5-gr{background:var(--none-bg);color:var(--none)}' +
+    '.p5-g{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:13px;margin-top:4px}.p5-k{color:var(--muted)}' +
+    '.p5-fb{font-size:12.5px;margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft)}' +
+    '@media (max-width:560px){.p5-g{grid-template-columns:1fr}.p5-k{margin-top:4px;font-weight:700}}';
+  document.head.appendChild(st);
+  window.__cmp5API = {info: info, cargar: function () { C.t = {}; cargar(); }, C: C};
+  try { if (document.querySelector('#p5 [data-d5ab]')) pintaPaso5(); } catch (e) {}
+})();
+
+</script>
 </body></html>
