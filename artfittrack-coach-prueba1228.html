@@ -14651,10 +14651,9 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
   }
   function nivel(E) { if (!E.fc) return null; if (E.reinc) return 'reinc'; var n = E.fc + E.inicio; return n >= 3 ? 'n3' : n === 2 ? 'n2' : 'n1'; }
   function esGI(a) { return !!a && (!a.mod || a.mod === 'gestion'); }
-  /* periodo actual: el del plan si ya está cargado; si no, el último periodo del compromiso que no haya terminado */
+  /* periodo actual = el último periodo que escribió Mi plan (misma llave que usa la app: AFT.calc.periodo.desde) y que no haya terminado */
   function desdeDe(nip) {
     var a = S.A[nip] || {}, d = a.compromiso || {};
-    try { if (typeof plan === 'function' && S.planes && S.planes[nip]) { var p = plan(nip); if (p && p.desde) return p.desde; } } catch (e) {}
     var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(), ult = ks[ks.length - 1];
     if (ult) { var m = (d[ult] || {}).meta || {}; if (!m.hasta || m.hasta >= hoy()) return ult; }
     return null;
@@ -14668,6 +14667,19 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     return {a: a, d: d, desde: desde, E: E, nv: nv, propuesta: propuesta, sol: sol, ag: d._ag || null};
   }
   window.cmpInfoCoach = info;
+  /* para el reporte de chequeo (motor/enviar_chequeo.py › ev['compromiso']): lectura fresca de la base */
+  window.cmpChequeo = function (nip, desde) {
+    return get('aft/alumnos/' + nip + '/compromiso').then(function (d) {
+      d = d || {}; if (S.A[nip]) S.A[nip].compromiso = d;
+      var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(); desde = desde || ks[ks.length - 1] || null;
+      if (!desde) return {periodo: null, faltas: 0, detalle: [], avisos: [], reincidente: false, historial: [], limpio: false, ag: d._ag || null};
+      var E = estado(d, desde), cur = E.cur, av = cur.avisos || {};
+      return {periodo: desde, hasta: (cur.meta || {}).hasta || null, faltas: E.fc, nivel: nivel(E), reincidente: E.reinc, inicioUnNivelArriba: !!E.inicio,
+        detalle: E.faltas.map(function (x) { return {tipo: x.tipo, fecha: x.fecha, n: x.n || null, dias: x.dias ? lista(x.dias).length : null}; }),
+        avisos: Object.keys(av).map(function (k) { var v = av[k] || {}; return {clave: k, nivel: v.nivel, en: v.en || null, entendidoEn: v.entendidoEn || null}; }).sort(function (x, y) { return String(x.en).localeCompare(String(y.en)); }),
+        historial: E.hist, limpio: !!(cur.cierre || {}).limpio, cierre: cur.cierre || null, solicitudAG: cur.solicitudAG || null, propuesta: cur.propuesta || null, ag: d._ag || null};
+    });
+  };
   var NV = {n1: ['📝', '1.ª falta del periodo', ''], n2: ['⚠️', '2.ª falta del periodo', 'p-am'], n3: ['🔴', '3.ª falta o más del periodo', 'p-red'], reinc: ['🔴', 'Reincidente · última llamada', 'p-red']};
   function txtFalta(x) { return x.tipo === 'repartido' ? 'semana repartida del ' + fc(x.fecha) + (x.dias ? ' (' + lista(x.dias).length + ' días)' : '') : 'registro masivo del ' + fc(x.fecha) + (x.n ? ' (' + x.n + ' de golpe)' : ''); }
   function txtAvisos(cur) {

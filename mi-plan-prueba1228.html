@@ -7859,7 +7859,7 @@ function cmpPideAG() {
     avzToast(({es: '✓ Recibí tu solicitud. En cuanto la revise te aviso aquí.', u: '✓ Recibí su solicitud. En cuanto la revise le aviso aquí.', en: '✓ I received your request. As soon as I review it I will let you know here.'})[cmpL()], 5000);
   }).catch(function (e) { delete cur.solicitudAG; cmpPintar(); avzToast(aT('No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.')); console.warn('solicitud AG', e); });
 }
-{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', h); else v.insertAdjacentHTML('afterbegin', h); } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
+{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { if (!CMP.cargado && !CMP.cargando && AFT.nip && avzReal()) cmpCargar().then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); }); } catch (e) {} try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', h); else v.insertAdjacentHTML('afterbegin', h); } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
 if (!window.__cmpInit) (function () {
   window.__cmpInit = 1;
   var css = '.cmp-av{border-radius:14px;padding:12px 12px 10px;border:1.5px solid;display:grid;gap:7px;margin:10px 0;text-align:left}.cmp-av h3{font-size:15px;margin:0;line-height:1.25}.cmp-av p{font-size:13.5px;line-height:1.42;margin:0;color:#0C2630}' +
@@ -7885,7 +7885,7 @@ if (!window.__cmpInit) (function () {
     cmpCargar().then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); });
   });
 })();
-window.cmpEstado = cmpEstado; window.cmpTarjetaHTML = cmpTarjetaHTML; window.cmpAvisosSis = cmpAvisosSis; window.cmpCierre = cmpCierre; window.cmpFalta = cmpFalta; window.CMP = CMP;
+window.cmpRevisar = cmpRevisar; window.cmpCargar = cmpCargar; window.cmpEstado = cmpEstado; window.cmpTarjetaHTML = cmpTarjetaHTML; window.cmpAvisosSis = cmpAvisosSis; window.cmpCierre = cmpCierre; window.cmpFalta = cmpFalta; window.CMP = CMP;
 
 
 /* ---------- avisos del Coach (Firebase) y de la app (calculados) ---------- */
