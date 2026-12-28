@@ -14999,9 +14999,11 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     var b = s.bateria || {}, d = s.dieta || {};
     return { apego: d.apego, balance: b.consumo, pesas: (s.pesas || {}).pct, cardio: (s.cardio || {}).pct, pasos: (s.pasos || {}).pct, extras: d.extras, reventada: b.estado === 'exceso' };
   }
-  /* undefined = su batería aún no llega; null = llegó pero esa semana no tiene batería */
+  /* undefined = su batería EN VIVO aún no termina; null = ya está y esa semana no tiene batería */
   function batSemW(nip, L) {
-    var D = (S.batR || {})[nip], R = D && !D.cargando && D.B && D.B.real; if (!R) return undefined;
+    var D = (S.batR || {})[nip]; if (!D || D.cargando) return undefined;
+    if (!(D.B && D.B.vivo) && !D.err && !D.vivoErr) return undefined;
+    var R = D.B && D.B.real; if (!R) return null;
     return (R.semanas || []).filter(function (x) { return x && x.lunes === L && x.bateria != null && x.estado !== 'sinDatos' && +x.bateria > 0 })[0] || null;
   }
   function pin(nip) {
@@ -15038,6 +15040,57 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       try { cargaPer(nip, function () { Q.viv--; repinta(); setTimeout(bombea, 0) }) } catch (e) { Q.viv--; }
     }
   }
+  /* BAT-VIVA-TABLA-1228 (Noé 15:52 «¿Balance y batería es lo mismo?… por semana o en tiempo real»): la tabla nunca disparaba la batería
+     EN VIVO (BAT-VIVO-1220 solo corre si se vuelve a pedir ya con el respaldo cargado; la tabla la pedía una sola vez, cargando) → salía el
+     respaldo de fittrack_bateria (última corrida 20 dic: semana del 14) junto a columnas de otra semana. Ahora la tabla la calcula en vivo
+     (mismo cálculo que BAT-VIVO-1220), 4 a la vez, sin repintar por alumno, y guarda en la foto la batería de ESA semana (bL; bv:2 = completa). */
+  var Qb = { cola: null, viv: 0, esp: 0, r: {}, fin: false };
+  function batVivoT(nip, fin) {
+    var D = (S.batR || {})[nip];
+    if (!D || D.cargando) return fin(true);   /* su respaldo aún no llega: reintento */
+    if (D.err || (D.B && D.B.vivo)) return fin();
+    S.batV = S.batV || {}; var X = S.batV[nip]; if (X && (X.cargando || Date.now() - X.t < 300000)) return fin();
+    X = S.batV[nip] = { cargando: true, t: Date.now() };
+    var a = S.A[nip] || {}, resp = D.B && D.B.real, per = (a.chequeo || {}).periodo, p = planDe(nip, hoy()) || plan(nip) || {};
+    var desde = (resp && resp.dias && Object.keys(resp.dias).sort()[0]) || (per && per.desde) || p.desde || sumaDias(hoy(), -55);
+    var listo = false, falla = function (m) { if (listo) return; listo = true; clearTimeout(to); X.cargando = false; X.t = Date.now(); X.err = m; D.vivoErr = m; fin() };
+    var to = setTimeout(function () { falla('su batería tardó más de 30 s') }, 30000);
+    Promise.all([get('aft/agenda/' + nip, rango(desde, hoy())), get('aft/registros/' + nip, rango(desde, hoy())), get('aft/evolucion/' + nip).catch(function () { return null })]).then(function (r) {
+      if (listo) return;
+      var o; try { var V = volcadoCoach(nip, r[0] || {}, r[1] || {}, {}); V.evolucion = r[2] || V.evolucion || {}; o = window.AFTB ? AFTB.calcular({ V: V, respaldo: resp || null, hoy: hoy(), nip: nip }) : { error: 'no cargó aft_bateria.js' } } catch (e) { o = { error: (e && e.message) || 'error al calcular' } }
+      if (!o.real) return falla(o.error || 'sin resultado');
+      listo = true; clearTimeout(to); X.cargando = false; X.t = Date.now(); X.err = null;
+      D.Bresp = D.Bresp || D.B || null; D.B = Object.assign({}, D.B || {}, { real: o.real, vivo: true, actualizado: ahora() }); D.vivoErr = null;
+      fin();
+    }).catch(function (e) { falla((e && e.message) || 'sin lectura') });
+  }
+  function bombeaBat() {
+    if (!C.listo || Qb.fin) return;
+    if (!Qb.cola) {
+      if (!activosApp().length) return;
+      if (C.d && C.d.bv === 2 && C.d.L === semObj() && cFresca()) { Qb.fin = true; return }   /* la foto ya trae la batería de esa semana */
+      Qb.cola = activosApp().filter(function (k) { return (S.A[k] || {}).mod !== 'pre' });
+    }
+    while (Qb.viv < 4 && Qb.cola.length) {
+      (function (nip) {
+        Qb.viv++;
+        var fin = function (otra) {
+          Qb.viv--;
+          if (otra && (Qb.r[nip] = (Qb.r[nip] || 0) + 1) < 40) { Qb.esp++; setTimeout(function () { Qb.esp--; Qb.cola.push(nip); bombeaBat() }, 1500) }
+          else repinta();
+          if (!Qb.cola.length && !Qb.viv && !Qb.esp) terminaBat(); else setTimeout(bombeaBat, 0);
+        };
+        try { batVivoT(nip, fin) } catch (e) { fin() }
+      })(Qb.cola.shift());
+    }
+  }
+  function terminaBat() {
+    if (Qb.fin) return; Qb.fin = true; repinta();
+    var L = semObj(); if (!C.d || C.d.hoy !== hoy() || C.d.L !== L) return;   /* la foto nueva la escribe guarda() con bv:2 */
+    var up = { bv: 2 }; C.d.n = C.d.n || {};
+    activosApp().forEach(function (k) { var bw = batSemW(k, L); if (bw) { var v = Math.round(bw.bateria); up['n/' + k + '/bL'] = v; (C.d.n[k] = C.d.n[k] || {}).bL = v; if (bw.estado) { up['n/' + k + '/beL'] = bw.estado; C.d.n[k].beL = bw.estado } } });
+    fetch(DB + RC + '.json', { method: 'PATCH', body: JSON.stringify(up) }).then(function (r) { if (r.ok) C.d.bv = 2 }).catch(function () {});
+  }
   /* si la ficha abre a alguien cuyo periodo ya cargó la tabla, su evolución se carga como siempre */
   var _sc = segCarga; segCarga = function (nip) { var D = _sc.apply(this, arguments); try { if (S.sel === nip && (!S.EV || S.EV[nip] === undefined)) cargaEv(nip) } catch (e) {} return D };
   (function vigila() {   /* mientras llegan los 30 días de cada quien, repinta el Inicio (máx. cada 3 s, 3 min) */
@@ -15051,6 +15104,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
   var gris = function (t) { return '<span class="tiny" style="color:var(--hz-mut,#98A2B3)">' + t + '</span>' };
   function tarjeta(nhz) {
     try { bombea() } catch (e) {}
+    try { bombeaBat() } catch (e) {}
     var app = activosApp().filter(function (k) { return (S.A[k] || {}).mod !== 'pre' }), BS = {}; try { BS = batSombra() } catch (e) {}   /* PRE-1228: los de plan estandarizado no llevan seguimiento */
     var L = semObj(), lun = hoy() === lunesDe(hoy()), F = {};
     app.forEach(function (k) {
@@ -15059,7 +15113,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       w = w || {};
       /* COLUMNAS-1228 (Noé 15:52 «¿Balance y batería es lo mismo?…»): la batería es de la MISMA semana que las demás columnas */
       var bw = batSemW(k, L), bat = bw ? batValor(Math.round(bw.bateria), bw.estado) : null;
-      if (bw === undefined && C.d && C.d.L === L && c.b != null) { bat = batValor(c.b, c.be); bw = { estado: c.be } }
+      if (bw === undefined && C.d && C.d.L === L && c.bL != null) { bat = batValor(c.bL, c.beL); bw = { estado: c.beL } }
       var pn = auto ? null : pin(k); if (!pn && !auto && c.z != null) pn = { p: { nariz: c.z, etapa: c.e, pctATiempo: c.p, sinRegistro: c.s }, desde: c.d, hasta: c.h, cache: 1 };
       F[k] = { bateria: bat, reventada: !!(w.reventada || (bw && bw.estado === 'reventada')), apego: w.apego, balance: w.balance, pesas: w.pesas, cardio: w.cardio, pasos: w.pasos, extras: w.extras, auto: auto, pin: pn };
       F[k].datos = F[k].bateria != null || ['apego', 'balance', 'pesas', 'cardio', 'pasos'].some(function (q) { return F[k][q] != null }) || !!F[k].pin;
@@ -15096,10 +15150,10 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var x = F[k], o = {}, P = x.pin, b = BS[k] || {};
       if (P && !P.cache) { o.z = P.p.nariz; o.e = P.p.etapa; if (P.p.pctATiempo != null) o.p = P.p.pctATiempo; if (P.p.sinRegistro) o.s = P.p.sinRegistro; o.d = P.desde; o.h = P.hasta }
       var w = semana(k); if (w) { o.w = {}; [['a', w.apego], ['bl', w.balance], ['pe', w.pesas], ['c', w.cardio], ['pa', w.pasos]].forEach(function (q) { if (q[1] != null) o.w[q[0]] = q[1] }); if (w.extras) o.w.x = 1; if (w.reventada) o.w.r = 1 }
-      var bw = batSemW(k, L); if (bw) { o.b = Math.round(bw.bateria); if (bw.estado) o.be = bw.estado }
+      var bw = batSemW(k, L); if (bw) { o.bL = Math.round(bw.bateria); if (bw.estado) o.beL = bw.estado }
       if (Object.keys(o).length) n[k] = o;
     });
-    C.escrito = true; var d = { en: new Date().toISOString(), hoy: hoy(), L: L, n: n };
+    C.escrito = true; var d = { en: new Date().toISOString(), hoy: hoy(), L: L, n: n }; if (Qb.fin) d.bv = 2;
     fetch(DB + RC + '.json', { method: 'PUT', body: JSON.stringify(d) }).then(function (r) { if (r.ok) C.d = d; else C.escrito = false }).catch(function () { C.escrito = false });
   }
   var _vi = vInicio;
