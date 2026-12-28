@@ -7718,6 +7718,20 @@ function cmpRevisar(nueva, idFalta) {
     cmpPintar(); return clave;
   }).catch(function (e) { delete cur.avisos[clave]; console.warn('compromiso aviso', e); return null; });
 }
+/* faltas que el Coach dejó pendientes en compromiso/_pend (p. ej. un registro masivo de antes de publicar): la app las acomoda en SU periodo
+   con cmpFalta (misma llave que el Pinocho) y borra el pendiente solo cuando ya quedó guardada */
+function cmpPendBD() {
+  var pend = (CMP.d || {})._pend; if (!pend || !cmpEsGI()) return Promise.resolve();
+  var sig = Promise.resolve();
+  Object.keys(pend).forEach(function (k) {
+    var x = pend[k] || {}, ex = {origen: 'coach'}; if (x.n) ex.n = x.n; if (x.dias) ex.dias = x.dias;
+    sig = sig.then(function () { return cmpFalta(x.tipo || 'masivo', x.fecha, ex, x.fchk || x.fecha); }).then(function () {
+      var P = cmpPer(), id = (x.tipo === 'repartido' ? 'rep_' : 'masivo_') + x.fecha, cur = (CMP.d || {})[P.desde] || {};
+      if ((cur.faltas || {})[id]) { delete pend[k]; return fetch(AFT_DB + cmpRuta() + '/_pend/' + k + '.json', {method: 'DELETE'}).catch(function () {}); }
+    }).catch(function (e) { console.warn('compromiso pendiente', e); });
+  });
+  return sig;
+}
 /* semanas con registros repartidos (AFTF), sin los días que ya cuentan como masivo */
 function cmpRepartidos() {
   if (!cmpEsGI() || !AFT.calc || !AFT.calc.confiabilidad || !window.AFTF) return;
@@ -7871,7 +7885,7 @@ function cmpPideAG() {
     avzToast(({es: '✓ Recibí tu solicitud. En cuanto la revise te aviso aquí.', u: '✓ Recibí su solicitud. En cuanto la revise le aviso aquí.', en: '✓ I received your request. As soon as I review it I will let you know here.'})[cmpL()], 5000);
   }).catch(function (e) { delete cur.solicitudAG; cmpPintar(); avzToast(aT('No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.')); console.warn('solicitud AG', e); });
 }
-{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { if (!CMP.cargado && !CMP.cargando && AFT.nip && avzReal()) cmpCargar().then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); }); } catch (e) {} try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', h); else v.insertAdjacentHTML('afterbegin', h); } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
+{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { if (!CMP.cargado && !CMP.cargando && AFT.nip && avzReal()) cmpCargar().then(function () { return cmpPendBD(); }).then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); }); } catch (e) {} try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', h); else v.insertAdjacentHTML('afterbegin', h); } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
 if (!window.__cmpInit) (function () {
   window.__cmpInit = 1;
   var css = '.cmp-av{border-radius:14px;padding:12px 12px 10px;border:1.5px solid;display:grid;gap:7px;margin:10px 0;text-align:left}.cmp-av h3{font-size:15px;margin:0;line-height:1.25}.cmp-av p{font-size:13.5px;line-height:1.42;margin:0;color:#0C2630}' +
@@ -7906,7 +7920,7 @@ function cmpOnCalc() {
   if (!AFT.nip || !avzReal()) return;
   try { var a = AFT.alumno || {}; if (/liberad/.test(String(a.gestionOrigen || '')) && a.mod === 'autogestion') st.agOrig = 'liberado'; } catch (e) {}
   var ahora = Date.now(); if (CMP.cargado && ahora - (CMP.ult || 0) < 20000) { cmpRepartidos(); return; } CMP.ult = ahora;
-  cmpCargar().then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); });
+  cmpCargar().then(function () { return cmpPendBD(); }).then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); });
 }
 window.__cmpAPI = {ok: cmpOk, ag: cmpPideAG, calc: cmpOnCalc, tarjeta: cmpTarjetaHTML};
 window.cmpRevisar = cmpRevisar; window.cmpCargar = cmpCargar; window.cmpEstado = cmpEstado; window.cmpTarjetaHTML = cmpTarjetaHTML; window.cmpAvisosSis = cmpAvisosSis; window.cmpCierre = cmpCierre; window.cmpFalta = cmpFalta; window.CMP = CMP;
