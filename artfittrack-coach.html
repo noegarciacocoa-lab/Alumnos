@@ -1302,7 +1302,7 @@ function fEvo2(nip,a,p){var st=S.tab.evo||'corp';cargaEv(nip);var EV=(S.EV||{})[
     var pts=fs.filter(function(f){return M[f][mk]!=null}).map(function(f){return [f,M[f][mk]]}),d=pts.length>1?Math.round((pts[pts.length-1][1]-pts[0][1])*10)/10:null;
     return h+'<div class="row sp" style="margin-bottom:10px"><div class="row">'+MEDS.filter(function(m){return fs.some(function(f){return M[f][m[0]]!=null})}).map(function(m){return '<button class="chipf" data-act="medK" data-k="'+m[0]+'" aria-pressed="'+(mk===m[0])+'">'+m[1]+'</button>'}).join('')+'</div><button class="btn sm pri" data-act="regMedidas">＋ Registrar medidas</button></div>'+
      '<div class="card"><div class="row sp"><h3 style="margin:0">'+mm[1]+'</h3>'+(d!=null?'<span class="p '+(d<=0?'p-ok':'p-am')+'">'+(d>0?'+':'')+d+' '+mm[2]+' desde el inicio</span>':'')+'</div>'+linea(pts,640,150)+'</div>'+
-     '<div class="tw"><table class="t" style="min-width:'+(200+fs.length*110)+'px"><thead><tr><th>Medida</th>'+fs.map(function(f){return '<th>'+esc(fc(f))+'<div class="tiny" style="font-weight:400">'+(M[f].fuente==='harbiz'?'de Harbiz':'ArtFitTrack')+'</div></th>'}).join('')+'</tr></thead><tbody>'+MEDS.filter(function(m){return fs.some(function(f){return M[f][m[0]]!=null})}).map(function(m){return '<tr><td>'+m[1]+'</td>'+fs.map(function(f){var v=M[f][m[0]];return '<td class="mono">'+(v==null?'—':v+' '+m[2])+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'}
+     '<div class="tw"><table class="t" style="min-width:'+(200+fs.length*110)+'px"><thead><tr><th>Medida</th>'+fs.map(function(f){return '<th>'+esc(fc(f))+'<div class="tiny" style="font-weight:400">'+(M[f].sinConfirmar?'⏳ Chequeo sin confirmar':M[f].fuente==='harbiz'?'de Harbiz':'ArtFitTrack')+'</div></th>'}).join('')+'</tr></thead><tbody>'+MEDS.filter(function(m){return fs.some(function(f){return M[f][m[0]]!=null})}).map(function(m){return '<tr><td>'+m[1]+'</td>'+fs.map(function(f){var v=M[f][m[0]];return '<td class="mono">'+(v==null?'—':v+' '+m[2])+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'}
   if(st==='fotos'){var FT2=EV.fotos||{},fs2=Object.keys(FT2).sort();if(!fs2.length)return h+vacio('Sin fotos de progreso.');
     var A=S.fA&&FT2[S.fA]?S.fA:fs2[0],B=S.fB&&FT2[S.fB]?S.fB:fs2[fs2.length-1],po=S.pose||'frente',poses=po==='todas'?['frente','perfil','espalda']:[po];
     return h+'<div class="card"><div class="row sp"><h3 style="margin:0">Comparar fotos</h3><div class="row"><select class="sel" data-act2="fA">'+fs2.map(function(f){return '<option value="'+f+'"'+(f===A?' selected':'')+'>'+esc(fc(f))+'</option>'}).join('')+'</select><span>vs</span><select class="sel" data-act2="fB">'+fs2.map(function(f){return '<option value="'+f+'"'+(f===B?' selected':'')+'>'+esc(fc(f))+'</option>'}).join('')+'</select></div></div>'+
@@ -3696,7 +3696,7 @@ function chqTarjeta(nip, f, c) {
   if (ps.length) h += '<div class="cap" style="margin-top:6px">Fotos</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:520px">' + ps.map(function (p, i) { return '<div>' + fotoMini(true, p, f, i, nip) + '<div class="tiny" style="text-align:center">' + esc(POSE_N[p]) + '</div></div>' }).join('') + '</div>';
   var mk = CHQ_MED.filter(function (m) { return kg[m[0]] != null && kg[m[0]] !== '' });
   if (mk.length) h += '<div class="cap" style="margin-top:12px">Medidas' + (md.unidad === 'lb_in' ? ' <span class="tiny">(las capturó en lb · in; aquí en kg · cm)</span>' : '') + '</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">' + mk.map(function (m) { return '<div class="small" style="background:#fff;border:1px solid #EEF0F2;border-radius:10px;padding:6px 8px"><span class="tiny">' + m[1] + '</span><br><b>' + esc(kg[m[0]]) + '</b> ' + m[2] + '</div>' }).join('') + '</div>';
-  if (qs.length) h += '<details class="mgtr" style="margin-top:12px"><summary>Formulario · ' + esc(fm.nombre || fm.clave || '') + ' (' + qs.length + ' respuestas' + (fm.faltan ? ', faltan ' + fm.faltan : '') + ')</summary>' + Object.keys(sec).map(function (s) { return '<div style="margin-top:8px"><div class="tiny" style="font-weight:700;text-transform:uppercase">Sección ' + esc(s) + '</div>' + sec[s].map(function (x) { return '<div style="padding:6px 0;border-top:1px solid #EEF0F2"><div class="tiny">' + esc(x.p || '') + '</div><div class="small" style="white-space:pre-line">' + esc(chqResp(x.r)) + (x.otro ? ' · ' + esc(x.otro) : '') + '</div></div>' }).join('') + '</div>' }).join('') + '</details>';
+  if (qs.length) h += '<details class="mgtr" style="margin-top:12px"' + (c.estado !== 'entregado' && c.estado !== 'declinado' ? ' open' : '') + '><summary>Formulario · ' + esc(fm.nombre || fm.clave || '') + ' (' + qs.length + ' respuestas' + (fm.faltan ? ', faltan ' + fm.faltan : '') + ')</summary>' + Object.keys(sec).map(function (s) { return '<div style="margin-top:8px"><div class="tiny" style="font-weight:700;text-transform:uppercase">Sección ' + esc(s) + '</div>' + sec[s].map(function (x) { return '<div style="padding:6px 0;border-top:1px solid #EEF0F2"><div class="tiny">' + esc(x.p || '') + '</div><div class="small" style="white-space:pre-line">' + esc(chqResp(x.r)) + (x.otro ? ' · ' + esc(x.otro) : '') + '</div></div>' }).join('') + '</div>' }).join('') + '</details>';
   if ((c.feedback || {}).texto) h += '<div class="tiny apn" style="margin-top:10px">Tu feedback: ' + esc(c.feedback.texto) + '</div>';
   return h + '</div>';
 }
@@ -3710,7 +3710,7 @@ ACT.chqComp = function (el) {
   fChq = function (nip, a) {
     var h = _chq.apply(this, arguments), C = chqApp(nip);
     var add = C == null ? '<div class="card muted">Cargando los chequeos enviados desde la app…</div>' : Object.keys(C).length ? Object.keys(C).sort().reverse().map(function (f) { return chqTarjeta(nip, f, C[f] || {}) }).join('') : '';
-    return (add ? '<div class="sem">Enviados desde la app</div>' + add : '') + h;
+    return (add ? '<!--ENV1227--><div class="sem">Enviados desde la app</div>' + add + '<!--/ENV1227-->' : '') + h;
   };
 })();
 /* STRIPE-FN-1219 · Coach/Manager: avisos de pago (rebotes, cancelaciones, ingresos pagados) + acciones de Stripe por alumno.
@@ -13998,6 +13998,45 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
   /* al abrir el Coach (cuando ya cargó a los alumnos) */
   var n0 = 0, iv = setInterval(function () { if (++n0 > 60) return clearInterval(iv); if (!S || !S.A || !Object.keys(S.A).length) return; clearInterval(iv);
     setTimeout(function () { window.aftAuto1227().then(function (r) { if (r && r.out && r.out.length) console.log('AUTO-1227', r.out); }).catch(function (e) { console.warn('AUTO-1227', e); }); }, 2500); }, 1000);
+})();
+
+/* ===== CHQ-EVO-1227 (Noé 27 dic 19:56 «Si»): lo que el alumno ya mandó en su chequeo en curso se ve sin buscarlo =====
+   1) Ficha › Chequeos: «Enviados desde la app» va hasta arriba (antes quedaba debajo de «Sus reportes de chequeo») y el formulario
+      del chequeo en curso sale abierto (chqTarjeta).
+   2) Evolución › Evolución corporal: el peso y las medidas que ya capturó en su chequeo en curso (aft/chequeos/<nip>/<fecha>.medidas.kg_cm,
+      todavía sin confirmar) se muestran como una columna más marcada «⏳ Chequeo sin confirmar». Solo se pintan: no se escribe nada en
+      aft/evolucion (eso pasa cuando el alumno confirma su chequeo). */
+(function () {
+  var _chq = fChq;
+  fChq = function (nip, a) {
+    var h = _chq.apply(this, arguments), i = h.indexOf('<!--ENV1227-->'), j = h.indexOf('<!--/ENV1227-->');
+    if (i < 0 || j < i) return h;
+    var b = h.slice(i, j + 15); return b + h.slice(0, i) + h.slice(j + 15);
+  };
+  function pendiente(nip, EV) {
+    var C = (typeof chqApp === 'function') ? chqApp(nip) : null; if (!C) return null;
+    var M = (EV && EV.medidas) || {}, fs = Object.keys(C).sort().reverse();
+    for (var k = 0; k < fs.length; k++) {
+      var c = C[fs[k]] || {}; if (/^(entregado|declinado)$/.test(c.estado || '')) continue;
+      var md = c.medidas || {}, kg = md.kg_cm || {}; if (!Object.keys(kg).length) continue;
+      var f = String(md.fechaReal || md.capturadoEn || md.en || fs[k]).slice(0, 10);
+      if (M[f] || M[fs[k]]) return null;   // ya pasó a Evolución (confirmado)
+      var o = {}; Object.keys(kg).forEach(function (q) { var v = kg[q]; if (v !== '' && v != null && isFinite(+v)) o[q] = +v; });
+      if (!Object.keys(o).length) return null;
+      o.sinConfirmar = true; o.chequeo = fs[k]; return { f: f, o: o };
+    }
+    return null;
+  }
+  var _evo = fEvo2;
+  fEvo2 = function (nip, a, p) {
+    var EV = (S.EV || {})[nip];
+    if ((S.tab.evo || 'corp') !== 'corp' || !EV) return _evo.apply(this, arguments);
+    var P = null; try { P = pendiente(nip, EV); } catch (e) { P = null; }
+    if (!P) return _evo.apply(this, arguments);
+    var M0 = EV.medidas, M1 = Object.assign({}, M0 || {}); M1[P.f] = P.o; EV.medidas = M1;
+    try { return _evo.apply(this, arguments) + '<div class="tiny" style="margin-top:6px">⏳ La columna del ' + esc(fc(P.f)) + ' es lo que capturó en su chequeo del ' + esc(fc(P.o.chequeo)) + ' y todavía no confirma (le falta completarlo); pasa a su historial cuando lo confirme.</div>'; }
+    finally { if (M0 === undefined) delete EV.medidas; else EV.medidas = M0; }
+  };
 })();
 </script>
 </body>

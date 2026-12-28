@@ -2171,14 +2171,19 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     var cumplG = RP.cumplimiento == null ? null : RP.cumplimiento;
     if (dImp) { var ar = [P.pct, C.pct, dietaPct, Ps.pct, Ag.pct].filter(function (v) { return v !== null && v !== undefined; }); cumplG = ar.length ? (U2.rnd ? U2.rnd((U2.pySum ? U2.pySum(ar) : ar.reduce(function (p, q) { return p + q; }, 0)) / ar.length) : Math.round(ar.reduce(function (p, q) { return p + q; }, 0) / ar.length)) : null; }
     var med = function (xs) { if (!xs.length) return null; var s = xs.slice().sort(function (p, q) { return p - q; }); return Math.round(s[Math.floor(s.length / 2)]); };
-    var prog = (R.progresiones || []).map(function (x) { var ss = (x.sesiones || []).filter(function (s) { return s && (s.kg != null || s.top != null || s.peso != null); }); var ini = ss[0] || {}, fin = ss[ss.length - 1] || {}; var v0 = num(ini.kg != null ? ini.kg : ini.top != null ? ini.top : ini.peso), v1 = num(fin.kg != null ? fin.kg : fin.top != null ? fin.top : fin.peso); return { ejercicio: x.n || x.ejercicio || '', inicio: v0 == null ? '—' : v0 + ' kg', final: v1 == null ? '—' : v1 + ' kg', cambio_pct: v0 ? Math.round((v1 - v0) * 100 / v0) : 0 }; }).filter(function (x) { return x.ejercicio; });
-    var suben = prog.filter(function (x) { return x.cambio_pct > 1; }).length, bajan = prog.filter(function (x) { return x.cambio_pct < -1; }).length;
+    /* CARGAS-1227 (Noé 27 dic 19:56): AFTF guarda cada sesión como {fecha, sets:[[kg, reps], …]}; antes solo se buscaba s.kg/s.top/s.peso
+       y TODOS los ejercicios salían «—» e «iguales» (100 % de cargas idénticas). Ahora se usa el peso tope de cada sesión. */
+    var topKg = function (s) { if (!s) return null; var d = s.kg != null ? s.kg : s.top != null ? s.top : s.peso; if (d != null) return num(d); var ks = lista(s.sets).map(function (z) { return num(Array.isArray(z) ? z[0] : (z && (z.peso_kg != null ? z.peso_kg : z.peso))); }).filter(function (v) { return v != null; }); return ks.length ? Math.max.apply(null, ks) : null; };
+    var r1 = function (v) { return Math.round(v * 10) / 10; };
+    var prog = (R.progresiones || []).map(function (x) { var ss = (x.sesiones || []).filter(function (s) { return topKg(s) != null; }); var v0 = ss.length ? topKg(ss[0]) : null, v1 = ss.length ? topKg(ss[ss.length - 1]) : null; return { ejercicio: String(x.n || x.ejercicio || '').trim(), inicio: v0 == null ? '—' : r1(v0) + ' kg', final: v1 == null ? '—' : r1(v1) + ' kg', cambio_pct: v0 ? Math.round((v1 - v0) * 100 / v0) : 0, sesiones: ss.length, sinPeso: !v0 && !v1 }; }).filter(function (x) { return x.ejercicio; });
+    var progC = prog.filter(function (x) { return x.sesiones > 1 && !x.sinPeso; });   // comparables: 2+ sesiones y con peso
+    var suben = progC.filter(function (x) { return x.cambio_pct > 1; }).length, bajan = progC.filter(function (x) { return x.cambio_pct < -1; }).length;
     var metaKcal = (function () { var PL = lista(V.planes || {}).pop() || {}; var cs = lista(PL.cardios); var k = cs.map(function (c) { return num(c.kcal); }).filter(function (x) { return x; }); return k.length ? Math.max.apply(null, k) : null; })();
     var ent = {
       id: nip, nombre: a.nombre || ('NIP ' + nip), nip: nip, mod: modDe(a),
       info: { nombre: a.nombre, nip: nip, incluir_sugerido: true, fecha_chequeo: fch, farmaco: !!a.farma, liberado: a.revision === 'Liberado' || a.statusFT === 'liberado' ? true : (a.statusFT === 'graduado' || a.revision === 'Graduado' ? 'graduado' : false), comentario: null, excel: a.estado || 'activo', etiquetas: lista(a.etiquetas).slice(0, 6), objetivo: obj, cc: { nivel: a.nivel || null }, mod: modDe(a), condicion: a.condicion || null },
       ventana: { desde: per.desde, hasta: (R.periodo || {}).hasta || per.hasta },
-      pesas: { programadas: P.exigibles != null ? P.exigibles : (P.programadas || 0), completadas: P.hechas || 0, pct: P.pct == null ? null : P.pct, no_hechas: noH, series_prescritas: null, series_registradas: series.reg, series_vacias: series.vac, series_peso_sin_reps: series.sinReps, series_protocolo_solo_peso: 0, parece_registro_en_libras: false, comparaciones: prog.length, cargas_identicas: prog.length - suben - bajan, pct_identicas: prog.length ? Math.round((prog.length - suben - bajan) * 100 / prog.length) : null, progresion: prog.slice(0, 40), ejercicios_suben: suben, ejercicios_igual: prog.length - suben - bajan, ejercicios_bajan: bajan, duracion_mediana_min: med(durs), tonelaje: P.tonelaje, seriesEf: P.seriesEf },
+      pesas: { programadas: P.exigibles != null ? P.exigibles : (P.programadas || 0), completadas: P.hechas || 0, pct: P.pct == null ? null : P.pct, no_hechas: noH, series_prescritas: null, series_registradas: series.reg, series_vacias: series.vac, series_peso_sin_reps: series.sinReps, series_protocolo_solo_peso: 0, parece_registro_en_libras: false, comparaciones: progC.length, cargas_identicas: progC.length - suben - bajan, pct_identicas: progC.length ? Math.round((progC.length - suben - bajan) * 100 / progC.length) : null, progresion: prog.slice(0, 40), ejercicios_suben: suben, ejercicios_igual: progC.length - suben - bajan, ejercicios_bajan: bajan, duracion_mediana_min: med(durs), tonelaje: P.tonelaje, seriesEf: P.seriesEf },
       cardio: { programadas: C.exigibles != null ? C.exigibles : (C.programadas || 0), completadas: C.hechas || 0, pct: C.pct == null ? null : C.pct, meta_kcal: metaKcal, kcal_mediana: med(kcalCar), bajo_meta: [], sin_evidencia: 0, sin_kcal: Math.max(0, (C.hechas || 0) - kcalCar.length), no_hechas: C.faltas || 0, sin_cardio_asignado: !(C.programadas || C.exigibles), lpm: lpm.length ? { promedio: Math.round(lpm.reduce(function (p, q) { return p + q; }, 0) / lpm.length), sesiones: lpm.length, en_rango: lpm.filter(function (v) { return v >= 135 && v <= 155; }).length, bajo: lpm.filter(function (v) { return v < 135; }).length, alto: lpm.filter(function (v) { return v > 155; }).length } : null },
       pasos: { programadas: Ps.dias || 0, completadas: Ps.diasMeta || 0, pct: Ps.pct == null ? null : Ps.pct, con_dato: Ps.diasConDato || 0, promedio: Ps.promConDato == null ? null : Ps.promConDato, meta: Ps.meta },
       dieta: { dias_plan: Dt.diasProgramados || 0, comidas_marcadas: dHechas, comidas_total: Dt.comidas || 0, pct_marcado: (dImp && dietaPct == null) ? null : (Dt.comidas ? Math.round(dHechas * 100 / Dt.comidas) : null), pct_real: (porAlimento && Dt.diasProgramados && dietaPct != null) ? dietaPct : null, sinDato: dImp > 0 && dietaPct == null, diasImportados: dImp, comidas_completas: Dt.comidasCompletas || 0, por_alimento: porAlimento, dias_sin_marcar: Dt.diasSinRegistro || 0, dias_leidos: Dt.diasRegistrados || 0, dias_completos: Dt.diasCompletos || 0, agua_meta: Ag.meta == null ? null : Ag.meta, agua_dias_con_dato: Ag.diasConDato || 0, agua_promedio: Ag.promLitros == null ? null : Ag.promLitros, agua_dias_bajo_meta: Ag.diasConDato != null && Ag.diasMeta != null ? Ag.diasConDato - Ag.diasMeta : null, agua_valores_raros: [], kcal_real_prom: Dt.diasRegistrados && Dt.kcalReg ? Math.round(Dt.kcalReg / Dt.diasRegistrados) : null, kcal_meta: Dt.diasProgramados && Dt.kcalPlan ? Math.round(Dt.kcalPlan / Dt.diasProgramados) : null, apego: Dt.apego, extras: [] },
@@ -4647,7 +4652,7 @@ const TIPOS_CHEQUEO = { programForm: 'Formulario', bodyStats: 'Medidas y peso', 
 function sumaDias(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0,10); }
 function vivoTxt(id){
   const v = vivo[id]; if(!v) return '';
-  if(v.error) return `<span class="pill off">No se pudo consultar</span>`;
+  if(v.error) return `<span class="pill off">No se pudo consultar</span><div class="muted" style="font-size:12px;margin-top:4px">${esc(v.motivo || v.error)} · lo vuelvo a intentar solo en 1 minuto, o toca «Actualizar estado del chequeo».</div>`;
   // Medidas capturadas directo en Evolución (sin tarea de medidas en la agenda) también cuentan
   if(!v.bodyStats){ const it = DATA.lista.find(z => z.id === id); if(it && it.medidas_fecha && it.medidas_fecha >= sumaDias(DATA.fecha, -7)) v.bodyStats = it.medidas_fecha; }
   const partes = Object.entries(TIPOS_CHEQUEO).map(([k, t]) => (v[k] ? '✓ ' : '· ') + t);
@@ -4657,17 +4662,26 @@ function vivoTxt(id){
   return `<span class="pill ${cls}">${txt}</span><span class="sub" style="font-size:12px">${partes.join(' &nbsp; ')}</span>`;
 }
 async function consultarChequeo(x, refrescar){
-  const fin = DATA.fecha;
-  try {
-    const r = await mcpRef.callTool('HARBIZ', 'list_cal_events', { clientId: x.id, startDate: sumaDias(fin, -7), endDate: sumaDias(fin, 2), type: ['programForm','bodyStats','bodyPhoto'], limit: 20 },
-      { cache: refrescar ? { refresh: true, staleTime: 60000 } : { staleTime: 60000 } });
-    const evs = ((r.payload || {}).calEvents) || [];
-    const v = {}; evs.forEach(e => { if (e.completed) v[e.type] = (e.completion && e.completion.at) || true; });
-    vivo[x.id] = v;
-  } catch(e) {
-    vivo[x.id] = { error: e.code || 'error' };
-    if (['needs_reauth','server_not_connected','not_in_manifest','approval_required','not_granted','capability_disabled'].includes(e.code)) vivoError = e.code;
+  const fin = DATA.fecha, FATAL = ['needs_reauth','server_not_connected','not_in_manifest','approval_required','not_granted','capability_disabled'];
+  let ult = null;
+  /* CHQ-REINTENTO-1227 (Noé 27 dic: en su celular salió «No se pudo consultar» con el chequeo ya en ArtFitTrack): hasta 3 intentos
+     (1.5 s y 4 s de espera) antes de darse por vencido; si falla, se ve el motivo y se vuelve a intentar sola en 1 minuto. */
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await mcpRef.callTool('HARBIZ', 'list_cal_events', { clientId: x.id, startDate: sumaDias(fin, -7), endDate: sumaDias(fin, 2), type: ['programForm','bodyStats','bodyPhoto'], limit: 20 },
+        { cache: (refrescar || i) ? { refresh: true, staleTime: 60000 } : { staleTime: 60000 } });
+      const evs = ((r.payload || {}).calEvents) || [];
+      const v = {}; evs.forEach(e => { if (e.completed) v[e.type] = (e.completion && e.completion.at) || true; });
+      vivo[x.id] = v; return;
+    } catch(e) {
+      ult = e; if (FATAL.includes(e.code)) break;
+      if (i < 2) await new Promise(res => setTimeout(res, i ? 4000 : 1500));
+    }
   }
+  const msg = String((ult && (ult.message || ult)) || '').replace(/https?:\/\/\S+/g, '').slice(0, 120);
+  vivo[x.id] = { error: (ult && ult.code) || 'error', motivo: /permission|401|403/i.test(msg) ? 'sin permiso para leer (vuelve a entrar al Coach)' : /Failed to fetch|NetworkError|network/i.test(msg) ? 'sin conexión' : (msg || 'error') };
+  if (ult && FATAL.includes(ult.code)) vivoError = ult.code;
+  else { clearTimeout(consultarChequeo._t); consultarChequeo._t = setTimeout(() => { try { actualizarVivo(true); } catch (e) {} }, 60000); }
 }
 async function actualizarVivo(refrescar){
   if(!mcpRef){ $('#vivoInfo').textContent = 'La lectura del chequeo en ArtFitTrack no está disponible.'; return; }
