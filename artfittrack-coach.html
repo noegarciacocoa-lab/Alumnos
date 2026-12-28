@@ -6704,7 +6704,7 @@ function accCard() {
   var _t = chqTarjeta;
   chqTarjeta = function (nip, f, c) {
     var h = _t.apply(this, arguments), pg = c.pago || {}, so = c.solicitud;
-    var bp = (pg.estado === 'por_revisar' || pg.estado === 'continuo') ? (pg.autoRevision ? '<div class="tiny" style="margin-top:4px;color:var(--am,#B26A00)">⚠️ No lo aprobé solo: ' + esc(pg.autoRevision.motivo || '') + '</div>' : '') + '<button class="btn sm pri" style="margin-top:6px" data-act="chqAutoriza" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">✅ Autorizar pago</button>' : pg.autorizadoEn ? '<div class="tiny" style="margin-top:4px">' + (pg.auto && pg.auto.comprobante ? '🤖 Aprobado solo ' + esc(fc(String(pg.autorizadoEn).slice(0, 10))) + ' · leí ' + esc('$' + Number(pg.auto.comprobante.monto || 0).toLocaleString('es-MX')) + (pg.auto.comprobante.fecha ? ' del ' + esc(fc(pg.auto.comprobante.fecha)) : '') + (pg.auto.comprobante.banco ? ' (' + esc(pg.auto.comprobante.banco) + ')' : '') : 'Autorizado ' + esc(fc(String(pg.autorizadoEn).slice(0, 10)))) + '</div>' : '';
+    var bp = (pg.estado === 'por_revisar' || pg.estado === 'continuo') ? (pg.autoRevision ? '<div class="tiny" style="margin-top:4px;color:var(--am,#B26A00)">⚠️ No lo aprobé solo: ' + esc(pg.autoRevision.motivo || '') + '</div>' : '') + '<button class="btn sm pri" style="margin-top:6px" data-act="chqAutoriza" data-nip="' + esc(nip) + '" data-f="' + esc(f) + '">✅ Autorizar pago</button>' : pg.autorizadoEn ? '<div class="tiny" style="margin-top:4px">' + (pg.auto && pg.auto.comprobante ? '🤖 Aprobado solo ' + esc(fc(String(pg.autorizadoEn).slice(0, 10))) + ' · leí ' + esc('$' + Number(pg.auto.comprobante.monto || 0).toLocaleString('es-MX')) + (pg.auto.comprobante.fecha ? ' del ' + esc(fc(pg.auto.comprobante.fecha)) : '') + (pg.auto.comprobante.banco ? ' (' + esc(pg.auto.comprobante.banco) + ')' : '') + (pg.auto.comprobante.deMas ? ' · $' + esc(Number(pg.auto.comprobante.deMas).toLocaleString('es-MX')) + ' de más' : '') : 'Autorizado ' + esc(fc(String(pg.autorizadoEn).slice(0, 10)))) + '</div>' : '';
     if (bp) h = h.replace('</div><div class="card"><div class="cap">Modalidad</div>', bp + '</div><div class="card"><div class="cap">Modalidad</div>');
     var acc = '';
     if (so && so.estado === 'pendiente') acc += (so.tipo === 'extension'   /* EXT-PAGO-1227: autorizar = aplicar la extensión con las semanas que pidió (1 a 4) */
@@ -13856,7 +13856,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
               cam[eb + '/estado'] = 'aplicada'; cam[eb + '/aplicadaEn'] = ahora; cam[eb + '/aplicadaPor'] = por; cam[eb + '/de'] = pr; cam[eb + '/a'] = nuevo; cam[eb + '/semanas'] = w;
               cam[eb + '/aplicando'] = {tok: tok, en: ahora, fin: true};
               if (e.solicitud && /^\d{4}-\d\d-\d\d$/.test(e.solicitud)) { var sp = 'aft/chequeos/' + nip + '/' + e.solicitud + '/solicitud/'; cam[sp + 'estado'] = 'autorizada'; cam[sp + 'resueltoEn'] = ahora; cam[sp + 'por'] = 'automática (pagó)'; cam[sp + 'ext'] = id; cam[sp + 'semanasAutorizadas'] = w; }
-              var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' pagó su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + (e.costo ? ' ($' + Number(e.costo).toLocaleString('es-MX') + ' MXN' + (met ? ', ' + met : '') + ')' : '') + ': su chequeo pasó del ' + corta(pr) + ' al ' + corta(nuevo) + '.' + (e.pago && e.pago.auto && e.pago.comprobante ? ' Aprobé solo su comprobante de transferencia (leí $' + Number(e.pago.comprobante.monto || 0).toLocaleString('es-MX') + (e.pago.comprobante.fecha ? ' del ' + corta(e.pago.comprobante.fecha) : '') + (e.pago.comprobante.banco ? ', ' + e.pago.comprobante.banco : '') + '): revísalo en tu banco y avísame si algo no cuadra.' : '');
+              var txt = String(a.nombre || ('NIP ' + nip)).trim() + ' pagó su extensión de ' + w + (w === 1 ? ' semana' : ' semanas') + (e.costo ? ' ($' + Number(e.costo).toLocaleString('es-MX') + ' MXN' + (met ? ', ' + met : '') + ')' : '') + ': su chequeo pasó del ' + corta(pr) + ' al ' + corta(nuevo) + '.' + (e.pago && e.pago.auto && e.pago.comprobante ? ' Aprobé solo su comprobante de transferencia (leí $' + Number(e.pago.comprobante.monto || 0).toLocaleString('es-MX') + (e.pago.comprobante.fecha ? ' del ' + corta(e.pago.comprobante.fecha) : '') + (e.pago.comprobante.banco ? ', ' + e.pago.comprobante.banco : '') + '): revísalo en tu banco y avísame si algo no cuadra.' + (e.pago.comprobante.deMas ? ' Pagó $' + Number(e.pago.comprobante.deMas).toLocaleString('es-MX') + ' de más.' : '') : '');
               cam['aft/eventos/extension_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)] = {nip: String(nip), tipo: 'extension', en: ahora, ref: {ext: id, de: pr, a: nuevo, semanas: w}, txt: txt};
               return io.patch(cam).then(function () { return {ok: true, de: pr, a: nuevo, semanas: w, dias: n, txt: txt, cam: cam}; });
             });
@@ -13923,7 +13923,9 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var k = hits[0], v = Object.assign({k: k}, AV[k]);
       if (v.usado) return null;
       if (!esp) return revisar('no tengo registrado su precio de 8 semanas', v);
-      if (v.monto == null || Math.abs(+v.monto - esp) > 1) return revisar('el monto no cuadra', v);
+      if (v.monto == null) return revisar('no se ve el monto', v);
+      if (+v.monto < esp - 1) return revisar('el monto no cubre: faltan ' + pesos(Math.round((esp - v.monto) * 100) / 100), v);   // PAGO-CUBRE-1227: puede pagar de más, nunca de menos
+      var deMas = +v.monto > esp + 1 ? Math.round((v.monto - esp) * 100) / 100 : 0;
       if (v.moneda && !/MXN|MN|PESO/i.test(String(v.moneda))) return revisar('la moneda no es MXN', v);
       if (!/^\d{4}-\d\d-\d\d$/.test(String(v.fecha || ''))) return revisar('no se ve la fecha', v);
       var d10 = new Date(Date.parse(h + 'T12:00:00Z') - 10 * 864e5).toISOString().slice(0, 10);
@@ -13934,7 +13936,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var t = new Date().toISOString(), cam = {}, por = 'automático (comprobante leído)';
       cam[ruta + '/estado'] = 'autorizado'; cam[ruta + '/autorizadoEn'] = t; cam[ruta + '/autorizadoPor'] = por;
       cam['aft/alumnos/' + nip + '/extensiones/' + id + '/pago'] = {estado: 'pagado', metodo: 'transferencia', monto: esp, fecha: v.fecha, autorizadoPor: por, auto: true, en: t,
-        comprobante: {monto: +v.monto, fecha: v.fecha, banco: v.banco || null, referencia: v.referencia || null, aviso: k}};
+        comprobante: {monto: +v.monto, fecha: v.fecha, banco: v.banco || null, referencia: v.referencia || null, aviso: k, deMas: deMas || null}};
       cam['aft/coach/avisos_pago/' + k + '/usado'] = {nip: String(nip), ext: id, en: t};
       return IO.patch(cam).then(function () { return window.aftExtAplicar(nip, id, 'automático (transferencia)'); }).then(function (r) {
         return get('aft/alumnos/' + nip + '/extensiones/' + id).then(function (e2) { if (e2 && e2.negPago == null) return negocioExt(nip, id, a, e2); }).then(function () { return r && r.txt; }); });
@@ -13965,7 +13967,9 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       if (v.usado) return null;
       if (!esp) return revisar('no tengo registrado su precio de 8 semanas', v);
       if (pr.moneda && !/MXN|MN|PESO/i.test(String(pr.moneda))) return revisar('su precio no es en pesos (MXN)', v);
-      if (v.monto == null || Math.abs(+v.monto - esp) > 1) return revisar('el monto no cuadra', v);
+      if (v.monto == null) return revisar('no se ve el monto', v);
+      if (+v.monto < esp - 1) return revisar('el monto no cubre: faltan ' + pesos(Math.round((esp - v.monto) * 100) / 100), v);   // PAGO-CUBRE-1227: puede pagar de más, nunca de menos
+      var deMas = +v.monto > esp + 1 ? Math.round((v.monto - esp) * 100) / 100 : 0;
       if (v.moneda && !/MXN|MN|PESO/i.test(String(v.moneda))) return revisar('la moneda no es MXN', v);
       if (!/^\d{4}-\d\d-\d\d$/.test(String(v.fecha || ''))) return revisar('no se ve la fecha', v);
       var d10 = new Date(Date.parse(h + 'T12:00:00Z') - 10 * 864e5).toISOString().slice(0, 10);
@@ -13974,15 +13978,49 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       if (rf.length >= 4 && Object.keys(AV).some(function (k2) { var o = AV[k2] || {}; return k2 !== k && o.evento !== v.evento && String(o.referencia || '').replace(/\s+/g, '').toLowerCase() === rf; })) return revisar('esa referencia ya aparece en otro comprobante', v);
       if (v.dudas && DUDA_RE.test(String(v.dudas))) return revisar('la lectura marcó dudas: ' + String(v.dudas).slice(0, 140), v);
       var t = new Date().toISOString(), cam = {}, por = 'automático (comprobante leído)';
-      var txt = '💳 Aprobé solo el pago del chequeo de ' + nom + ' (' + corta(f) + '): leí ' + pesos(v.monto) + ' del ' + corta(v.fecha) + (v.banco ? ' (' + v.banco + ')' : '') + '. Revísalo en tu banco.';
+      var txt = '💳 Aprobé solo el pago del chequeo de ' + nom + ' (' + corta(f) + '): leí ' + pesos(v.monto) + ' del ' + corta(v.fecha) + (v.banco ? ' (' + v.banco + ')' : '') + '.' + (deMas ? ' Pagó ' + pesos(deMas) + ' de más (su chequeo cuesta ' + pesos(esp) + ').' : '') + ' Revísalo en tu banco.';
       cam[ruta + '/estado'] = 'autorizado'; cam[ruta + '/autorizadoEn'] = t; cam[ruta + '/autorizadoPor'] = por;
-      cam[ruta + '/auto'] = {en: t, comprobante: {monto: +v.monto, fecha: v.fecha, banco: v.banco || null, referencia: v.referencia || null, aviso: k}};
+      cam[ruta + '/auto'] = {en: t, comprobante: {monto: +v.monto, fecha: v.fecha, banco: v.banco || null, referencia: v.referencia || null, aviso: k, deMas: deMas || null}};
       cam['aft/coach/avisos_pago/' + k + '/usado'] = {nip: String(nip), chequeo: f, en: t};
       cam['aft/eventos/chq_pago_auto_' + rnd()] = {nip: String(nip), tipo: 'chequeo_pago_auto', en: t, ref: {fecha: f, aviso: k}, txt: txt};
       return IO.patch(cam).then(function () { try { if (typeof bit === 'function') bit(nip, 'chequeo_pago', null, 'autorizado solo (comprobante) ' + f); } catch (e) {} return txt; });
     });
   }
   window.aftChqPagoAuto = chqPagoAuto;
+  /* NUBE-COMPROBANTE-1227 (Noé 27 dic 20:29 «Si»: «no debería de fallar»): si Mi plan no pudo subir el comprobante a la nube (Storage) ni con
+     reintentos, lo guarda en la base (base64) con comprobante.pendienteNube y deja el evento «comprobante_pendiente». Mi plan lo reintenta solo;
+     si a los 30 min sigue sin subir (el alumno ya no abrió la app), aquí el Coach lo sube a la nube, completa url/sto y crea el evento
+     «comprobante» para que el servidor lo lea; en la siguiente vuelta se aprueba solo (o va a revisión) como cualquier otro. */
+  function datoABlob(d) { var p = String(d).split(','), b = atob(p[1] || ''), n = b.length, u = new Uint8Array(n); while (n--) u[n] = b.charCodeAt(n); return new Blob([u], {type: ((p[0] || '').match(/:(.*?);/) || [])[1] || 'image/jpeg'}); }
+  var STO = 'https://firebasestorage.googleapis.com/v0/b/fittrack-pro-1ef09.firebasestorage.app/o';
+  function subirNube(nombre, blob) {
+    return fetch(STO + '?uploadType=media&name=' + encodeURIComponent(nombre), {method: 'POST', headers: {'Content-Type': blob.type || 'image/jpeg'}, body: blob})
+      .then(function (r) { if (!r.ok) throw new Error('Storage ' + r.status); return r.json(); })
+      .then(function (j) { var tk = String((j && j.downloadTokens) || '').split(',')[0]; if (!tk) throw new Error('Storage sin token'); return {url: STO + '/' + encodeURIComponent(j.name || nombre) + '?alt=media&token=' + tk, sto: j.name || nombre}; });
+  }
+  function nubePendiente(evId, ev) {
+    var rp = (ev.ref || {}).ruta, nip = String(ev.nip || ''), t = new Date().toISOString();
+    if (!rp || !nip || !/^aft\/chequeos\/\d+\/\d{4}-\d\d-\d\d\/(pago|extPago\/[^\/]+)$/.test(rp)) return Promise.resolve(null);
+    var fin = function (o) { return IO.patch((function () { var c = {}; c['aft/eventos/' + evId + '/estado'] = 'hecho'; c['aft/eventos/' + evId + '/resuelto'] = Object.assign({en: t, por: 'coach'}, o || {}); return c; })()); };
+    return get(rp).then(function (P) {
+      var cp = (P || {}).comprobante || {};
+      if (!P || P.estado !== 'por_revisar') return fin({motivo: 'ya no está por revisar'}).then(function () { return null; });
+      if (cp.url) return fin({motivo: 'Mi plan ya lo subió'}).then(function () { return null; });
+      if (!cp.ruta) return fin({motivo: 'sin archivo guardado'}).then(function () { return null; });
+      return get(cp.ruta + '/d').then(function (d) {
+        if (!d || !/^data:/.test(String(d))) return fin({motivo: 'sin archivo guardado'}).then(function () { return null; });
+        var bl = datoABlob(d), f = rp.split('/')[3], ext = /pdf/.test(bl.type) ? 'pdf' : 'jpg';
+        return subirNube('aft/' + nip + '/chequeos/' + f + '/comprobante_coach_' + Date.now() + '.' + ext, bl).then(function (S) {
+          var cam = {}, id = 'comprobante_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+          cam[rp + '/comprobante/url'] = S.url; cam[rp + '/comprobante/sto'] = S.sto; cam[rp + '/comprobante/pendienteNube'] = false; cam[rp + '/comprobante/nubeEn'] = t; cam[rp + '/comprobante/nubePor'] = 'coach';
+          cam['aft/eventos/' + id] = {nip: nip, tipo: 'comprobante', en: t, montoEsperado: P.monto || null, ref: {url: S.url, sto: S.sto, ruta: rp}, origen: 'coach (respaldo de subida)'};
+          cam['aft/eventos/' + evId + '/estado'] = 'hecho'; cam['aft/eventos/' + evId + '/resuelto'] = {en: t, por: 'coach', evento: id};
+          return IO.patch(cam).then(function () { return null; });
+        });
+      });
+    }).catch(function (e) { console.warn('nube comprobante', e); return null; });
+  }
+  window.aftNubePendiente = nubePendiente;
   window.aftAuto1227 = function () {
     var out = [], ahora = new Date().toISOString(), h = hoyMX();
     return get('aft/coach/auto1227').then(function (L) {
@@ -13990,6 +14028,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       return IO.put('aft/coach/auto1227', {en: ahora, fin: false}).then(function () { return Promise.all([get('aft/alumnos'), get('aft/coach/avisos_pago'), get('aft/eventos')]); }).then(function (RR) {
         var A = RR[0] || {}, AV = RR[1] || {}, EVS = RR[2] || {}, RUTA = {}, T = [];
         Object.keys(EVS).forEach(function (k) { var v = EVS[k]; if (v && v.tipo === 'comprobante' && v.ref && v.ref.ruta) RUTA[k] = v.ref.ruta; });
+        Object.keys(EVS).forEach(function (k) { var v = EVS[k]; if (v && v.tipo === 'comprobante_pendiente' && v.estado !== 'hecho' && v.en && Date.now() - Date.parse(v.en) > 30 * 6e4) T.push(function () { return nubePendiente(k, v); }); });
         var vistoChq = {};
         Object.keys(RUTA).forEach(function (k) { var m = /^aft\/chequeos\/(\d+)\/(\d{4}-\d\d-\d\d)\/pago$/.exec(RUTA[k] || ''); if (!m || vistoChq[RUTA[k]]) return; vistoChq[RUTA[k]] = 1;
           if (['7780', '7781', '9054'].indexOf(m[1]) >= 0) return;
@@ -14041,7 +14080,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
         : (e.pago && e.pago.estado === 'pagado') ? '📆 Extensión pagada: se aplica sola en unos minutos' : '⏳ Pidió extensión de ' + so.semanas + ' sem' + (so.costo ? ' (' + pesos(so.costo) + ')' : '') + ': se aplica sola cuando pague';
       else if (so.tipo === 'pausa') ln = '⏸️ Pausa automática del ' + fc(so.desde || (a.pausa || {}).desde) + ' al ' + fc(so.hasta || (a.pausa || {}).hasta);
       return ln ? h.replace(/<\/div>\s*$/, '<div class="tiny" style="margin-top:6px">' + esc(ln) + '</div></div>') : h; }; }
-  try { if (typeof EVT_TIPO === 'object' && EVT_TIPO) { EVT_TIPO.chequeo_pago_auto = '💳 Pago del chequeo aprobado solo'; EVT_TIPO.chequeo_pago_rev = '⚠️ Pago del chequeo por revisar'; EVT_TIPO.extension = '📆 Extensión pagada'; EVT_TIPO.pausa = '⏸️ Se pausó'; EVT_TIPO.baja_auto = '🔴 Baja por pausa vencida'; EVT_TIPO.ext_sin_pago = '⏳ Extensión sin pagar'; } } catch (e) {}
+  try { if (typeof EVT_TIPO === 'object' && EVT_TIPO) { EVT_TIPO.chequeo_pago_auto = '💳 Pago del chequeo aprobado solo'; EVT_TIPO.comprobante_pendiente = '☁️ Comprobante pendiente de subir'; EVT_TIPO.chequeo_pago_rev = '⚠️ Pago del chequeo por revisar'; EVT_TIPO.extension = '📆 Extensión pagada'; EVT_TIPO.pausa = '⏸️ Se pausó'; EVT_TIPO.baja_auto = '🔴 Baja por pausa vencida'; EVT_TIPO.ext_sin_pago = '⏳ Extensión sin pagar'; } } catch (e) {}
   /* al abrir el Coach (cuando ya cargó a los alumnos) */
   var n0 = 0, iv = setInterval(function () { if (++n0 > 60) return clearInterval(iv); if (!S || !S.A || !Object.keys(S.A).length) return; clearInterval(iv);
     setTimeout(function () { window.aftAuto1227().then(function (r) { if (r && r.out && r.out.length) console.log('AUTO-1227', r.out); }).catch(function (e) { console.warn('AUTO-1227', e); }); }, 2500); }, 1000);

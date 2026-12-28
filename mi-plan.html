@@ -5031,6 +5031,8 @@ function aftSubirSto(ruta, blob, tipo) {
   return fetch(AFT_STO + '?uploadType=media&name=' + encodeURIComponent(ruta), {method: 'POST', headers: {'Content-Type': tipo}, body: blob}).then(function (r) { if (!r.ok) throw new Error('Storage ' + r.status); return r.json(); })
     .then(function (j) { var tk = String((j && j.downloadTokens) || '').split(',')[0]; if (!tk) throw new Error('Storage sin token');
       return {url: AFT_STO + '/' + encodeURIComponent(j.name || ruta) + '?alt=media&token=' + tk, sto: j.name || ruta, bytes: +(j.size || blob.size), mime: j.contentType || tipo}; }); }
+/* NUBE-COMPROBANTE-1227 (Noé 27 dic 20:29: «no debería de fallar»): la subida a la nube se reintenta 3 veces más (1.5 s, 4 s y 8 s) antes de rendirse. */
+function aftSubirStoR(ruta, blob, tipo) { var n = 0; function intenta() { return aftSubirSto(ruta, blob, tipo).catch(function (e) { if (++n > 3 || /muy grande/.test(String(e && e.message))) throw e; return new Promise(function (r) { setTimeout(r, [1500, 4000, 8000][n - 1]); }).then(intenta); }); } return intenta(); }
 function aftExt(tipo, nombre) { var m = /\.([a-z0-9]{2,5})$/i.exec(nombre || ''); return m ? m[1].toLowerCase() : ({'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'video/quicktime': 'mov'})[tipo] || 'bin'; }
 function aftBitacora(item) { if (!AFT.listo) return; fetch(AFT_DB + 'aft/bitacora/' + AFT.nip + '.json', {method: 'POST', body: JSON.stringify({ts: new Date().toISOString(), de: 'alumno', tipo: item.tipo || '', texto: item.t || ''})}).catch(function () {}); }
 
@@ -6660,11 +6662,37 @@ function chqCargar(forzar) {
       tipo: pg.tipo || a.pagoTipo || pr.pagoTipo || '', sinCobro: !!(/^reto_/.test(chqTipoFecha()) || (a.chequeo || {}).tipo === 'ingreso' || pg.sinCobro || a.sinCobro || pr.sinCobro || (a.chequeo || {}).sinCobro || (a.chequeo || {}).tipo === 'inicio_reto' || chqRegaloCubre(a))};   /* RETO-INICIO-1219: el inicio del reto no lleva pago (ya pagó su inscripción) */
     if (chqRetoT()) { var fR = chqFecha(); if (fR && fR !== CHQ.fecha) CHQ.fecha = fR; }   /* RETO-TEAM-1220: con lo ya confirmado, pasa a la siguiente fecha */
     CHQ.doc = CHQ.fecha ? (CHQ.todos[CHQ.fecha] || {}) : null; if (CHQ.fecha) CHQ.todos[CHQ.fecha] = CHQ.doc;
-    CHQ.cargado = true; chqSincHoy(); try { chqPACargar(); } catch (e) {} return CHQ;
+    CHQ.cargado = true; chqSincHoy(); try { chqPACargar(); } catch (e) {} try { aftNubeReintento(); } catch (e) {} return CHQ;
   });
   return CHQ.prom;
 }
 /* refleja el estado real en las tareas del chequeo de «Hoy» y en la pastilla del encabezado (st.chqReg de la maqueta) */
+/* NUBE-COMPROBANTE-1227: si el comprobante no subió a la nube ni con reintentos, queda guardado en la base (no se pierde) con pendienteNube y un
+   evento «comprobante_pendiente» (respaldo: el Coach lo sube a los 30 min si el alumno ya no abre la app). Aquí se reintenta al abrir la app y
+   cada minuto mientras está abierta; en cuanto sube, se completa url/sto y se crea el evento «comprobante» para que se lea y se apruebe solo. */
+function aftNubeMarca(rp, archivo) { try { if (typeof avzEvento === 'function') avzEvento('comprobante_pend_' + Date.now(), {tipo: 'comprobante_pendiente', ref: {ruta: rp, archivo: archivo}}); } catch (e) {} if (!aftNubeReintento.iv) aftNubeReintento.iv = setInterval(function () { try { aftNubeReintento(); } catch (e) {} }, 60000); }
+function aftNubeReintento() {
+  if (aftNubeReintento.corre || !window.AFT || !AFT.nip || !CHQ.todos) return Promise.resolve(0);
+  var L = [];
+  Object.keys(CHQ.todos).forEach(function (f) { var d = CHQ.todos[f] || {};
+    var chk = function (P, rp) { var c = (P || {}).comprobante || {}; if (P && P.estado === 'por_revisar' && c.pendienteNube && !c.url && c.ruta) L.push({rp: rp, P: P, c: c, f: f}); };
+    chk(d.pago, 'aft/chequeos/' + AFT.nip + '/' + f + '/pago');
+    Object.keys(d.extPago || {}).forEach(function (k) { chk(d.extPago[k], 'aft/chequeos/' + AFT.nip + '/' + f + '/extPago/' + k); }); });
+  if (!L.length) { if (aftNubeReintento.iv) { clearInterval(aftNubeReintento.iv); aftNubeReintento.iv = null; } return Promise.resolve(0); }
+  if (!aftNubeReintento.iv) aftNubeReintento.iv = setInterval(function () { try { aftNubeReintento(); } catch (e) {} }, 60000);
+  aftNubeReintento.corre = true;
+  return L.reduce(function (pr, x) { return pr.then(function () {
+    return aftGet(x.c.ruta + '/d').then(function (d) {
+      if (!d || !/^data:/.test(String(d))) return null;
+      var bl = chqBlob(d), ext = /pdf/.test(bl.type) ? 'pdf' : 'jpg';
+      return aftSubirStoR('aft/' + AFT.nip + '/chequeos/' + x.f + '/comprobante_' + Date.now() + '.' + ext, bl, bl.type).then(function (S) {
+        var ts = new Date().toISOString(), o = {url: S.url, sto: S.sto, pendienteNube: false, nubeEn: ts};
+        return fetch(AFT_DB + x.rp + '/comprobante.json', {method: 'PATCH', body: JSON.stringify(o)}).then(function (r) { if (!r.ok) throw new Error('base ' + r.status);
+          Object.assign(x.c, o); if (typeof aftEventoFoto === 'function') return aftEventoFoto('comprobante', null, {subido: {url: S.url, sto: S.sto}, ruta: x.rp, montoEsperado: x.P.monto || null}); });
+      });
+    }).catch(function (e) { console.warn('nube comprobante', e && e.message); });
+  }); }, Promise.resolve()).then(function () { aftNubeReintento.corre = false; return L.length; }, function () { aftNubeReintento.corre = false; return 0; });
+}
 function chqSincHoy() {
   try { if (typeof st === 'undefined' || !CHQ.doc) return; var c = chqCompleto(), R = {}, ts = Date.parse(CHQ.doc.actualizado || '') || Date.now();
     if (c.pago) R.pago = ts; if (c.form) R.form = ts; if (c.fotos) R.fotos = ts; if (c.medidas) R.peso = ts; if (chqConfirmado()) R.conf = Date.parse(CHQ.doc.confirmadoEn || '') || ts;
@@ -7204,10 +7232,10 @@ function chqElegirComprobante(file) {
 function chqEnviarComprobante() {
   var c = CHQ.comprob; if (!c) return; CHQ.subiendo.comprobante = 1; chqPintar(); var ruta = chqFotoRuta('comprobante'), ts = new Date().toISOString();
   /* STORAGE-AFT-1219: el comprobante original va a Storage; en la base queda {url, sto, …} sin base64 (si Storage falla, como antes con d) */
-  var f0 = c.file, tp0 = f0 ? (f0.type || c.tipo) : c.tipo, sto = (f0 && typeof aftSubirSto === 'function') ? aftSubirSto('aft/' + AFT.nip + '/chequeos/' + CHQ.fecha + '/comprobante_' + Date.now() + '.' + aftExt(tp0, f0.name), f0, tp0).catch(function (e) { console.warn('storage', e.message); return null; }) : Promise.resolve(null);
+  var f0 = c.file, tp0 = f0 ? (f0.type || c.tipo) : c.tipo, sto = (f0 && typeof aftSubirStoR === 'function') ? aftSubirStoR('aft/' + AFT.nip + '/chequeos/' + CHQ.fecha + '/comprobante_' + Date.now() + '.' + aftExt(tp0, f0.name), f0, tp0).catch(function (e) { console.warn('storage', e.message); return null; }) : Promise.resolve(null);
   sto.then(function (S) { var reg = S ? {url: S.url, sto: S.sto, tipo: S.mime, nombre: c.nombre, kb: Math.round(S.bytes / 1024), ts: ts} : {d: c.d, tipo: c.tipo, nombre: c.nombre, kb: c.kb, ts: ts};
     return chqPut(ruta, reg).then(function () { CHQ.cache[ruta + '|d'] = Promise.resolve(c.tipo === 'application/pdf' ? null : c.d); if (S) CHQ.cache[ruta + '|url'] = Promise.resolve(S.url);
-    return chqGuardar({'pago/tipo': 'transferencia', 'pago/estado': 'por_revisar', 'pago/monto': (CHQ.precio || {}).precio8 || null, 'pago/moneda': (CHQ.precio || {}).moneda || 'MXN', 'pago/comprobante': {ruta: ruta, nombre: reg.nombre, tipo: reg.tipo, kb: reg.kb, en: ts, url: S ? S.url : null, sto: S ? S.sto : null}}, true); }); })
+    return chqGuardar({'pago/tipo': 'transferencia', 'pago/estado': 'por_revisar', 'pago/monto': (CHQ.precio || {}).precio8 || null, 'pago/moneda': (CHQ.precio || {}).moneda || 'MXN', 'pago/comprobante': Object.assign({ruta: ruta, nombre: reg.nombre, tipo: reg.tipo, kb: reg.kb, en: ts, url: S ? S.url : null, sto: S ? S.sto : null}, S ? {} : {pendienteNube: true})}, true).then(function (ok) { if (!S) aftNubeMarca('aft/chequeos/' + AFT.nip + '/' + CHQ.fecha + '/pago', ruta); return ok; }); }); })
     .then(function () { var cp = ((CHQ.doc || {}).pago || {}).comprobante || {}; if (cp.url && typeof aftEventoFoto === 'function') aftEventoFoto('comprobante', null, {subido: {url: cp.url, sto: cp.sto}, ruta: 'aft/chequeos/' + AFT.nip + '/' + CHQ.fecha + '/pago', montoEsperado: (CHQ.precio || {}).precio8 || null}).catch(function (e) { console.warn('comprobante', e); });
       CHQ.comprob = null; delete CHQ.subiendo.comprobante; chqPintar(); chqToast('Comprobante enviado ✓ · Noé lo autoriza'); })
     .catch(function (e) { delete CHQ.subiendo.comprobante; chqPintar(); chqToast('No se pudo enviar: ' + (e.message || e)); });
@@ -8609,13 +8637,13 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     var c = X.comp[k], e = (chqA().extensiones || {})[k] || {}; if (!c || X.sub[k] || !CHQ.fecha) return;
     X.sub[k] = 1; chqPintar();
     var ts = new Date().toISOString(), f0 = c.file, tp0 = f0 ? (f0.type || c.tipo) : c.tipo, ruta = chqFotoRuta('comprobante_ext_' + k), fch = CHQ.fecha;
-    var sto = (f0 && typeof aftSubirSto === 'function') ? aftSubirSto('aft/' + nip() + '/chequeos/' + fch + '/extension_' + k + '_' + Date.now() + '.' + aftExt(tp0, f0.name), f0, tp0).catch(function (er) { console.warn('storage', er.message); return null; }) : Promise.resolve(null);
+    var sto = (f0 && typeof aftSubirStoR === 'function') ? aftSubirStoR('aft/' + nip() + '/chequeos/' + fch + '/extension_' + k + '_' + Date.now() + '.' + aftExt(tp0, f0.name), f0, tp0).catch(function (er) { console.warn('storage', er.message); return null; }) : Promise.resolve(null);
     sto.then(function (S) {
       var reg = S ? {url: S.url, sto: S.sto, tipo: S.mime, nombre: c.nombre, kb: Math.round(S.bytes / 1024), ts: ts} : {d: c.d, tipo: c.tipo, nombre: c.nombre, kb: c.kb, ts: ts};
       return chqPut(ruta, reg).then(function () {
         var o = {}; o['extPago/' + k] = {tipo: 'transferencia', estado: 'por_revisar', semanas: +e.semanas || null, monto: e.costo || null, moneda: e.moneda || 'MXN', en: ts,
-          comprobante: {ruta: ruta, nombre: reg.nombre, tipo: reg.tipo, kb: reg.kb, en: ts, url: S ? S.url : null, sto: S ? S.sto : null}};
-        return chqGuardar(o, true).then(function (ok) { if (!ok) throw new Error('sin conexión'); return S; });
+          comprobante: Object.assign({ruta: ruta, nombre: reg.nombre, tipo: reg.tipo, kb: reg.kb, en: ts, url: S ? S.url : null, sto: S ? S.sto : null}, S ? {} : {pendienteNube: true})};
+        return chqGuardar(o, true).then(function (ok) { if (!ok) throw new Error('sin conexión'); if (!S) aftNubeMarca('aft/chequeos/' + nip() + '/' + fch + '/extPago/' + k, ruta); return S; });
       });
     }).then(function (S) {
       if (S && typeof aftEventoFoto === 'function') aftEventoFoto('comprobante', null, {subido: {url: S.url, sto: S.sto}, ruta: 'aft/chequeos/' + nip() + '/' + fch + '/extPago/' + k, montoEsperado: e.costo || null}).catch(function (er) { console.warn('comprobante', er); });
