@@ -937,7 +937,7 @@ function cargar(){var nada=function(){return null};
     S.A=r[0]||{};S.cfg=r[1]||{};S.C=r[2]||{};S.B=r[3]||{};S.N=r[4]||{};S.M=r[5]||{};
     var mud=Object.keys(S.A);S.sol={casa:filtra(r[6],mud),viaje:filtra(r[7],mud)};pintar();
     var d=new Date(hoy()+'T12:00:00');d.setDate(d.getDate()-6);var d7=iso(d),d30=sumaDias(hoy(),-30);
-    return Promise.all(Object.keys(S.A).filter(function(k){return S.A[k].estado!=='ingreso'}).map(function(nip){
+    return Promise.all(Object.keys(S.A).filter(function(k){return S.A[k].estado!=='ingreso'&&S.A[k].estado!=='baja'}).map(function(nip){   /* TABLA-CACHE-1228: sin bajas */
       return Promise.all([get('aft/agenda/'+nip,rango(d30,hoy())),get('aft/registros/'+nip,rango(d30,hoy())),S.planes[nip]?Promise.resolve(S.planes[nip]):get('aft/planes/'+nip)]).then(function(x){
         var ag=x[0]||{},rg=x[1]||{};S.r30[nip]={ag:ag,rg:rg};S.planes[nip]=x[2]||{};S.res[nip]={s:cumpl(ag,rg,d7,hoy()),m:cumpl(ag,rg,d30,hoy()),ult:Object.keys(rg).sort().pop()||null}})}))
   }).then(function(){if(!document.querySelector('.modal.on'))pintar()}).catch(function(e){document.getElementById('app').innerHTML='<div class="card">No pude leer la base: '+esc(e.message)+'</div>'})}
@@ -6491,7 +6491,7 @@ function aftfBateria() {
   });
 }
 (function () {
-  var _c = cargar; cargar = function () { var r = _c.apply(this, arguments); var t0 = Date.now(); (function espera() { var n = Object.keys(S.r30 || {}).length, m = Object.keys(S.A || {}).filter(function (k) { return S.A[k].estado !== 'ingreso' }).length; if (n && n >= m) { aftfBateria(); if (!document.querySelector('.modal.on')) pintar() } else if (Date.now() - t0 < 60000) setTimeout(espera, 500) })(); return r };
+  var _c = cargar; cargar = function () { var r = _c.apply(this, arguments); var t0 = Date.now(); (function espera() { var n = Object.keys(S.r30 || {}).length, m = Object.keys(S.A || {}).filter(function (k) { return S.A[k].estado !== 'ingreso' && S.A[k].estado !== 'baja' }).length; if (n && n >= m) { aftfBateria(); if (!document.querySelector('.modal.on')) pintar() } else if (Date.now() - t0 < 60000) setTimeout(espera, 500) })(); return r };
 })();
 
 /* ── Ficha › Seguimiento ── */
@@ -14980,6 +14980,13 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
 (function () {
   if (typeof vInicio !== 'function') return;
   var Q = { cola: null, viv: 0, tP: 0, tm: null, n30: -1 };
+  /* TABLA-CACHE-1228 (Noé 15:19 «Tarda demasiado en cargar… no he visto las narices porque me he desesperado»): la tabla sale al instante
+     de aft/coach/tabla1228 (una sola lectura: narices, semana y batería de la última vez); las narices se recalculan en segundo plano
+     solo si esa foto tiene más de 3 h o es de otro día, y al terminar se guarda la foto nueva. */
+  var RC = 'aft/coach/tabla1228', C = { d: null, listo: false, escrito: false };
+  get(RC).then(function (x) { C.d = x || null; C.listo = true; repinta() }).catch(function () { C.listo = true });
+  function cFresca() { var d = C.d; return !!(d && d.en && d.hoy === hoy() && Date.now() - Date.parse(d.en) < 3 * 3600e3) }
+  function cDe(nip) { return (C.d && C.d.n && C.d.n[nip]) || null }
   function semObj() { var L = lunesDe(hoy()); return hoy() === L ? sumaDias(L, -7) : L; }
   function semana(nip) {
     var x = (S.r30 || {})[nip]; if (!x || !x.ag) return null;
@@ -15014,6 +15021,8 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     }).catch(function (e) { if (listo) return; listo = true; clearTimeout(to); D.cargando = false; D.err = (e && e.message) || 'error de lectura'; D.t = Date.now(); fin(D) });
   }
   function bombea() {
+    if (!C.listo || (cFresca() && !Q.cola)) return;
+    if (!Q.cola && !activosApp().length) return;   /* todavía no cargan los alumnos */
     if (!Q.cola) Q.cola = activosApp().filter(function (k) { return (S.A[k] || {}).mod !== 'autogestion' });
     while (Q.viv < 6 && Q.cola.length) {
       var nip = Q.cola.shift(); Q.viv++;
@@ -15036,8 +15045,12 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     var app = activosApp(), BS = {}; try { BS = batSombra() } catch (e) {}
     var L = semObj(), lun = hoy() === lunesDe(hoy()), F = {};
     app.forEach(function (k) {
-      var w = semana(k) || {}, b = BS[k] || {}, auto = (S.A[k] || {}).mod === 'autogestion';
-      F[k] = { bateria: b.bateria, reventada: !!(b.reventada || w.reventada), apego: w.apego, balance: w.balance, pesas: w.pesas, cardio: w.cardio, pasos: w.pasos, extras: w.extras, auto: auto, pin: auto ? null : pin(k) };
+      var w = semana(k), b = BS[k] || {}, auto = (S.A[k] || {}).mod === 'autogestion', c = cDe(k) || {};
+      if (!w && C.d && C.d.L === L && c.w) w = { apego: c.w.a, balance: c.w.bl, pesas: c.w.pe, cardio: c.w.c, pasos: c.w.pa, extras: !!c.w.x, reventada: !!c.w.r, cache: 1 };
+      w = w || {};
+      var bat = b.bateria; if (bat == null && c.b != null) bat = batValor(c.b, c.be);
+      var pn = auto ? null : pin(k); if (!pn && !auto && c.z != null) pn = { p: { nariz: c.z, etapa: c.e, pctATiempo: c.p, sinRegistro: c.s }, desde: c.d, hasta: c.h, cache: 1 };
+      F[k] = { bateria: bat, reventada: !!(b.reventada || w.reventada), apego: w.apego, balance: w.balance, pesas: w.pesas, cardio: w.cardio, pasos: w.pasos, extras: w.extras, auto: auto, pin: pn };
       F[k].datos = F[k].bateria != null || ['apego', 'balance', 'pesas', 'cardio', 'pasos'].some(function (q) { return F[k][q] != null }) || !!F[k].pin;
     });
     var f = { Todos: app, 'Sin energía': app.filter(function (k) { return F[k].bateria != null && F[k].bateria < 30 }), 'Reventada': app.filter(function (k) { return F[k].reventada }),
@@ -15046,8 +15059,8 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     if (!f[S.bf]) S.bf = 'Todos';
     var rk = function (k) { var x = F[k]; return x.bateria != null ? 0 : x.datos ? 1 : 2 };
     var vis = f[S.bf].slice().sort(function (a, b) { var r = rk(a) - rk(b); if (r) return r; if (rk(a) === 0) { var d = (+F[a].bateria) - (+F[b].bateria); if (d) return d } return String(nombre(a)).localeCompare(String(nombre(b))) });
-    var carg = (Q.cola && Q.cola.length) || Q.viv, sem = 'Semana del ' + esc(fc(L)) + ' al ' + esc(fc(sumaDias(L, 6))) + (lun ? ' (hoy es lunes: la semana pasada completa)' : ' (en curso)');
-    var h = '<div class="card" id="tablaCumpl1228"><h3>📈 Cumplimiento de tus alumnos</h3><div class="tiny" style="margin-bottom:10px">' + sem + ' · batería: su última semana real · 🤥 Pinocho: desde su último chequeo' + (carg ? ' · calculando narices…' : '') + '</div>' +
+    var carg = (Q.cola && Q.cola.length) || Q.viv, deC = C.d && C.d.en ? ' · narices de las ' + new Date(C.d.en).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chihuahua' }) : '', sem = 'Semana del ' + esc(fc(L)) + ' al ' + esc(fc(sumaDias(L, 6))) + (lun ? ' (hoy es lunes: la semana pasada completa)' : ' (en curso)');
+    var h = '<div class="card" id="tablaCumpl1228"><h3>📈 Cumplimiento de tus alumnos</h3><div class="tiny" style="margin-bottom:10px">' + sem + ' · batería: su última semana real · 🤥 Pinocho: desde su último chequeo' + (carg ? ' · actualizando narices…' + deC : deC) + '</div>' +
       '<div class="row" style="margin-bottom:10px">' + Object.keys(f).map(function (k) { return '<button class="chipf" data-bf="' + k + '" aria-pressed="' + (S.bf === k) + '">' + (IC2[k] ? IC2[k] + ' ' : '') + k + ' <span class="n">' + f[k].length + '</span></button>' }).join('') + '</div>' +
       '<div style="overflow-x:auto"><table class="mini" style="min-width:600px"><thead><tr><th>Alumno</th><th>Batería</th><th title="Nariz de Pinocho: 0 = todo registrado a tiempo; sube con lo registrado tarde, de golpe o sin registrar">🤥 Pinocho</th><th>Apego</th><th>Balance</th><th>Pesas</th><th>Cardio</th><th>Pasos</th></tr></thead><tbody>' +
       vis.map(function (k) {
@@ -15057,7 +15070,23 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
           '<td class="mono">' + (x.bateria == null ? gris('sin datos') : (x.bateria < 30 ? '🪫' : '🔋') + ' ' + x.bateria + '%') + '</td><td style="white-space:nowrap">' + cPin + '</td>' +
           ['apego', 'balance', 'pesas', 'cardio', 'pasos'].map(function (q) { return '<td class="mono ' + pc2(x[q]) + '" style="font-weight:600">' + (x[q] == null ? gris('—') : x[q] + '%') + '</td>' }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>' + notaHz(nhz) + '</div>';
+    try { guarda(app, F, BS, L) } catch (e) {}
     return h;
+  }
+  function guarda(app, F, BS, L) {   /* una vez por carga, cuando ya se calcularon (vivas) las narices de casi todos */
+    if (C.escrito || !Q.cola || Q.cola.length || Q.viv) return;
+    var nv = app.filter(function (k) { return F[k].pin && !F[k].pin.cache }).length, np = app.filter(function (k) { return !F[k].auto }).length;
+    if (!np || nv < np * 0.85) return;
+    var n = {};
+    app.forEach(function (k) {
+      var x = F[k], o = {}, P = x.pin, b = BS[k] || {};
+      if (P && !P.cache) { o.z = P.p.nariz; o.e = P.p.etapa; if (P.p.pctATiempo != null) o.p = P.p.pctATiempo; if (P.p.sinRegistro) o.s = P.p.sinRegistro; o.d = P.desde; o.h = P.hasta }
+      var w = semana(k); if (w) { o.w = {}; [['a', w.apego], ['bl', w.balance], ['pe', w.pesas], ['c', w.cardio], ['pa', w.pasos]].forEach(function (q) { if (q[1] != null) o.w[q[0]] = q[1] }); if (w.extras) o.w.x = 1; if (w.reventada) o.w.r = 1 }
+      if (b.bateria != null) { o.b = +String(b.bateria); if (b.estado) o.be = b.estado }
+      if (Object.keys(o).length) n[k] = o;
+    });
+    C.escrito = true; var d = { en: new Date().toISOString(), hoy: hoy(), L: L, n: n };
+    fetch(DB + RC + '.json', { method: 'PUT', body: JSON.stringify(d) }).then(function (r) { if (r.ok) C.d = d; else C.escrito = false }).catch(function () { C.escrito = false });
   }
   var _vi = vInicio;
   vInicio = function () {
@@ -15069,7 +15098,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     return h.slice(0, i) + t + h.slice(j);
   };
   if (typeof VIEWS === 'object' && VIEWS) VIEWS.inicio = vInicio;
-  window.aftTabla1228 = { semana: semana, pin: pin, Q: Q };
+  window.aftTabla1228 = { semana: semana, pin: pin, Q: Q, C: C };
 })();
 </script>
 </body>
