@@ -7647,7 +7647,8 @@ document.addEventListener('aft:calc',()=>{try{avzRepartidos()}catch(e){console.w
    empieza un nivel arriba; reincidente si el periodo cerrado llegó a 3 faltas (igual o peor) o 2 periodos seguidos igual o peor.
    Al enviar su chequeo sin faltas → «¡Periodo limpio!». El cambio a Autogestión lo confirma Noé en su Coach (nunca automático). */
 var CMP_DESDE = '2026-12-27';
-var CMP = {d: null, cargado: false, cargando: null, nip: null};
+/* la app puede arrancar (aftArrancar) más de una vez: el estado y los escuchas son uno solo por ventana y siempre llaman a las funciones del arranque más reciente (window.__cmpAPI) */
+var CMP = window.__CMP || (window.__CMP = {d: null, cargado: false, cargando: null, nip: null, ult: 0});
 var CMP_FECHA = /^\d{4}-\d\d-\d\d$/;
 function cmpEsGI() { var a = AFT.alumno || {}; return !!AFT.nip && avzReal() && (!a.mod || a.mod === 'gestion'); }
 /* periodo = el de AFT.calc (misma llave que el Pinocho). Mientras la app recalcula, AFT.calc puede faltar un instante: se usa el último bueno, nunca el del plan */
@@ -7884,29 +7885,30 @@ if (!window.__cmpInit) (function () {
     '.cmp-ver{background:#E6F5ED;border-color:#9ED3B5}.cmp-ver h3{color:#135E38}.cmp-ver .cmp-b1{background:#1A7F4B}.cmp-gr{background:#EEF1F2;border-color:#C9D3D6}.cmp-gr h3{color:#2B4048}.cmp-gr .cmp-b1{background:#476770}';
   try { var s = document.createElement('style'); s.id = 'cmp-css'; s.textContent = css; document.head.appendChild(s); } catch (e) {}
   document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('[data-cmp]') : null; if (!b) return;
+    var b = e.target && e.target.closest ? e.target.closest('[data-cmp]') : null, api = window.__cmpAPI; if (!b || !api) return;
     e.preventDefault(); e.stopPropagation();
-    if (b.dataset.cmp === 'ok') cmpOk(b.dataset.cmpr || ''); else if (b.dataset.cmp === 'ag') cmpPideAG();
+    if (b.dataset.cmp === 'ok') api.ok(b.dataset.cmpr || ''); else if (b.dataset.cmp === 'ag') api.ag();
   }, true);
   /* la tarjeta vive en Inicio: si cualquier repintado de Inicio la quita, se vuelve a poner (no depende de quién repinte) */
   try {
     var moT = 0, mo = new MutationObserver(function () {
       if (moT) return; moT = requestAnimationFrame(function () { moT = 0; try {
-        var v = document.getElementById('v_inicio'); if (!v || document.getElementById('cmp-box') || !CMP.cargado) return;
-        var h = cmpTarjetaHTML(); if (!h) return;
+        var api = window.__cmpAPI, v = document.getElementById('v_inicio'); if (!api || !v || document.getElementById('cmp-box') || !CMP.cargado) return;
+        var h = api.tarjeta(); if (!h) return;
         var fr = v.querySelector('.frase'), bx = '<div id="cmp-box">' + h + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', bx); else v.insertAdjacentHTML('afterbegin', bx);
       } catch (e) {} });
     });
     mo.observe(document.body, {childList: true, subtree: true});
   } catch (e) {}
-  var ult = 0;
-  document.addEventListener('aft:calc', function () {
-    if (!AFT.nip || !avzReal()) return;
-    try { var a = AFT.alumno || {}; if (/liberad/.test(String(a.gestionOrigen || '')) && a.mod === 'autogestion') st.agOrig = 'liberado'; } catch (e) {}
-    var ahora = Date.now(); if (CMP.cargado && ahora - ult < 20000) { cmpRepartidos(); return; } ult = ahora;
-    cmpCargar().then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); });
-  });
+  document.addEventListener('aft:calc', function () { var api = window.__cmpAPI; if (api) api.calc(); });
 })();
+function cmpOnCalc() {
+  if (!AFT.nip || !avzReal()) return;
+  try { var a = AFT.alumno || {}; if (/liberad/.test(String(a.gestionOrigen || '')) && a.mod === 'autogestion') st.agOrig = 'liberado'; } catch (e) {}
+  var ahora = Date.now(); if (CMP.cargado && ahora - (CMP.ult || 0) < 20000) { cmpRepartidos(); return; } CMP.ult = ahora;
+  cmpCargar().then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); });
+}
+window.__cmpAPI = {ok: cmpOk, ag: cmpPideAG, calc: cmpOnCalc, tarjeta: cmpTarjetaHTML};
 window.cmpRevisar = cmpRevisar; window.cmpCargar = cmpCargar; window.cmpEstado = cmpEstado; window.cmpTarjetaHTML = cmpTarjetaHTML; window.cmpAvisosSis = cmpAvisosSis; window.cmpCierre = cmpCierre; window.cmpFalta = cmpFalta; window.CMP = CMP;
 
 
