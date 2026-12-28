@@ -2104,6 +2104,12 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     };
   }
 
+  /* CHQ-VIVO-1228 (Noé 28 dic 11:22: «todo lo que esté mostrado en el panel siempre esté bien»): lo que diga si el alumno ya
+     mandó formulario, medidas, fotos, video o pago SOLO sale en vivo de su chequeo (alertasBase y paso 3). Los textos de ese tipo
+     que se hayan guardado en el análisis (víspera o Claude) no se muestran, porque se quedan congelados. */
+  var CHQ_RE_1228 = /^\s*(aún|aun|todavía|todavia)\s+no\s+(sube|subió|subio|envía|envia|envió|envio|manda|mandó|mando|llena|llenó|registra|registró|registro|ha\s+(subido|enviado|mandado|llenado|registrado))\b|\bfalta(n)?\s+(su|sus)\s+(\d\s+)?(fotos?|formulario|medidas|pago|video)\b/i;
+  window.aftNoEstadoChq1228 = function (x) { var t = typeof x === 'string' ? x : (x && (x.texto || x.txt)) || ''; return !(x && (x.tipo === 'estadoChequeo' || CHQ_RE_1228.test(String(t)))); };
+  window.aftHallazgosVivos1228 = function (h) { if (!h || typeof h !== 'object' || Array.isArray(h)) return h; var o = {}; Object.keys(h).forEach(function (k) { o[k] = Array.isArray(h[k]) ? h[k].filter(window.aftNoEstadoChq1228) : h[k]; }); return o; };
   /* ── alertas y hallazgos básicos desde los números (Claude agrega los suyos en sesiones/<fecha>/analisis/<nip>) ── */
   function alertasBase(a, ent, chqDoc, e, autog) {
     var A = [], p = ent.pesas, c = ent.cardio, d = ent.dieta, obj = ent.info.objetivo, u = UMBRAL[obj] || 75;
@@ -2224,7 +2230,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     if (autog) ent.regla518 = regla518De(nip, a, ent, chqDoc, e, R);
     ent._aftf = R;
     /* lo que agrega Claude (análisis del chequeo: alertas, hallazgos, WhatsApp, fotos, recomendación…) */
-    if (ana && typeof ana === 'object') Object.keys(ana).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return; if (k === 'alertas' && Array.isArray(ana.alertas)) ent.alertas = ana.reemplazaAlertas ? ana.alertas : ana.alertas.concat(ent.alertas.filter(function (x) { return x.nivel === 'info'; })); else ent[k] = ana[k]; });
+    if (ana && typeof ana === 'object') Object.keys(ana).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return; if (k === 'alertas' && Array.isArray(ana.alertas)) { var anaAl = ana.alertas.filter(window.aftNoEstadoChq1228); ent.alertas = anaAl.concat(ent.alertas.filter(function (x) { return x.nivel === 'info' && (!ana.reemplazaAlertas || !window.aftNoEstadoChq1228(x)); })); } else if (k === 'hallazgos') ent[k] = window.aftHallazgosVivos1228(ana[k]); else ent[k] = ana[k]; });   // CHQ-VIVO-1228
     return ent;
   }
   function regla518De(nip, a, ent, chqDoc, e, R) {
@@ -9860,7 +9866,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       var cam = false; s.docs.forEach(function (d) {
         var x = d.data() || {}, a = DATA.alumnos.find(function (z) { return z.id === d.id; }), l = DATA.lista.find(function (z) { return z.id === d.id; });
         if (l && x.lecturas && x.lecturas.whatsapp && JSON.stringify(l.lecturas.whatsapp) !== JSON.stringify(x.lecturas.whatsapp)) { l.lecturas.whatsapp = x.lecturas.whatsapp; cam = true; }
-        if (a) Object.keys(x).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return; if (JSON.stringify(a[k]) !== JSON.stringify(x[k])) { a[k] = x[k]; cam = true; } });
+        if (a) Object.keys(x).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return;
+          var nv = x[k];   // CHQ-VIVO-1228: sin textos congelados del estado del chequeo; se conservan los avisos en vivo
+          if (k === 'alertas' && Array.isArray(nv) && window.aftNoEstadoChq1228) nv = nv.filter(window.aftNoEstadoChq1228).concat((a.alertas || []).filter(function (z) { return z && z.nivel === 'info' && !z.fuente && !window.aftNoEstadoChq1228(z); }));
+          else if (k === 'hallazgos' && window.aftHallazgosVivos1228) nv = window.aftHallazgosVivos1228(nv);
+          if (JSON.stringify(a[k]) !== JSON.stringify(nv)) { a[k] = nv; cam = true; } });
       });
       if (cam) repinta();
     }, function () {});
