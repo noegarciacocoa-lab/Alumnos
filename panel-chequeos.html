@@ -10046,7 +10046,19 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     H.push('<section class="card" data-aftexp="fotos"><h2>📷 Fotos <small>del chequeo y las anteriores (aft/fotos)</small></h2>' + (chqF || ant ? fila(chqF && (a.fotos || {}).reciente ? chqF : null, 'Este chequeo') + fila(ant, 'Anteriores') : '<p class="vacío">Sin fotos en ArtFitTrack todavía.</p>') + '</section>');
     var PA = (window.PANEL_PLAN_ACCION || {})[nip], X = ((window.PANEL_CHQ || {})[nip]) || {}, pa2 = null; Object.keys(X).sort().forEach(function (f) { if (X[f] && X[f].planAccion && f < (chqF || '9999')) pa2 = X[f].planAccion; });
     var pts = []; [pa2, PA].forEach(function (z) { if (z && z.puntos) Object.keys(z.puntos).forEach(function (k) { var q = z.puntos[k] || {}; pts.push('<li class="' + (q.cumplio === false ? 'bad' : q.cumplio ? '' : 'info') + '">' + e(q.txt || q.texto || k) + (q.compromiso ? ' · <b>compromiso</b>' : '') + (q.cumplio === true ? ' · ✅ cumplió' : q.cumplio === false ? ' · ❌ no cumplió' : '') + (q.como ? ' · ' + e(q.como) : '') + '</li>'); }); });
-    H.push('<section class="card" data-aftexp="planaccion"><h2>📋 Plan de acción <small>del chequeo anterior</small></h2>' + (pts.length ? '<ul class="alertas">' + pts.join('') + '</ul>' : '<p class="vacío">Sin plan de acción del chequeo anterior.</p>') + '</section>');
+    /* PLAN-ACCION-1228 (Noé 28 dic 12:33): los planes de acción que llegaron por WhatsApp (época Harbiz) no traen «puntos»:
+       sus puntos viven en el análisis (whatsapp.compromisos con origen «su plan de acción…») y su recepción en fittrack_chequeos/planAccion. */
+    if (!pts.length) ((a.whatsapp || {}).compromisos || []).forEach(function (x) {
+      if (!x || !/plan de acci/i.test(x.origen || '')) return;
+      var st = String(x.estado || ''), no = /vencid|incumpl|no_cumpl/.test(st), si = /cumplid/.test(st) && !no, med = /parcial|medias/.test(st);
+      pts.push('<li class="' + (no ? 'bad' : si ? '' : 'info') + '">' + e(x.texto || '') + (si ? ' · ✅ cumplió' : no ? ' · ❌ no cumplió' : med ? ' · ⚠️ a medias' : st ? ' · ' + e(st) : '') + (x.evidencia ? '<br><span class="muted" style="font-size:12px">' + e(x.evidencia) + '</span>' : '') + '</li>');
+    });
+    var paCab = '';
+    if (PA && (PA.recibidoEn || PA.estado)) {
+      var fR = PA.recibidoEn ? new Date(PA.recibidoEn) : null, okR = fR && !isNaN(fR);
+      paCab = '<p class="muted" style="font-size:12.5px;margin:0 0 6px">' + e(PA.estado === 'no_presentado' ? 'No lo presentó' : PA.estado === 'entregado_tarde' || PA.tarde === true ? 'Lo entregó tarde' : PA.pendiente ? 'Pendiente de recibir' : 'Lo presentó') + (okR ? ' el ' + e(fR.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' })) + ' a las ' + e(fR.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Mexico_City' })) : '') + (PA.origen === 'whatsapp' ? ' por WhatsApp' : '') + (PA.aceptado ? ' · ✅ aceptado' + (PA.aceptadoPor ? ' por ' + e(PA.aceptadoPor) : '') : '') + '</p>';
+    }
+    H.push('<section class="card" data-aftexp="planaccion"><h2>📋 Plan de acción <small>del chequeo anterior</small></h2>' + paCab + (pts.length ? '<ul class="alertas">' + pts.join('') + '</ul>' : '<p class="vacío">' + (paCab ? 'Sus puntos no quedaron guardados en ArtFitTrack.' : 'Sin plan de acción del chequeo anterior.') + '</p>') + '</section>');
     if (!a.whatsapp) H.push('<section class="card" data-aftexp="whatsapp"><h2>WhatsApp</h2><p class="vacío">Claude lee su WhatsApp del periodo automáticamente; aparece aquí en cuanto termine (paso 3).</p></section>');
     return H.join('');
   }
