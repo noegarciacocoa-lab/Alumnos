@@ -3572,7 +3572,8 @@ function aftAlimFotoErr(im) {
       cargaProm: cer.length ? rnd(pySum(cer.map(function (s) { return s.bateria.carga; })) / cer.length) : null,
       semanas: S.map(function (s) { return Object.assign({ lunes: s.lunes }, s.bateria); }),
       nota: 'periodo = promedio de las cargas de las semanas cerradas (periodo_bateria); el estado es semanal' };
-    out.pinocho = pinocho(regs, hoy);
+    var hoyMxReal = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);   // el día en curso nunca cuenta como «sin registro» (el Panel calcula con hoy = día siguiente al chequeo)
+    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy && d.fecha < hoyMxReal; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.estado === 'falta'; }); })));   // FALTANTES-1228
     out.progresiones = progresiones(dias);
     out.mapaVolumen = mapaVolumen(dias, hoy);
     out.medidas = medidas(V, desde, hasta);
@@ -3649,13 +3650,18 @@ function aftAlimFotoErr(im) {
 
   function cuentaPor(arr) { var o = {}; arr.forEach(function (k) { o[k] = (o[k] || 0) + 1; }); return o; }
 
-  function pinocho(regs, hoy) {
+  /* FALTANTES-1228 (Noé 28 dic 13:16-13:18 «se tiene que castigar el dejar días sin registro… tiene que impactar en el Pinocho porque un faltante
+     de registro impide el análisis correcto de la batería… monitoreo desconfiable»): cada tarea de un día ya pasado sin NINGÚN registro (estado
+     'falta': ni hecha ni «no la hice») cuenta como registro no confiable con peso 1.5 (igual que un masivo; el atrasado pesa 1.0). Agua no cuenta aparte. */
+  function pinocho(regs, hoy, falt) {
     regs = regs.filter(function (x) { return hop.call(x, 'confiable'); });   // SINHORA-1227
+    falt = (falt || []).filter(function (t) { return t && t.estado === 'falta' && t.tipo !== 'agua'; });
+    var nf = falt.length;
     var conf = cuenta(regs, function (x) { return x.confiable; });
-    var tot = regs.length, no = tot - conf;
+    var tot = regs.length + nf, no = tot - conf;
     var dm = {};
     regs.forEach(function (x) { if (T(x.masivo)) dm[x.masivo.slice(0, 10)] = 1; });
-    var pes = pySum(regs.filter(function (x) { return !x.confiable; }).map(function (x) { return hop.call(dm, (x.capturado || '').slice(0, 10)) ? 1.5 : 1.0; }));
+    var pes = pySum(regs.filter(function (x) { return !x.confiable; }).map(function (x) { return hop.call(dm, (x.capturado || '').slice(0, 10)) ? 1.5 : 1.0; })) + 1.5 * nf;
     var sem = {};
     regs.forEach(function (x) {
       if (!x.confiable && !T(x.masivo) && T(x.capturado)) {
@@ -3676,7 +3682,7 @@ function aftAlimFotoErr(im) {
       }
     });
     return { confiables: conf, noConfiables: no, total: tot, pctATiempo: p, nivel: nivel, nariz: nariz, etapa: etapa,
-      tardiosConstantes: cons,
+      tardiosConstantes: cons, sinRegistro: nf, sinRegistroPorTipo: cuentaPor(falt.map(function (t) { return t.tipo; })),
       atrasados: cuenta(regs, function (x) { return x.estado === 'atrasada'; }),
       atrasadosConMotivo: cuenta(regs, function (x) { return x.estado === 'atrasada' && T(x.motivo); }),
       recuperados: cuenta(regs, function (x) { return x.estado === 'recuperada'; }),
@@ -4467,6 +4473,9 @@ function aftAlimFotoErr(im) {
         motivoEstres: just ? null : ((b != null && b < PISO) ? 'bateria<80' : (promBajo ? 'DE<25' : null)),
         dias: xs.map(function (t) { return t[0]; }), sinRegistro: xs.filter(function (t) { return !t[1].consumo; }).length,
         kcalDia: {consumo: con.length ? r0(c / con.length) : null, gasto: con.length ? r0(g / con.length) : null}};
+      /* FALTANTES-1228: sin la comida registrada no se puede saber cuánto comió: la batería de esa semana no es confiable */
+      if (o.sinRegistro > 0) { var srd = xs.filter(function (t) { return !t[1].consumo; }).map(function (t) { return t[0]; }); o.noConfiable = true;
+        o.causas = [{k: 'noconf', n: srd.length, dias: srd.slice(0, 3)}].concat((o.causas || []).filter(function (c) { return !c || c.k !== 'sinreg'; })); }
       if (just) { o.justificada = just; o.diasEnfermo = enf; }
       return o;
     });
@@ -4511,7 +4520,7 @@ function aftAlimFotoErr(im) {
     var out = {zona: R.zona, fase: R.perfil.fase, pct: R.perfil.pct != null ? R.perfil.pct : (R.perfil.fase === 'deficit' ? D_DEF : (R.perfil.fase === 'superavit' ? S_DEF : null)), mant: R.perfil.mant,   /* sin % en su plan: el que usa la zona (15 / 10), para que diga «Déficit 15 %» y no «Déficit %» */ dias: {}, semanas: [], aprovechamiento: R.aprovechamiento, estres: R.estres,
       sugerencia: sugerencia(R.aprovechamiento.pct), calibracion: R.calibracion, formula: R.perfil.formula, v: 'F1.12-1210', vivo: 'AFTB-1220'};
     Object.keys(R.dias).forEach(function (d) { var v = R.dias[d]; out.dias[d] = [v.consumo, v.gastoSemana == null ? null : v.gastoSemana, v.bateria, v.color]; });
-    out.semanas = R.semanas.map(function (s) { var o = {}; ['lunes', 'bateria', 'estado', 'color', 'causas', 'de', 'estresSemana', 'motivoEstres', 'sinRegistro', 'kcalDia'].forEach(function (k) { o[k] = s[k] === undefined ? null : s[k]; }); if (s.justificada) o.justificada = s.justificada; return o; });
+    out.semanas = R.semanas.map(function (s) { var o = {}; ['lunes', 'bateria', 'estado', 'color', 'causas', 'de', 'estresSemana', 'motivoEstres', 'sinRegistro', 'noConfiable', 'kcalDia'].forEach(function (k) { o[k] = s[k] === undefined ? null : s[k]; }); if (s.justificada) o.justificada = s.justificada; return o; });
     try {
       var con = Object.keys(R.dias).filter(function (d) { return R.dias[d].consumo; });
       out.desglose = {tmb: R.perfil.basal, formula: R.perfil.formula, cardioMotivo: R.calibracion.cardioMotivo, pesasFuente: R.calibracion.pesasFuente, periodo: desgloseGasto(R, con, (R.aprovechamiento.kcalDia || {}).gasto)};
