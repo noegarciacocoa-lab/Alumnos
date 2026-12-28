@@ -5314,11 +5314,16 @@ function agendaFinal(a){
 function vistaPrevia(a){
   const G = agendaFinal(a); if(!G) return '<p class="muted">Evaluación inicial: aquí solo se guarda el reporte 0; la planeación la haces tú.</p>';
   const cal = calHTML(G);
+  /* DIETA-DESDE-VISTA-1228 (Noé 16:33 «asegurar que quede bien para los próximos chequeos»): la carga pone la dieta nueva desde dietaDesde
+     (un día antes del entrenamiento, CH-79; spec_carga/aft_cargar DIETA-DESDE-1219); la vista previa ahora lo muestra y lo cuenta. */
+  const _ini = String(G.FP.inicio || '').slice(0, 10), _dP = String(((a.propuesta || {}).dietaDesde) || '').slice(0, 10);
+  const _dd = /^\d{4}-\d{2}-\d{2}$/.test(_dP) && _dP < _ini ? _dP : (/^\d{4}-\d{2}-\d{2}$/.test(_ini) ? new Date(Date.parse(_ini + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) : '');
+  const _ddN = _dd ? Math.round((Date.parse(_ini + 'T12:00:00Z') - Date.parse(_dd + 'T12:00:00Z')) / 864e5) : 0;
   return `<div class="pl-b"><h3>👀 Vista previa antes de cargar en ArtFitTrack</h3>
-    <table class="pl-det"><tr><td><b>Dieta</b></td><td>${esc(G.nombre)} · ${esc(G.tipo)} · ${esc(G.fase)} · ${G.kcal} kcal (P ${G.p} · C ${G.c} · G ${G.g}) · todos los días</td></tr>
+    <table class="pl-det"><tr><td><b>Dieta</b></td><td>${esc(G.nombre)} · ${esc(G.tipo)} · ${esc(G.fase)} · ${G.kcal} kcal (P ${G.p} · C ${G.c} · G ${G.g}) · todos los días${_ddN > 0 && !a.regla518 ? ` · <b>desde el ${fmtD(_dd)}</b> (${_ddN === 1 ? 'un día' : _ddN + ' días'} antes del entrenamiento)` : ''}</td></tr>
     <tr><td><b>Entrenamiento</b></td><td>${G.ruts.map(r=>`${esc(r.dia)}: ${esc(r.nombre)} (${r.n} ejercicios)`).join('<br>')}</td></tr>
     <tr><td><b>Cardio</b></td><td>${G.cOn ? esc(G.cDias.join(', ')+' · '+G.cardioTxt) : 'Deshabilitado'}</td></tr>
-    <tr><td><b>Total en agenda</b></td><td>${G.nW} entrenamientos · ${G.nC} cardios${(G.extrasN||0)?` + ${G.extrasN} cardios extra`:''} · ${a.regla518 ? 'dieta: NO va en la agenda (autogestión: solo se asigna el plan)' : G.dias.length + ' días de dieta'} · ${G.FP.tareas.length} tareas del chequeo · chequeo ${fmtD(G.FP.chequeo)}</td></tr><tr><td><b>Periodo</b></td><td>${fmtD(G.FP.inicio)} – ${fmtD(G.FP.fin)} · ${G.FP.sem} semanas</td></tr></table>
+    <tr><td><b>Total en agenda</b></td><td>${G.nW} entrenamientos · ${G.nC} cardios${(G.extrasN||0)?` + ${G.extrasN} cardios extra`:''} · ${a.regla518 ? 'dieta: NO va en la agenda (autogestión: solo se asigna el plan)' : (G.dias.length + (_ddN > 0 ? _ddN : 0)) + ' días de dieta'} · ${G.FP.tareas.length} tareas del chequeo · chequeo ${fmtD(G.FP.chequeo)}</td></tr><tr><td><b>Periodo</b></td><td>${fmtD(G.FP.inicio)} – ${fmtD(G.FP.fin)} · ${G.FP.sem} semanas${_ddN > 0 && !a.regla518 ? ` · dieta desde el ${fmtD(_dd)}` : ''}</td></tr></table>
     <div style="margin-top:8px">${cal}</div></div>`;
 }
 window.DATA_INI = DATA.ingreso || [];
