@@ -7275,7 +7275,7 @@ function chqConfirmar() {
   ev['medidas/' + CHQ.fecha] = mk; ev['fotos/' + CHQ.fecha] = fm;
   var est = mk.estatura != null && chqPideEstatura() ? {estaturaCm: Math.round(+mk.estatura * 10) / 10, estaturaUnidad: (M.unidad === 'lb_in' ? 'in' : 'cm'), estaturaCapturada: String((M.capturado || {}).estatura || ''), estaturaEn: ts, estaturaFechaReal: M.fechaReal || CHQ.fecha, fuente: 'chequeo ' + CHQ.fecha} : null;
   chqGuardar(o, true).then(function (ok) { if (!ok) return; if (est) aftPatch('aft/alumnos/' + AFT.nip + '/perfil', est).then(function () { AFT.alumno.perfil = Object.assign(AFT.alumno.perfil || {}, est); }).catch(function (e) { console.warn('estatura', e); }); return aftPatch('aft/evolucion/' + AFT.nip, ev).then(function () { CHQ.ev.medidas = CHQ.ev.medidas || {}; CHQ.ev.fotos = CHQ.ev.fotos || {}; CHQ.ev.medidas[CHQ.fecha] = mk; CHQ.ev.fotos[CHQ.fecha] = fm; }).catch(function (e) { console.warn('evolucion', e); }); })
-    .then(function () { chqPintar(); chqSincHoy(); var cc = document.querySelector('.content'); if (cc) cc.scrollTo(0, 0); chqToast(chqConfirmado() ? '✓ Chequeo confirmado. ¡Gracias!' : 'No se pudo confirmar, revisa tu conexión'); });
+    .then(function () { chqPintar(); chqSincHoy(); var cc = document.querySelector('.content'); if (cc) cc.scrollTo(0, 0); chqToast(chqConfirmado() ? '✓ Chequeo confirmado. ¡Gracias!' : 'No se pudo confirmar, revisa tu conexión'); if (chqConfirmado()) { try { cmpCierre(); } catch (e) { console.warn('compromiso cierre', e); } } });
 }
 
 /* ───────── eventos ───────── */
@@ -7633,12 +7633,298 @@ function avzRevisarCardio(ac){const m=String(ac.ref||'').match(/(\d{4}-\d\d-\d\d
 function avzAtrasoRegistrado(ta,kk){if(!avzReal())return;const A=avzAtrasos(),L=A[avzHoyISO()]||[],C=avzConteoHoy(),n=C.n,hoy=avzHoyZ();
   if(C.aviso){avzToast('⚠️ '+avzTxtMasivo(),6500);avzPintarCampana(true)}
   const det=l=>l.map(x=>({dia:(AFT.fechas[kReal(x.k)]||''),tarea:x.ta,extra:x.k>=1000||undefined,motivo:x.m,lote:x.lote||undefined}));
-  if(n>=AVZ_MASIVO)avzEvento('masivo_'+hoy,{tipo:'masivo',ref:{fecha:hoy,n,tareas:det(L)}})}
+  if(n>=AVZ_MASIVO){avzEvento('masivo_'+hoy,{tipo:'masivo',ref:{fecha:hoy,n,tareas:det(L)}});try{cmpFalta('masivo',hoy,{n})}catch(e){console.warn('compromiso',e)}}}
 /* patrón repartido = AFTF.confiabilidad.repartidos (día con ≥ 2 atrasados fuera de masivo; semana con ≥ 2 de esos días): un evento por semana para Noé */
 function avzRepartidos(){if(!avzReal()||!AFT.calc||!AFT.calc.confiabilidad)return;const R=AFT.calc.confiabilidad.repartidos||{},S=R.semanaEnCurso||{};if(!S.repartida)return;
   const dias=(R.dias||[]).filter(d=>window.AFTF&&AFTF.util.lunes(d.diaCaptura)===S.lunes).map(d=>({fecha:d.diaCaptura,n:d.n}));
   avzEvento('repartidos_'+S.lunes,{tipo:'atrasados_repartidos',ref:{semana:S.lunes,dias,total:dias.reduce((s,d)=>s+d.n,0),regla:'AFTF'}})}
 document.addEventListener('aft:calc',()=>{try{avzRepartidos()}catch(e){console.warn('repartidos',e)}});
+/* ---------- COMPROMISO-REGISTRO-1228 (Noé 27 dic 23:04–23:58): llamadas de atención por registrar tareas de días anteriores ----------
+   Solo Gestión Integral. Falta = registro masivo (umbral interno AVZ_MASIVO, nunca se le dice) o semana con registros repartidos
+   (AFTF: día con ≥ 2 atrasados fuera de masivo, semana con ≥ 2 de esos días). Se cuentan DENTRO DEL PERIODO de su plan.
+   Datos: aft/alumnos/<nip>/compromiso/<desde>/{meta, faltas/<id>, avisos/<clave>, solicitudAG, cierre} y compromiso/_ag (cambio a Autogestión).
+   Niveles: n1 (1.ª), n2 (2.ª), n3 (3.ª o más), reinc (última llamada). Entre periodos: mejoró → limpio; igual o peor → el siguiente
+   empieza un nivel arriba; reincidente si el periodo cerrado llegó a 3 faltas (igual o peor) o 2 periodos seguidos igual o peor.
+   Al enviar su chequeo sin faltas → «¡Periodo limpio!». El cambio a Autogestión lo confirma Noé en su Coach (nunca automático). */
+var CMP_DESDE = '2026-12-27';
+/* la app puede arrancar (aftArrancar) más de una vez: el estado y los escuchas son uno solo por ventana y siempre llaman a las funciones del arranque más reciente (window.__cmpAPI) */
+var CMP = window.__CMP || (window.__CMP = {d: null, cargado: false, cargando: null, nip: null, ult: 0});
+var CMP_FECHA = /^\d{4}-\d\d-\d\d$/;
+function cmpEsGI() { var a = AFT.alumno || {}; return !!AFT.nip && avzReal() && (!a.mod || a.mod === 'gestion'); }
+/* periodo = el de AFT.calc (misma llave que el Pinocho). Mientras la app recalcula, AFT.calc puede faltar un instante: se usa el último bueno, nunca el del plan */
+function cmpPer() { var p = (AFT.calc || {}).periodo || {}; if (p.desde) { CMP.per = {desde: p.desde, hasta: p.hasta || null}; return CMP.per; } if (CMP.per) return CMP.per; return {desde: null, hasta: null}; }
+/* una lectura que salió antes de una escritura nuestra no borra lo que acabamos de guardar */
+function cmpMerge(nuevo, viejo) {
+  try { var P = cmpPer(); if (P.desde && viejo && viejo[P.desde]) { var a = viejo[P.desde], b = nuevo[P.desde] = nuevo[P.desde] || {};
+    ['faltas', 'avisos'].forEach(function (k) { if (!a[k]) return; b[k] = b[k] || {}; Object.keys(a[k]).forEach(function (i) { if (!b[k][i]) b[k][i] = a[k][i]; else if (a[k][i] && a[k][i].entendidoEn && !b[k][i].entendidoEn) b[k][i].entendidoEn = a[k][i].entendidoEn; }); });
+    if (a.solicitudAG && !b.solicitudAG) b.solicitudAG = a.solicitudAG; if (a.cierre && !b.cierre) b.cierre = a.cierre; }
+    if (viejo && viejo._ag && viejo._ag.entendidoEn && nuevo._ag && !nuevo._ag.entendidoEn) nuevo._ag.entendidoEn = viejo._ag.entendidoEn; } catch (e) {}
+  return nuevo;
+}
+function cmpRuta() { return 'aft/alumnos/' + AFT.nip + '/compromiso'; }
+function cmpL() { var l = aftLang(); return l === 'es_usted' ? 'u' : l === 'en' ? 'en' : 'es'; }
+function cmpCargar() {
+  if (!AFT.nip) return Promise.resolve({});
+  if (CMP.cargando && CMP.nip === AFT.nip) return CMP.cargando;
+  CMP.nip = AFT.nip;
+  CMP.cargando = aftGet(cmpRuta()).then(function (d) { CMP.d = cmpMerge(d && typeof d === 'object' ? d : {}, CMP.d); CMP.cargado = true; return CMP.d; })
+    .catch(function () { CMP.d = CMP.d || {}; return CMP.d; }).then(function (d) { CMP.cargando = null; return d; });
+  return CMP.cargando;
+}
+function cmpNF(p) { return Object.keys((p || {}).faltas || {}).length; }
+/* estado del periodo actual con la historia de los anteriores (la misma cuenta está en el Coach) */
+function cmpEstado(d, desde) {
+  d = d || {}; var ks = Object.keys(d).filter(function (k) { return CMP_FECHA.test(k) && k < desde; }).sort();
+  var inicio = 0, reinc = false, racha = 0, prevF = 0, hist = [];
+  ks.forEach(function (k) {
+    var f = cmpNF(d[k]); hist.push({desde: k, f: f});
+    if (f === 0) { racha = 0; inicio = 0; reinc = false; }
+    else if (f < prevF) { racha = 0; inicio = 0; reinc = false; }
+    else { racha++; reinc = f >= 3 || racha >= 2; inicio = reinc ? 0 : 1; }
+    prevF = f;
+  });
+  var cur = d[desde] || {}, fl = Object.keys(cur.faltas || {}).map(function (id) { return Object.assign({id: id}, cur.faltas[id]); })
+    .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')); });
+  return {desde: desde, inicio: inicio, reinc: reinc, racha: racha, prevF: prevF, hist: hist, fc: fl.length, faltas: fl, cur: cur};
+}
+function cmpNivel(E) { if (!E.fc) return null; if (E.reinc) return 'reinc'; var n = E.fc + E.inicio; return n >= 3 ? 'n3' : n === 2 ? 'n2' : 'n1'; }
+function cmpEvento(clave, o) { try { return avzEvento(clave, o); } catch (e) { return Promise.resolve(null); } }
+/* registra una falta (idempotente) y deja el aviso del nivel que le toca */
+function cmpFalta(tipo, fecha, extra, fchk) {
+  fchk = fchk || fecha;
+  if (!cmpEsGI() || !fecha || fchk < CMP_DESDE) return Promise.resolve(null);
+  var P = cmpPer(); if (!P.desde || fchk < P.desde || (P.hasta && fchk > P.hasta)) return Promise.resolve(null);
+  return cmpCargar().then(function (d) {
+    var id = tipo === 'masivo' ? 'masivo_' + fecha : 'rep_' + fecha, cur = d[P.desde] = d[P.desde] || {};
+    cur.faltas = cur.faltas || {}; if (cur.faltas[id]) return null;
+    var o = Object.assign({tipo: tipo, fecha: fecha, en: new Date().toISOString()}, extra || {});
+    cur.faltas[id] = o; cur.meta = {desde: P.desde, hasta: P.hasta || ''};
+    var w = {}; w['faltas/' + id] = o; w.meta = cur.meta;
+    return aftPatch(cmpRuta() + '/' + P.desde, w).then(function () { var c2 = (CMP.d = CMP.d || {})[P.desde] = CMP.d[P.desde] || {}; c2.faltas = c2.faltas || {}; c2.faltas[id] = o; c2.meta = cur.meta; return cmpRevisar(true, id); })
+      .catch(function (e) { delete cur.faltas[id]; console.warn('compromiso falta', e); return null; });
+  });
+}
+/* ¿le toca un aviso nuevo? (una tarjeta por nivel y número de falta) */
+function cmpRevisar(nueva, idFalta) {
+  if (!cmpEsGI() || !CMP.d) return Promise.resolve(null);
+  var P = cmpPer(); if (!P.desde) return Promise.resolve(null);
+  var E = cmpEstado(CMP.d, P.desde), nv = cmpNivel(E); if (!nv) return Promise.resolve(null);
+  var clave = nv + '_' + E.fc, cur = CMP.d[P.desde] = CMP.d[P.desde] || {}; cur.avisos = cur.avisos || {};
+  if (cur.avisos[clave]) { if (nueva) cmpPintar(); return Promise.resolve(null); }
+  var a = {en: new Date().toISOString(), nivel: nv, fc: E.fc, inicio: E.inicio, reinc: E.reinc, prevF: E.prevF};
+  cur.avisos[clave] = a;
+  return aftPatch(cmpRuta() + '/' + P.desde + '/avisos/' + clave, a).then(function () {
+    cmpEvento('falta_registro_' + P.desde + '_' + clave, {tipo: 'falta_registro', ref: {desde: P.desde, nivel: nv, faltas: E.fc, falta: idFalta || null, reincidente: E.reinc || undefined}});
+    cmpPintar(); return clave;
+  }).catch(function (e) { delete cur.avisos[clave]; console.warn('compromiso aviso', e); return null; });
+}
+/* faltas que el Coach dejó pendientes en compromiso/_pend (p. ej. un registro masivo de antes de publicar): la app las acomoda en SU periodo
+   con cmpFalta (misma llave que el Pinocho) y borra el pendiente solo cuando ya quedó guardada */
+function cmpPendBD() {
+  var pend = (CMP.d || {})._pend; if (!pend || !cmpEsGI()) return Promise.resolve();
+  var sig = Promise.resolve();
+  Object.keys(pend).forEach(function (k) {
+    var x = pend[k] || {}, ex = {origen: 'coach'}; if (x.n) ex.n = x.n; if (x.dias) ex.dias = x.dias;
+    sig = sig.then(function () { return cmpFalta(x.tipo || 'masivo', x.fecha, ex, x.fchk || x.fecha); }).then(function () {
+      var P = cmpPer(), id = (x.tipo === 'repartido' ? 'rep_' : 'masivo_') + x.fecha, cur = (CMP.d || {})[P.desde] || {};
+      if ((cur.faltas || {})[id]) { delete pend[k]; return fetch(AFT_DB + cmpRuta() + '/_pend/' + k + '.json', {method: 'DELETE'}).catch(function () {}); }
+    }).catch(function (e) { console.warn('compromiso pendiente', e); });
+  });
+  return sig;
+}
+/* semanas con registros repartidos (AFTF), sin los días que ya cuentan como masivo */
+function cmpRepartidos() {
+  if (!cmpEsGI() || !AFT.calc || !AFT.calc.confiabilidad || !window.AFTF) return;
+  var P = cmpPer(); if (!P.desde) return;
+  cmpCargar().then(function (d) {
+    var cur = (d || {})[P.desde] || {}, mas = {};
+    Object.keys(cur.faltas || {}).forEach(function (id) { var x = cur.faltas[id]; if (x && x.tipo === 'masivo') mas[x.fecha] = 1; });
+    var R = AFT.calc.confiabilidad.repartidos || {}, min = CMP_DESDE > P.desde ? CMP_DESDE : P.desde, porSem = {};
+    (R.dias || []).forEach(function (x) { var dc = x.diaCaptura; if (!dc || dc < min || (P.hasta && dc > P.hasta) || mas[dc]) return; var l = AFTF.util.lunes(dc); (porSem[l] = porSem[l] || []).push({fecha: dc, n: x.n}); });
+    var sig = Promise.resolve();
+    Object.keys(porSem).sort().forEach(function (l) { if (porSem[l].length >= 2 && !(cur.faltas || {})['rep_' + l]) sig = sig.then(function () { var ds = porSem[l]; return cmpFalta('repartido', l, {dias: ds, n: ds.reduce(function (s, x) { return s + x.n; }, 0)}, ds.map(function (x) { return x.fecha; }).sort().pop()); }); });
+  });
+}
+/* al confirmar su chequeo: cierre del periodo; sin faltas → «¡Periodo limpio!» */
+function cmpCierre() {
+  if (!cmpEsGI()) return Promise.resolve(null);
+  var P = cmpPer(); if (!P.desde) return Promise.resolve(null);
+  return cmpCargar().then(function (d) {
+    var E = cmpEstado(d, P.desde), C = (AFT.calc || {}).confiabilidad || {}, R = C.repartidos || {}, sem = {};
+    (R.dias || []).forEach(function (x) { if (x.diaCaptura >= P.desde && window.AFTF) { var l = AFTF.util.lunes(x.diaCaptura); sem[l] = (sem[l] || 0) + 1; } });
+    var masP = (C.masivos || []).length, repP = Object.keys(sem).some(function (l) { return sem[l] >= 2; });
+    var limpio = E.fc === 0 && !masP && !repP, ts = new Date().toISOString(), cur = d[P.desde] = d[P.desde] || {};
+    var w = {cierre: {en: ts, faltas: E.fc, limpio: limpio, masivosPinocho: masP, repartidaPinocho: repP}, meta: {desde: P.desde, hasta: P.hasta || ''}};
+    if (limpio && !(cur.avisos || {}).limpio) { var a = {en: ts, nivel: 'limpio', huboAntes: E.hist.some(function (h) { return h.f > 0; })}; w['avisos/limpio'] = a; cur.avisos = cur.avisos || {}; cur.avisos.limpio = a; }
+    cur.cierre = w.cierre; cur.meta = w.meta;
+    return aftPatch(cmpRuta() + '/' + P.desde, w).then(function () { cmpPintar(); return limpio; }).catch(function (e) { console.warn('compromiso cierre', e); return null; });
+  });
+}
+
+/* ---------- textos (tú, usted, inglés) ---------- */
+var CMP_HERR = {es: 'tu batería de balance energético, tu cumplimiento, tu rendimiento, tu volumen de entrenamiento, tu progresión, tu actividad, tu ranking y todo lo demás',
+  u: 'su batería de balance energético, su cumplimiento, su rendimiento, su volumen de entrenamiento, su progresión, su actividad, su ranking y todo lo demás',
+  en: 'your energy balance battery, your compliance, your performance, your training volume, your progression, your activity, your ranking and everything else'};
+var CMP_EXTRA = {es: 'la revisión de tu técnica, las propuestas de progresión, la agenda y el seguimiento diario, tu batería y tu Pinocho, Mis extras, el ranking y Mis logros, tu reporte de rendimiento, y el monitoreo de tu cumplimiento y tu evaluación conductual',
+  u: 'la revisión de su técnica, las propuestas de progresión, la agenda y el seguimiento diario, su batería y su Pinocho, Mis extras, el ranking y Mis logros, su reporte de rendimiento, y el monitoreo de su cumplimiento y su evaluación conductual',
+  en: 'the review of your technique, progression proposals, the daily schedule and follow-up, your battery and your Pinocchio, My extras, the ranking and My achievements, your performance report, and the monitoring of your compliance and your behavioral evaluation'};
+function cmpF(f) { return aFecha(f, {day: 'numeric', month: 'long'}); }
+function cmpTexto(clave, x, E) {
+  var L = cmpL(), nv = x.nivel, H = CMP_HERR[L], fc = x.fc || E.fc, ult = E.faltas[E.faltas.length - 1] || {};
+  var T = {es: {}, u: {}, en: {}};
+  if (nv === 'n1') {
+    var p1 = ult.tipo === 'repartido'
+      ? {es: 'En la semana del ' + cmpF(ult.fecha) + ' registraste tareas de días anteriores en varios días.', u: 'En la semana del ' + cmpF(ult.fecha) + ' registró tareas de días anteriores en varios días.', en: 'In the week of ' + cmpF(ult.fecha) + ' you logged tasks from previous days on several days.'}
+      : {es: 'El ' + cmpF(ult.fecha) + ' registraste varias tareas de días anteriores.', u: 'El ' + cmpF(ult.fecha) + ' registró varias tareas de días anteriores.', en: 'On ' + cmpF(ult.fecha) + ' you logged several tasks from previous days.'};
+    T.es = {cls: 'azu', ic: '📝', t: 'Tu registro diario es parte de tu Gestión Integral', p: [p1.es, 'En Gestión Integral, todo lo que te muestro (' + H + ') se calcula con lo que registras cada día. Para que esas herramientas te muestren tu realidad y yo pueda analizarlas bien, necesito tu compromiso con tus registros.', '<b>Registra cada tarea el mismo día que la haces.</b> Los registros atrasados cuentan en la confiabilidad de tu registro.'], chip: '1 en este periodo'};
+    T.u = {cls: 'azu', ic: '📝', t: 'Su registro diario es parte de su Gestión Integral', p: [p1.u, 'En Gestión Integral, todo lo que le muestro (' + H + ') se calcula con lo que registra cada día. Para que esas herramientas le muestren su realidad y yo pueda analizarlas bien, necesito su compromiso con sus registros.', '<b>Registre cada tarea el mismo día que la hace.</b> Los registros atrasados cuentan en la confiabilidad de su registro.'], chip: '1 en este periodo'};
+    T.en = {cls: 'azu', ic: '📝', t: 'Logging every day is part of your Full Management', p: [p1.en, 'In Full Management, everything I show you (' + H + ') is calculated from what you log each day. For those tools to show you your reality and for me to analyze them properly, I need your commitment to your logs.', '<b>Log each task the same day you do it.</b> Late logs count toward the reliability of your logs.'], chip: '1 this period'};
+  } else if (nv === 'n2') {
+    var sube = x.inicio && fc === 1;
+    T.es = {cls: 'amb', ic: '⚠️', t: 'Tu monitoreo funciona con tu registro', p: [sube ? 'Registraste tareas de días anteriores, y como en tu periodo anterior también pasó, esta ya cuenta como la segunda vez. Te lo vuelvo a explicar porque es importante:' : 'Es la segunda vez en este periodo que registras tareas de días anteriores. Te lo vuelvo a explicar porque es importante:',
+      'Todo lo que te muestro en Gestión Integral (' + H + ') se calcula en tiempo real con lo que registras cada día. Si tus datos llegan tarde, esas herramientas no muestran tu realidad.', 'La confiabilidad de tu registro no mide si dices la verdad: mide que tus datos lleguen a tiempo para poder mostrártelos bien y analizarlos.', '<b>Registra cada tarea el mismo día que la haces.</b>'], chip: 'Llevas ' + fc + ' en este periodo'};
+    T.u = {cls: 'amb', ic: '⚠️', t: 'Su monitoreo funciona con su registro', p: [sube ? 'Registró tareas de días anteriores, y como en su periodo anterior también pasó, esta ya cuenta como la segunda vez. Se lo vuelvo a explicar porque es importante:' : 'Es la segunda vez en este periodo que registra tareas de días anteriores. Se lo vuelvo a explicar porque es importante:',
+      'Todo lo que le muestro en Gestión Integral (' + H + ') se calcula en tiempo real con lo que registra cada día. Si sus datos llegan tarde, esas herramientas no muestran su realidad.', 'La confiabilidad de su registro no mide si dice la verdad: mide que sus datos lleguen a tiempo para poder mostrárselos bien y analizarlos.', '<b>Registre cada tarea el mismo día que la hace.</b>'], chip: 'Lleva ' + fc + ' en este periodo'};
+    T.en = {cls: 'amb', ic: '⚠️', t: 'Your monitoring works with your logs', p: [sube ? 'You logged tasks from previous days, and since it also happened in your previous period, this already counts as the second time. I am explaining it again because it matters:' : 'This is the second time this period that you log tasks from previous days. I am explaining it again because it matters:',
+      'Everything I show you in Full Management (' + H + ') is calculated in real time from what you log each day. If your data arrives late, those tools do not show your reality.', 'The reliability of your logs does not measure whether you tell the truth: it measures that your data arrives on time so I can show it to you properly and analyze it.', '<b>Log each task the same day you do it.</b>'], chip: fc + ' this period'};
+  } else if (nv === 'n3') {
+    var ant = fc < 3;
+    T.es = {cls: 'roj', ic: '🚨', t: 'Necesito tu compromiso con tus registros', p: ['Ya van ' + fc + ' veces en este periodo que registras tareas de días anteriores' + (ant ? ', y en tu periodo anterior también pasó' : '') + '. Con registros atrasados se pierde el monitoreo de tu proceso en tiempo real, y no puedo organizar ni analizar tus datos correctamente.',
+      'Recuerda: la confiabilidad de tu registro no mide si dices la verdad; mide que tus datos lleguen a tiempo para poder monitorearlos y analizarlos.', 'Estas advertencias son para que lo corrijas a tiempo. Si te las hago es porque está afectando el monitoreo en tiempo real que tú elegiste llevar en Gestión Integral, cuando me dijiste que tenías el compromiso, el interés y la disponibilidad para hacerlo.',
+      'Si en este momento no tienes esa disponibilidad, te invito amablemente a cambiarte a <b>Autogestión</b>.', '<b>Si sigues en Gestión Integral, registra cada tarea el mismo día.</b>'], chip: 'Llevas ' + fc + ' en este periodo', ag: true};
+    T.u = {cls: 'roj', ic: '🚨', t: 'Necesito su compromiso con sus registros', p: ['Ya van ' + fc + ' veces en este periodo que registra tareas de días anteriores' + (ant ? ', y en su periodo anterior también pasó' : '') + '. Con registros atrasados se pierde el monitoreo de su proceso en tiempo real, y no puedo organizar ni analizar sus datos correctamente.',
+      'Recuerde: la confiabilidad de su registro no mide si dice la verdad; mide que sus datos lleguen a tiempo para poder monitorearlos y analizarlos.', 'Estas advertencias son para que lo corrija a tiempo. Si se las hago es porque está afectando el monitoreo en tiempo real que usted eligió llevar en Gestión Integral, cuando me dijo que tenía el compromiso, el interés y la disponibilidad para hacerlo.',
+      'Si en este momento no tiene esa disponibilidad, le invito amablemente a cambiarse a <b>Autogestión</b>.', '<b>Si sigue en Gestión Integral, registre cada tarea el mismo día.</b>'], chip: 'Lleva ' + fc + ' en este periodo', ag: true};
+    T.en = {cls: 'roj', ic: '🚨', t: 'I need your commitment to your logs', p: ['This is already the ' + fc + (fc === 2 ? 'nd' : fc === 3 ? 'rd' : 'th') + ' time this period that you log tasks from previous days' + (ant ? ', and it also happened in your previous period' : '') + '. With late logs, the real-time monitoring of your process is lost, and I cannot organize or analyze your data correctly.',
+      'Remember: the reliability of your logs does not measure whether you tell the truth; it measures that your data arrives on time so it can be monitored and analyzed.', 'These warnings are for you to correct it in time. I give them to you because it is affecting the real-time monitoring you chose in Full Management, when you told me you had the commitment, the interest and the availability to do it.',
+      'If right now you do not have that availability, I kindly invite you to switch to <b>Self-Management</b>.', '<b>If you stay in Full Management, log each task the same day.</b>'], chip: fc + ' this period', ag: true};
+  } else if (nv === 'reinc') {
+    var hp = [['Periodo anterior', x.prevF != null ? x.prevF : E.prevF], ['Este periodo', fc]], hpe = [['Previous period', hp[0][1]], ['This period', fc]];
+    T.es = {cls: 'roj', ic: '🚨', t: 'Última llamada de atención', p: ['En tu periodo anterior también registraste tareas de días anteriores, y en este volvió a pasar.', 'Ya te hice varias llamadas de atención para que lo corrigieras a tiempo. <b>Si la tendencia sigue, te voy a pasar a Autogestión por bajo desempeño, y ya no podrás regresar a Gestión Integral.</b>',
+      'No es por exigir de más: tus herramientas de monitoreo se mantienen con tu compromiso y tu disciplina. Yo pongo mi trabajo y mi compromiso en tu proceso; necesito que tú también lo hagas con tus registros.'], hist: hp, ag: true};
+    T.u = {cls: 'roj', ic: '🚨', t: 'Última llamada de atención', p: ['En su periodo anterior también registró tareas de días anteriores, y en este volvió a pasar.', 'Ya le hice varias llamadas de atención para que lo corrigiera a tiempo. <b>Si la tendencia sigue, le voy a pasar a Autogestión por bajo desempeño, y ya no podrá regresar a Gestión Integral.</b>',
+      'No es por exigir de más: sus herramientas de monitoreo se mantienen con su compromiso y su disciplina. Yo pongo mi trabajo y mi compromiso en su proceso; necesito que usted también lo haga con sus registros.'], hist: hp, ag: true};
+    T.en = {cls: 'roj', ic: '🚨', t: 'Final warning', p: ['In your previous period you also logged tasks from previous days, and it happened again in this one.', 'I have already given you several warnings so you could correct it in time. <b>If the trend continues, I will move you to Self-Management due to low performance, and you will no longer be able to return to Full Management.</b>',
+      'This is not about asking too much: your monitoring tools are sustained by your commitment and your discipline. I put my work and my commitment into your process; I need you to do the same with your logs.'], hist: hpe, ag: true};
+  } else if (nv === 'limpio') {
+    T.es = {cls: 'ver', ic: '🎉', t: '¡Periodo limpio!', p: ['En todo este periodo cumpliste con tus registros. Gracias por tu compromiso: así tu batería, tu cumplimiento, tu rendimiento y todo tu monitoreo te muestran tu realidad.'].concat(x.huboAntes ? ['Tu historial de registros atrasados vuelve a cero.'] : [])};
+    T.u = {cls: 'ver', ic: '🎉', t: '¡Periodo limpio!', p: ['En todo este periodo cumplió con sus registros. Gracias por su compromiso: así su batería, su cumplimiento, su rendimiento y todo su monitoreo le muestran su realidad.'].concat(x.huboAntes ? ['Su historial de registros atrasados vuelve a cero.'] : [])};
+    T.en = {cls: 'ver', ic: '🎉', t: 'Clean period!', p: ['Throughout this period you kept up with your logs. Thank you for your commitment: that way your battery, your compliance, your performance and all your monitoring show you your reality.'].concat(x.huboAntes ? ['Your history of late logs goes back to zero.'] : [])};
+  } else if (nv === 'ag') {
+    var lib = x.origen !== 'eleccion', mot = x.motivos || [], reg = mot.indexOf('registro') >= 0, cum = mot.indexOf('cumplimiento') >= 0, f = cmpF(x.fecha), n = x.periodos || 1, ex = CMP_EXTRA[L];
+    if (lib) {
+      T.es = {cls: 'gr', ic: '🧭', t: 'Tu modalidad cambió a Autogestión', p: [].concat(reg ? ['Durante ' + n + (n === 1 ? ' periodo' : ' periodos') + ' te hice llamadas de atención por registrar tareas de días anteriores, y la tendencia siguió.'] : [], cum ? ['Tu cumplimiento se mantuvo muy por debajo de lo que pide tu plan, y tu plan es totalmente alcanzable. No tiene caso usar herramientas avanzadas de monitoreo y optimización cuando el compromiso, la disciplina, la organización, el interés o la disponibilidad no lo están permitiendo: no tiene caso tener algo que no se está aprovechando.'] : [],
+        [(reg ? 'Como te avisé, a' : 'A') + ' partir del ' + f + ' trabajas en <b>Autogestión</b> por bajo desempeño. Este cambio es definitivo: ya no podrás regresar a Gestión Integral.', 'Con este cambio pierdes todas las herramientas extra que conformaban mi alto nivel de atención y monitoreo: ' + ex + '.', 'Sigo contigo en tu plan, ahora en esta modalidad.'])};
+      T.u = {cls: 'gr', ic: '🧭', t: 'Su modalidad cambió a Autogestión', p: [].concat(reg ? ['Durante ' + n + (n === 1 ? ' periodo' : ' periodos') + ' le hice llamadas de atención por registrar tareas de días anteriores, y la tendencia siguió.'] : [], cum ? ['Su cumplimiento se mantuvo muy por debajo de lo que pide su plan, y su plan es totalmente alcanzable. No tiene caso usar herramientas avanzadas de monitoreo y optimización cuando el compromiso, la disciplina, la organización, el interés o la disponibilidad no lo están permitiendo: no tiene caso tener algo que no se está aprovechando.'] : [],
+        [(reg ? 'Como le avisé, a' : 'A') + ' partir del ' + f + ' trabaja en <b>Autogestión</b> por bajo desempeño. Este cambio es definitivo: ya no podrá regresar a Gestión Integral.', 'Con este cambio pierde todas las herramientas extra que conformaban mi alto nivel de atención y monitoreo: ' + ex + '.', 'Sigo con usted en su plan, ahora en esta modalidad.'])};
+      T.en = {cls: 'gr', ic: '🧭', t: 'Your modality changed to Self-Management', p: [].concat(reg ? ['For ' + n + (n === 1 ? ' period' : ' periods') + ' I gave you warnings for logging tasks from previous days, and the trend continued.'] : [], cum ? ['Your compliance stayed far below what your plan asks, and your plan is completely achievable. It makes no sense to use advanced monitoring and optimization tools when commitment, discipline, organization, interest or availability are not allowing it: it makes no sense to keep something that is not being used.'] : [],
+        [(reg ? 'As I warned you, s' : 'S') + 'tarting ' + f + ' you work in <b>Self-Management</b> due to low performance. This change is final: you will no longer be able to return to Full Management.', 'With this change you lose all the extra tools that made up my high level of attention and monitoring: ' + ex + '.', 'I am still with you in your plan, now in this modality.'])};
+    } else {
+      T.es = {cls: 'gr', ic: '🧭', t: 'Tu modalidad cambió a Autogestión', p: ['Como me lo pediste, a partir del ' + f + ' trabajas en <b>Autogestión</b>.', 'Con este cambio dejas de tener las herramientas extra que conformaban mi alto nivel de atención y monitoreo: ' + ex + '.', 'Si más adelante quieres regresar a Gestión Integral, puedes pedirlo en tu siguiente chequeo, en la última pregunta de tu formulario.', 'Sigo contigo en tu plan, ahora en esta modalidad.']};
+      T.u = {cls: 'gr', ic: '🧭', t: 'Su modalidad cambió a Autogestión', p: ['Como me lo pidió, a partir del ' + f + ' trabaja en <b>Autogestión</b>.', 'Con este cambio deja de tener las herramientas extra que conformaban mi alto nivel de atención y monitoreo: ' + ex + '.', 'Si más adelante quiere regresar a Gestión Integral, puede pedirlo en su siguiente chequeo, en la última pregunta de su formulario.', 'Sigo con usted en su plan, ahora en esta modalidad.']};
+      T.en = {cls: 'gr', ic: '🧭', t: 'Your modality changed to Self-Management', p: ['As you asked me, starting ' + f + ' you work in <b>Self-Management</b>.', 'With this change you no longer have the extra tools that made up my high level of attention and monitoring: ' + ex + '.', 'If later you want to return to Full Management, you can ask for it in your next check-in, in the last question of your form.', 'I am still with you in your plan, now in this modality.']};
+    }
+  }
+  return T[L] && T[L].t ? T[L] : T.es;
+}
+var CMP_BTN = {es: ['Entendido', 'Quiero cambiarme a Autogestión', 'Solicitud enviada ✓'], u: ['Entendido', 'Quiero cambiarme a Autogestión', 'Solicitud enviada ✓'], en: ['Got it', 'I want to switch to Self-Management', 'Request sent ✓']};
+/* tarjetas pendientes (sin «Entendido»): la más reciente del periodo, «periodo limpio» del anterior y el cambio a Autogestión */
+function cmpPendientes() {
+  var out = [], d = CMP.d || {}, a = AFT.alumno || {};
+  if (a.mod === 'autogestion' && d._ag && d._ag.en && !d._ag.entendidoEn) out.push({ruta: '_ag', clave: '_ag', x: Object.assign({nivel: 'ag'}, d._ag), desde: d._ag.desde || ''});
+  if (!cmpEsGI()) return out;
+  var P = cmpPer(); if (!P.desde) return out;
+  var E = cmpEstado(d, P.desde), cur = d[P.desde] || {}, av = cur.avisos || {};
+  var pend = Object.keys(av).filter(function (k) { return k !== 'limpio' && av[k] && !av[k].entendidoEn; }).sort(function (x, y) { return String(av[y].en || '').localeCompare(String(av[x].en || '')); });
+  if (pend[0]) out.push({ruta: P.desde + '/avisos/' + pend[0], clave: pend[0], x: av[pend[0]], desde: P.desde, E: E});
+  var prev = Object.keys(d).filter(function (k) { return CMP_FECHA.test(k) && k < P.desde; }).sort().pop();
+  [P.desde, prev].forEach(function (k) { var l = k && ((d[k] || {}).avisos || {}).limpio; if (l && !l.entendidoEn) out.push({ruta: k + '/avisos/limpio', clave: 'limpio', x: l, desde: k, E: E}); });
+  return out;
+}
+function cmpTarjetaHTML() {
+  if (!CMP.cargado || !AFT.nip) return '';
+  var L = cmpL(), B = CMP_BTN[L], P = cmpPer(), cur = ((CMP.d || {})[P.desde] || {}), sol = !!cur.solicitudAG;
+  return cmpPendientes().map(function (o) {
+    var E = o.E || cmpEstado(CMP.d, P.desde || ''), t = cmpTexto(o.clave, o.x, E);
+    return '<div class="cmp-av cmp-' + t.cls + '" data-cmpc="' + esc(o.ruta) + '"><h3>' + t.ic + ' ' + esc(t.t) + '</h3>' + t.p.map(function (p) { return '<p>' + p + '</p>'; }).join('') +
+      (t.hist ? '<div class="cmp-hist">' + t.hist.map(function (h) { return '<span>' + esc(h[0]) + ': <b>' + esc(h[1]) + '</b></span>'; }).join('') + '</div>' : '') +
+      '<div class="cmp-pie">' + (t.chip ? '<span class="cmp-chip">' + esc(t.chip) + '</span>' : '<span></span>') + '<span class="cmp-bts">' +
+      (t.ag ? '<button type="button" class="cmp-b2" data-cmp="ag"' + (sol ? ' disabled' : '') + '>' + esc(sol ? B[2] : B[1]) + '</button>' : '') +
+      '<button type="button" class="cmp-b1" data-cmp="ok" data-cmpr="' + esc(o.ruta) + '">' + esc(B[0]) + '</button></span></div></div>';
+  }).join('');
+}
+/* en la campana 🔔: los avisos del periodo (leído = «Entendido») */
+function cmpAvisosSis(Ls) {
+  if (!CMP.cargado || !cmpEsGI()) return [];
+  var P = cmpPer(), cur = (CMP.d || {})[P.desde] || {}, av = cur.avisos || {}, E = cmpEstado(CMP.d, P.desde);
+  return Object.keys(av).map(function (k) { var x = av[k] || {}, t = cmpTexto(k, x, E), id = 'cmp_' + P.desde + '_' + k;
+    return {id: id, t: 'sistema', titulo: t.ic + ' ' + t.t, txt: t.p.map(function (p) { return String(p).replace(/<[^>]+>/g, ''); }).join('\n'), en: x.en || new Date(0).toISOString(), leido: !!(x.entendidoEn || (Ls || {})[id])}; });
+}
+function cmpPintar() {
+  if (!cmpPer().desde && !((AFT.alumno || {}).mod === 'autogestion')) return;
+  try { var box = document.getElementById('cmp-box'); if (box) box.innerHTML = cmpTarjetaHTML(); } catch (e) {}
+  try { avzPintarCampana(); } catch (e) {}
+}
+function cmpOk(ruta) {
+  var ts = new Date().toISOString(), d = CMP.d || {}, partes = ruta.split('/');
+  var x = partes.length === 1 ? d[partes[0]] : ((d[partes[0]] || {})[partes[1]] || {})[partes[2]];
+  if (x) x.entendidoEn = ts;
+  try { var Ls = avzLeidosSis(); if (partes.length === 3) Ls['cmp_' + partes[0] + '_' + partes[2]] = 1; avzLS.set('avz_leidos_' + AFT.nip, Ls); } catch (e) {}
+  cmpPintar();
+  return aftPatch(cmpRuta() + '/' + ruta, {entendidoEn: ts}).then(function () { var d2 = CMP.d || {}, y = partes.length === 1 ? d2[partes[0]] : ((d2[partes[0]] || {})[partes[1]] || {})[partes[2]]; if (y && !y.entendidoEn) { y.entendidoEn = ts; cmpPintar(); } }).catch(function (e) { console.warn('compromiso entendido', e); });
+}
+function cmpPideAG() {
+  var P = cmpPer(); if (!P.desde) return;
+  var ts = new Date().toISOString(), cur = (CMP.d = CMP.d || {})[P.desde] = (CMP.d[P.desde] || {});
+  if (cur.solicitudAG) return;
+  cur.solicitudAG = {en: ts};
+  cmpPintar();
+  aftPatch(cmpRuta() + '/' + P.desde + '/solicitudAG', {en: ts}).then(function () {
+    var c2 = (CMP.d = CMP.d || {})[P.desde] = CMP.d[P.desde] || {}; if (!c2.solicitudAG) { c2.solicitudAG = {en: ts}; cmpPintar(); }
+    cmpEvento('solicitud_ag_' + P.desde, {tipo: 'solicitud_autogestion', ref: {desde: P.desde}});
+    avzToast(({es: '✓ Recibí tu solicitud. En cuanto la revise te aviso aquí.', u: '✓ Recibí su solicitud. En cuanto la revise le aviso aquí.', en: '✓ I received your request. As soon as I review it I will let you know here.'})[cmpL()], 5000);
+  }).catch(function (e) { delete cur.solicitudAG; cmpPintar(); avzToast(aT('No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.')); console.warn('solicitud AG', e); });
+}
+{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { if (!CMP.cargado && !CMP.cargando && AFT.nip && avzReal()) cmpCargar().then(function () { return cmpPendBD(); }).then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); }); } catch (e) {} try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', h); else v.insertAdjacentHTML('afterbegin', h); } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
+if (!window.__cmpInit) (function () {
+  window.__cmpInit = 1;
+  var css = '.cmp-av{border-radius:14px;padding:12px 12px 10px;border:1.5px solid;display:grid;gap:7px;margin:10px 0;text-align:left}.cmp-av h3{font-size:15px;margin:0;line-height:1.25}.cmp-av p{font-size:13.5px;line-height:1.42;margin:0;color:#0C2630}' +
+    '.cmp-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}.cmp-bts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}' +
+    '.cmp-chip{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;background:#fff}.cmp-b1{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:13px;font-family:inherit;color:#fff;cursor:pointer}' +
+    '.cmp-b2{border:1.5px solid currentColor;background:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}.cmp-b2[disabled]{opacity:.6;cursor:default}' +
+    '.cmp-hist{display:flex;gap:6px;flex-wrap:wrap}.cmp-hist span{font-size:12px;background:#fff;border:1px solid #F0A39C;border-radius:8px;padding:4px 8px}.cmp-hist b{color:#A3221A}' +
+    '.cmp-azu{background:#EEF9FB;border-color:#8FD3E0}.cmp-azu h3{color:#065666}.cmp-azu .cmp-chip{color:#065666;border:1px solid #8FD3E0}.cmp-azu .cmp-b1{background:#0A8FA8}' +
+    '.cmp-amb{background:#FEF3DC;border-color:#F3C46F}.cmp-amb h3{color:#8A5300}.cmp-amb .cmp-chip{color:#8A5300;border:1px solid #F3C46F}.cmp-amb .cmp-b1{background:#E8920A}' +
+    '.cmp-roj{background:#FCECEA;border-color:#F0A39C}.cmp-roj h3{color:#A3221A}.cmp-roj .cmp-chip{color:#A3221A;border:1px solid #F0A39C}.cmp-roj .cmp-b1{background:#D93025}.cmp-roj .cmp-b2{color:#A3221A}' +
+    '.cmp-ver{background:#E6F5ED;border-color:#9ED3B5}.cmp-ver h3{color:#135E38}.cmp-ver .cmp-b1{background:#1A7F4B}.cmp-gr{background:#EEF1F2;border-color:#C9D3D6}.cmp-gr h3{color:#2B4048}.cmp-gr .cmp-b1{background:#476770}';
+  try { var s = document.createElement('style'); s.id = 'cmp-css'; s.textContent = css; document.head.appendChild(s); } catch (e) {}
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-cmp]') : null, api = window.__cmpAPI; if (!b || !api) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.cmp === 'ok') api.ok(b.dataset.cmpr || ''); else if (b.dataset.cmp === 'ag') api.ag();
+  }, true);
+  /* la tarjeta vive en Inicio: si cualquier repintado de Inicio la quita, se vuelve a poner (no depende de quién repinte) */
+  try {
+    var moT = 0, mo = new MutationObserver(function () {
+      if (moT) return; moT = requestAnimationFrame(function () { moT = 0; try {
+        var api = window.__cmpAPI, v = document.getElementById('v_inicio'); if (!api || !v || document.getElementById('cmp-box') || !CMP.cargado) return;
+        var h = api.tarjeta(); if (!h) return;
+        var fr = v.querySelector('.frase'), bx = '<div id="cmp-box">' + h + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', bx); else v.insertAdjacentHTML('afterbegin', bx);
+      } catch (e) {} });
+    });
+    mo.observe(document.body, {childList: true, subtree: true});
+  } catch (e) {}
+  document.addEventListener('aft:calc', function () { var api = window.__cmpAPI; if (api) api.calc(); });
+})();
+function cmpOnCalc() {
+  if (!AFT.nip || !avzReal()) return;
+  try { var a = AFT.alumno || {}; if (/liberad/.test(String(a.gestionOrigen || '')) && a.mod === 'autogestion') st.agOrig = 'liberado'; } catch (e) {}
+  var ahora = Date.now(); if (CMP.cargado && ahora - (CMP.ult || 0) < 20000) { cmpRepartidos(); return; } CMP.ult = ahora;
+  cmpCargar().then(function () { return cmpPendBD(); }).then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); });
+}
+window.__cmpAPI = {ok: cmpOk, ag: cmpPideAG, calc: cmpOnCalc, tarjeta: cmpTarjetaHTML};
+window.cmpRevisar = cmpRevisar; window.cmpCargar = cmpCargar; window.cmpEstado = cmpEstado; window.cmpTarjetaHTML = cmpTarjetaHTML; window.cmpAvisosSis = cmpAvisosSis; window.cmpCierre = cmpCierre; window.cmpFalta = cmpFalta; window.CMP = CMP;
+
 
 /* ---------- avisos del Coach (Firebase) y de la app (calculados) ---------- */
 function avzCargar(){if(!avzReal())return Promise.resolve();const nip=AFT.nip;
@@ -7655,7 +7941,7 @@ function avzSistema(){if(!avzReal())return[];const L=[],hoy=avzHoyISO(),dT=k=>aD
   const sus=AFT.alumno.suscripcion;if(sus&&sus.estado==='rebote'&&avzStripeOk())L.push({id:'sis_rebote_'+((sus.rebote||{}).siguienteIntento||hoy),t:'sistema',titulo:aT('Tu pago no pasó'),txt:aT('Revisa «Mi suscripción» para pagar o cambiar de tarjeta.'),en:new Date().toISOString(),accion:{tipo:'abrir',vista:'suscripcion'}});
   if(avzMasivoHoy())L.push({id:'sis_masivo_'+hoy,t:'sistema',titulo:aT('Registros atrasados'),txt:avzTxtMasivo(),en:new Date().toISOString()});
   if(!((AFT.alumno.perfil||{}).estaturaCm))L.push({id:'sis_estatura',t:'sistema',titulo:aT('Registra tu estatura (una sola vez)'),txt:aT('La uso para tus cálculos; no te la vuelvo a pedir en cada chequeo.'),en:new Date(0).toISOString(),accion:{tipo:'abrir',vista:'estatura'}});
-  const Ls=avzLeidosSis();L.forEach(a=>a.leido=!!Ls[a.id]);return L}
+  const Ls=avzLeidosSis();L.forEach(a=>a.leido=!!Ls[a.id]);try{if(typeof cmpAvisosSis==='function')cmpAvisosSis(Ls).forEach(a=>L.push(a))}catch(e){}return L}
 function avzTodos(){const R=Object.keys(AVZ.rem||{}).map(id=>Object.assign({id,remoto:true},AVZ.rem[id])).filter(a=>a&&(a.titulo||a.txt));return avzSistema().concat(R).sort((a,b)=>(a.leido?1:0)-(b.leido?1:0)||String(b.en||'').localeCompare(String(a.en||'')))}
 function avzNoLeidos(){return avzTodos().filter(a=>!a.leido).length}
 function avzMarcar(a){if(a.leido)return Promise.resolve();a.leido=true;if(a.remoto){const t=new Date().toISOString();if(AVZ.rem[a.id]){AVZ.rem[a.id].leido=true;AVZ.rem[a.id].leidoEn=t}return aftPatch('aft/avisos/'+AFT.nip+'/'+a.id,{leido:true,leidoEn:t}).catch(e=>console.warn('aviso leido',e))}

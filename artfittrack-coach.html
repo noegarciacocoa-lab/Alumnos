@@ -14625,6 +14625,168 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
   };
 })();
 
+/* ===== COMPROMISO-REGISTRO-1228 (Noé 27 dic 23:04–23:58) · llamadas de atención por registro y paso a Autogestión por bajo desempeño =====
+   Lee aft/alumnos/<nip>/compromiso (lo escribe Mi plan: faltas, avisos, «Entendido», solicitud de Autogestión, cierre del periodo).
+   · Inicio: tarjeta «🧭 Compromiso con el registro» con 2.ª falta, 3.ª o más, última llamada, propuestas y solicitudes.
+   · Ficha: renglón con las faltas del periodo + propuesta (Confirmar / Todavía no) + botón manual «Pasar a Autogestión…» (motivo: registro o
+     cumplimiento muy bajo; origen: bajo desempeño sin regreso o lo pidió). El cambio NUNCA es automático: solo con el clic de Noé.
+   · Al confirmar: respaldo en aft/coach/respaldos, aft/alumnos/<nip> {mod:'autogestion', gestionOrigen, sinRegreso (solo bajo desempeño),
+     gestionCambio:{en, fecha, origen, motivos, por, de}} y compromiso/_ag (la tarjeta que ve el alumno en Mi plan). */
+(function () {
+  var FECHA = /^\d{4}-\d\d-\d\d$/;
+  function nF(p) { return Object.keys((p || {}).faltas || {}).length; }
+  function estado(d, desde) {
+    d = d || {}; var ks = Object.keys(d).filter(function (k) { return FECHA.test(k) && k < desde; }).sort();
+    var inicio = 0, reinc = false, racha = 0, prevF = 0, hist = [];
+    ks.forEach(function (k) {
+      var f = nF(d[k]); hist.push({desde: k, f: f});
+      if (f === 0) { racha = 0; inicio = 0; reinc = false; }
+      else if (f < prevF) { racha = 0; inicio = 0; reinc = false; }
+      else { racha++; reinc = f >= 3 || racha >= 2; inicio = reinc ? 0 : 1; }
+      prevF = f;
+    });
+    var cur = d[desde] || {}, fl = Object.keys(cur.faltas || {}).map(function (id) { return Object.assign({id: id}, cur.faltas[id]); })
+      .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')); });
+    return {desde: desde, inicio: inicio, reinc: reinc, racha: racha, prevF: prevF, hist: hist, fc: fl.length, faltas: fl, cur: cur};
+  }
+  function nivel(E) { if (!E.fc) return null; if (E.reinc) return 'reinc'; var n = E.fc + E.inicio; return n >= 3 ? 'n3' : n === 2 ? 'n2' : 'n1'; }
+  function esGI(a) { return !!a && (!a.mod || a.mod === 'gestion'); }
+  /* periodo actual = el último periodo que escribió Mi plan (misma llave que usa la app: AFT.calc.periodo.desde) y que no haya terminado */
+  function desdeDe(nip) {
+    var a = S.A[nip] || {}, d = a.compromiso || {};
+    var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(), ult = ks[ks.length - 1];
+    if (ult) { var m = (d[ult] || {}).meta || {}; if (!m.hasta || m.hasta >= hoy()) return ult; }
+    return null;
+  }
+  function info(nip) {
+    var a = S.A[nip] || {}, d = a.compromiso || {}, desde = desdeDe(nip);
+    if (!desde) return {a: a, d: d, desde: null, E: estado(d, '9999-12-31'), nv: null, ag: d._ag || null};
+    var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
+    var propuesta = esGI(a) && E.reinc && E.fc >= 2 && pr.estado !== 'confirmada' && !(pr.estado === 'pospuesta' && (pr.fc || 0) >= E.fc);
+    var sol = esGI(a) && cur.solicitudAG && !cur.solicitudAG.atendidaEn ? cur.solicitudAG : null;
+    return {a: a, d: d, desde: desde, E: E, nv: nv, propuesta: propuesta, sol: sol, ag: d._ag || null};
+  }
+  window.cmpInfoCoach = info;
+  /* para el reporte de chequeo (motor/enviar_chequeo.py › ev['compromiso']): lectura fresca de la base */
+  window.cmpChequeo = function (nip, desde) {
+    return get('aft/alumnos/' + nip + '/compromiso').then(function (d) {
+      d = d || {}; if (S.A[nip]) S.A[nip].compromiso = d;
+      var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(); desde = desde || ks[ks.length - 1] || null;
+      if (!desde) return {periodo: null, faltas: 0, detalle: [], avisos: [], reincidente: false, historial: [], limpio: false, ag: d._ag || null};
+      var E = estado(d, desde), cur = E.cur, av = cur.avisos || {};
+      return {periodo: desde, hasta: (cur.meta || {}).hasta || null, faltas: E.fc, nivel: nivel(E), reincidente: E.reinc, inicioUnNivelArriba: !!E.inicio,
+        detalle: E.faltas.map(function (x) { return {tipo: x.tipo, fecha: x.fecha, n: x.n || null, dias: x.dias ? lista(x.dias).length : null}; }),
+        avisos: Object.keys(av).map(function (k) { var v = av[k] || {}; return {clave: k, nivel: v.nivel, en: v.en || null, entendidoEn: v.entendidoEn || null}; }).sort(function (x, y) { return String(x.en).localeCompare(String(y.en)); }),
+        historial: E.hist, limpio: !!(cur.cierre || {}).limpio, cierre: cur.cierre || null, solicitudAG: cur.solicitudAG || null, propuesta: cur.propuesta || null, ag: d._ag || null};
+    });
+  };
+  var NV = {n1: ['📝', '1.ª falta del periodo', ''], n2: ['⚠️', '2.ª falta del periodo', 'p-am'], n3: ['🔴', '3.ª falta o más del periodo', 'p-red'], reinc: ['🔴', 'Reincidente · última llamada', 'p-red']};
+  function txtFalta(x) { return x.tipo === 'repartido' ? 'semana repartida del ' + fc(x.fecha) + (x.dias ? ' (' + lista(x.dias).length + ' días)' : '') : 'registro masivo del ' + fc(x.fecha) + (x.n ? ' (' + x.n + ' de golpe)' : ''); }
+  function txtAvisos(cur) {
+    var av = cur.avisos || {};
+    return Object.keys(av).sort(function (x, y) { return String(av[x].en || '').localeCompare(String(av[y].en || '')); }).map(function (k) {
+      var v = av[k] || {}, n = NV[v.nivel] || (v.nivel === 'limpio' ? ['🎉', 'Periodo limpio'] : ['•', k]);
+      return n[1].replace(' del periodo', '') + ' (' + fc(String(v.en || '').slice(0, 10)) + (v.entendidoEn ? ', marcó «Entendido» el ' + fc(String(v.entendidoEn).slice(0, 10)) : ', sin «Entendido»') + ')';
+    });
+  }
+  function histTxt(I) { return I.E.hist.filter(function (h) { return h.f > 0 || true; }).map(function (h) { return 'Periodo del ' + fc(h.desde) + ': ' + h.f; }).concat(I.desde ? ['Este periodo: ' + I.E.fc] : []); }
+
+  /* ---------- Inicio ---------- */
+  function filasInicio() {
+    var out = [];
+    Object.keys(S.A || {}).forEach(function (nip) {
+      var a = S.A[nip]; if (!a || a.estado !== 'activo' || !esGI(a) || !a.compromiso) return;
+      var I = info(nip); if (!I.desde) return;
+      var ult = I.E.faltas[I.E.faltas.length - 1];
+      if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: 'Reincidente y ' + I.E.fc + ' faltas este periodo, después de la última llamada', cls: 'p-red'});
+      if (I.sol) out.push({nip: nip, o: 1, ic: '🙋', t: 'Pidió cambiarse a Autogestión', s: 'Desde su aviso de registro, el ' + fc(String(I.sol.en).slice(0, 10)), cls: 'p-am'});
+      if (I.nv && I.nv !== 'n1' && !I.propuesta) out.push({nip: nip, o: I.nv === 'n2' ? 3 : 2, ic: NV[I.nv][0], t: NV[I.nv][1], s: (ult ? txtFalta(ult) : '') + ' · ' + I.E.fc + ' en este periodo', cls: NV[I.nv][2]});
+    });
+    return out.sort(function (x, y) { return x.o - y.o || nombre(x.nip).localeCompare(nombre(y.nip)); });
+  }
+  function cardInicio() {
+    var F = filasInicio(); if (!F.length) return '';
+    return '<div class="card" id="cmp-ini"><h3>🧭 Compromiso con el registro</h3><div class="tiny" style="margin-bottom:6px">Faltas de registro del periodo (registros masivos y semanas repartidas) y propuestas de paso a Autogestión.</div>' +
+      F.map(function (x) { return '<div class="row sp" style="padding:8px 0;border-top:1px solid var(--hz-ln2,#e5e5e5);cursor:pointer;gap:8px" data-abrir="' + esc(x.nip) + '"><span style="display:flex;gap:8px;align-items:flex-start;min-width:0"><span>' + x.ic + '</span><span style="min-width:0"><b>' + esc(nombre(x.nip)) + '</b> · ' + esc(x.t) + '<div class="tiny">' + esc(x.s) + '</div></span></span><span class="p ' + x.cls + '" style="white-space:nowrap">Ver</span></div>'; }).join('') + '</div>';
+  }
+  if (window.VIEWS && VIEWS.inicio && !VIEWS.inicio.__cmp) {
+    var _vi = VIEWS.inicio;
+    VIEWS.inicio = function () { var h = _vi.apply(this, arguments); try { var c = cardInicio(); if (c) { var i = h.indexOf('<div class="g21">'); h = i >= 0 ? h.slice(0, i) + c + h.slice(i) : c + h; } } catch (e) { console.warn('compromiso inicio', e); } return h; };
+    VIEWS.inicio.__cmp = 1;
+  }
+
+  /* ---------- Ficha ---------- */
+  function bloqueFicha(nip) {
+    var I = info(nip), a = I.a, h = '';
+    if (a.mod === 'autogestion' && I.ag) return '<div class="card" style="padding:10px 14px;margin-bottom:10px;background:#EEF1F2"><b>🧭 En Autogestión ' + (I.ag.origen === 'eleccion' ? 'porque lo pidió' : 'por bajo desempeño (sin regreso)') + '</b> desde el ' + esc(fc(I.ag.fecha)) + ' · motivo: ' + esc(lista(I.ag.motivos).map(function (m) { return m === 'registro' ? 'falta de compromiso con el registro' : m === 'cumplimiento' ? 'cumplimiento muy bajo' : m; }).join(' y ') || '—') + (I.ag.entendidoEn ? ' · vio su aviso el ' + esc(fc(String(I.ag.entendidoEn).slice(0, 10))) : ' · aún no ve su aviso') + '</div>';
+    if (!esGI(a)) return '';
+    if (I.propuesta) h += '<div class="card" style="border:1.5px solid #F0A39C;background:#FCECEA;margin-bottom:10px"><h3 style="margin:0 0 6px">🧭 Propuesta: pasar a Autogestión por bajo desempeño</h3><span class="p p-red">Falta de compromiso con el registro</span>' +
+      '<ul class="small" style="margin:8px 0 8px 18px;padding:0;line-height:1.5">' + histTxt(I).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + I.E.faltas.map(function (x) { return '<li>' + esc(txtFalta(x)) + '</li>'; }).join('') + txtAvisos(I.E.cur).map(function (x) { return '<li>Aviso: ' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpModal" data-nip="' + esc(nip) + '" data-m="registro">Confirmar paso a Autogestión</button><button class="btn gh" data-act="cmpPosponer" data-nip="' + esc(nip) + '">Todavía no</button></div></div>';
+    if (I.sol) h += '<div class="card" style="border:1.5px solid #F3C46F;background:#FEF3DC;margin-bottom:10px"><h3 style="margin:0 0 6px">🙋 Pidió cambiarse a Autogestión</h3><div class="small">Lo pidió desde su aviso de registro el ' + esc(fc(String(I.sol.en).slice(0, 10))) + '.</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn pri" data-act="cmpModal" data-nip="' + esc(nip) + '" data-o="eleccion">Pasar a Autogestión (lo pidió)</button><button class="btn gh" data-act="cmpPlaticar" data-nip="' + esc(nip) + '">Lo platico primero</button></div></div>';
+    var nv = I.nv, lbl = I.desde ? (I.E.fc ? I.E.fc + (I.E.fc === 1 ? ' falta' : ' faltas') + ' de registro en este periodo' + (nv ? ' · ' + NV[nv][1].replace(' del periodo', '') : '') : 'Sin faltas de registro en este periodo') : 'Sin faltas de registro registradas';
+    var hs = I.E.hist.filter(function (x) { return x.f > 0; }).map(function (x) { return 'periodo del ' + fc(x.desde) + ': ' + x.f; });
+    h += '<div class="row sp" style="gap:8px;margin-bottom:10px;padding:8px 12px;border:1px solid var(--hz-ln,#ddd);border-radius:10px;flex-wrap:wrap"><span class="small">🧭 <b>Compromiso con el registro:</b> ' + esc(lbl) + (I.E.reinc ? ' · <b style="color:#A3221A">reincidente</b>' : '') + (hs.length ? ' · antes: ' + esc(hs.join(', ')) : '') + '</span><button class="btn sm gh" data-act="cmpModal" data-nip="' + esc(nip) + '">Pasar a Autogestión…</button></div>';
+    return h;
+  }
+  if (typeof window.ficha === 'function' && !window.ficha.__cmp) {
+    var _f = window.ficha;
+    ficha = function () { var h = _f.apply(this, arguments); try { var b = bloqueFicha(S.sel); if (b) { var i = h.indexOf('<div class="mtabs">'); h = i >= 0 ? h.slice(0, i) + b + h.slice(i) : h; } } catch (e) { console.warn('compromiso ficha', e); } return h; };
+    ficha.__cmp = 1; window.ficha = ficha;
+  }
+
+  /* ---------- ventana para confirmar ---------- */
+  ACT.cmpModal = function (el) {
+    var nip = el.dataset.nip, I = info(nip), a = I.a, r = (S.res || {})[nip] || {}, ori = el.dataset.o === 'eleccion' ? 'eleccion' : 'liberado', mreg = el.dataset.m === 'registro' || (!el.dataset.m && (I.E.fc > 0 || I.E.hist.some(function (x) { return x.f > 0; })));
+    var li = histTxt(I).concat(I.E.faltas.map(txtFalta)).concat(txtAvisos(I.E.cur).map(function (x) { return 'Aviso: ' + x; }));
+    var h = '<h3 style="margin-top:0">🧭 Pasar a Autogestión · ' + esc(a.nombre || nip) + '</h3>' +
+      '<div class="small" style="margin-bottom:8px">Cumplimiento de la semana: <b>' + (r.s == null ? '—' : r.s + ' %') + '</b> · últimos 30 días: <b>' + (r.m == null ? '—' : r.m + ' %') + '</b></div>' +
+      (li.length ? '<div class="small"><b>Compromiso con el registro</b><ul style="margin:4px 0 10px 18px;padding:0;line-height:1.5">' + li.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '<div class="small muted" style="margin-bottom:10px">Sin faltas de registro registradas.</div>') +
+      '<div class="small"><b>Cómo pasa</b></div><label class="small" style="display:block;margin:4px 0"><input type="radio" name="cmpO" value="liberado"' + (ori === 'liberado' ? ' checked' : '') + '> Por bajo desempeño (definitivo: ya no puede regresar a Gestión Integral)</label>' +
+      '<label class="small" style="display:block;margin:4px 0 10px"><input type="radio" name="cmpO" value="eleccion"' + (ori === 'eleccion' ? ' checked' : '') + '> Lo pidió (puede pedir regresar en su siguiente chequeo)</label>' +
+      '<div class="small"><b>Motivo (bajo desempeño)</b></div><label class="small" style="display:block;margin:4px 0"><input type="checkbox" id="cmpMr"' + (mreg ? ' checked' : '') + '> Falta de compromiso con el registro</label>' +
+      '<label class="small" style="display:block;margin:4px 0 10px"><input type="checkbox" id="cmpMc"> Cumplimiento muy bajo</label>' +
+      '<div class="tiny" style="margin-bottom:10px">Queda en Autogestión desde hoy (' + esc(fc(hoy())) + '). Le sale su aviso en su app con lo que pierde, y en su chequeo cierro su cumplimiento de Gestión Integral hasta hoy y le explico el cambio.</div>' +
+      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpAplicar" data-nip="' + esc(nip) + '">Pasar a Autogestión desde hoy</button><button class="btn gh" data-act="cmpCerrar">Cancelar</button></div>';
+    modal(h, '560px');
+  };
+  ACT.cmpCerrar = function () { try { cerrarModal(); } catch (e) {} };
+  ACT.cmpAplicar = function (el) {
+    var nip = el.dataset.nip, I = info(nip), a = S.A[nip] || {};
+    var oi = document.querySelector('input[name="cmpO"]:checked'), ori = oi ? oi.value : 'liberado';
+    var mot = []; if ((document.getElementById('cmpMr') || {}).checked) mot.push('registro'); if ((document.getElementById('cmpMc') || {}).checked) mot.push('cumplimiento');
+    if (ori === 'liberado' && !mot.length) { aviso('Marca al menos un motivo', 1); return; }
+    if (ori === 'eleccion') mot = ['eleccion'];
+    el.disabled = true;
+    var ts = new Date().toISOString(), f = hoy(), per = I.E.hist.filter(function (x) { return x.f > 0; }).length + (I.E.fc > 0 ? 1 : 0);
+    var resp = {en: ts, nip: nip, antes: {mod: a.mod || null, gestionOrigen: a.gestionOrigen || null, sinRegreso: a.sinRegreso || null, gestionCambio: a.gestionCambio || null, _ag: (a.compromiso || {})._ag || null}};
+    var gc = {en: ts, fecha: f, origen: ori, motivos: mot, por: 'Noé (Coach)', de: a.mod || 'gestion', periodoDesde: I.desde || ''};
+    var ag = {en: ts, fecha: f, origen: ori, motivos: mot, periodos: Math.max(1, per), desde: I.desde || '', faltasPeriodo: I.E.fc};
+    var al = {mod: 'autogestion', gestionOrigen: ori, gestionCambio: gc}; if (ori === 'liberado') al.sinRegreso = true;
+    var w = [function () { return fetch(DB + 'aft/coach/respaldos/ag_' + nip + '_' + ts.replace(/[-:T.Z]/g, '').slice(0, 12) + '.json', {method: 'PUT', body: JSON.stringify(resp)}).then(function (r) { if (!r.ok) throw new Error('respaldo ' + r.status); }); },
+      function () { return patch('aft/alumnos/' + nip, al); }, function () { return patch('aft/alumnos/' + nip + '/compromiso/_ag', ag); }];
+    if (I.desde && I.propuesta) w.push(function () { return patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/propuesta', {estado: 'confirmada', en: ts, fc: I.E.fc}); });
+    if (I.desde && I.sol) w.push(function () { return patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/solicitudAG', {atendidaEn: ts, resultado: ori === 'eleccion' ? 'aplicada' : 'aplicada_bajo_desempeno'}); });
+    w.reduce(function (p, fn) { return p.then(fn); }, Promise.resolve()).then(function () {
+      return get('aft/alumnos/' + nip).then(function (v) {
+        if (!v || v.mod !== 'autogestion' || !(v.compromiso || {})._ag) throw new Error('no se confirmó el cambio');
+        S.A[nip] = Object.assign(S.A[nip] || {}, v); try { cerrarModal(); } catch (e) {}
+        aviso('✓ ' + (a.nombre || nip) + ' ya está en Autogestión desde hoy' + (ori === 'liberado' ? ' (sin regreso)' : '')); pintar();
+      });
+    }).catch(function (e) { el.disabled = false; aviso('No se pudo aplicar: ' + e.message, 1); });
+  };
+  ACT.cmpPosponer = function (el) {
+    var nip = el.dataset.nip, I = info(nip); if (!I.desde) return;
+    var o = {estado: 'pospuesta', en: new Date().toISOString(), fc: I.E.fc};
+    patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/propuesta', o).then(function () { var c = ((S.A[nip] || {}).compromiso || {})[I.desde]; if (c) c.propuesta = o; aviso('Listo: te la vuelvo a proponer si tiene otra falta'); pintar(); }).catch(function (e) { aviso('No se pudo guardar: ' + e.message, 1); });
+  };
+  ACT.cmpPlaticar = function (el) {
+    var nip = el.dataset.nip, I = info(nip); if (!I.desde) return;
+    var o = {atendidaEn: new Date().toISOString(), resultado: 'platicar'};
+    patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/solicitudAG', o).then(function () { var c = ((S.A[nip] || {}).compromiso || {})[I.desde]; if (c && c.solicitudAG) Object.assign(c.solicitudAG, o); aviso('Listo: queda para que lo platiques'); pintar(); }).catch(function (e) { aviso('No se pudo guardar: ' + e.message, 1); });
+  };
+})();
+
 </script>
 </body>
 </html>
