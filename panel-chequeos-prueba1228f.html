@@ -9931,7 +9931,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         if (l && x.lecturas && x.lecturas.whatsapp && JSON.stringify(l.lecturas.whatsapp) !== JSON.stringify(x.lecturas.whatsapp)) { l.lecturas.whatsapp = x.lecturas.whatsapp; cam = true; }
         if (a) Object.keys(x).forEach(function (k) { if (k === 'lecturas' || k === 'actualizado' || /^_/.test(k)) return;
           var nv = x[k];   // CHQ-VIVO-1228: sin textos congelados del estado del chequeo; se conservan los avisos en vivo
-          if (k === 'alertas' && Array.isArray(nv) && window.aftNoEstadoChq1228) nv = nv.filter(window.aftNoEstadoChq1228).concat((a.alertas || []).filter(function (z) { return z && z.nivel === 'info' && !z.fuente && !window.aftNoEstadoChq1228(z); }));
+          if (k === 'alertas' && Array.isArray(nv) && window.aftNoEstadoChq1228) nv = (a.alertas || []).filter(function (z) { return z && z.clave === 'sinreg'; }).concat(nv.filter(window.aftNoEstadoChq1228), (a.alertas || []).filter(function (z) { return z && z.nivel === 'info' && !z.fuente && !window.aftNoEstadoChq1228(z); }));   // FALTANTES-1228
           else if (k === 'hallazgos' && window.aftHallazgosVivos1228) nv = window.aftHallazgosVivos1228(nv);
           if (JSON.stringify(a[k]) !== JSON.stringify(nv)) { a[k] = nv; cam = true; } });
       });
