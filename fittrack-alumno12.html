@@ -3603,7 +3603,7 @@ var _rend=null;
 var _TEND={mejorando:['📈 Mejorando','var(--green)','var(--green-light)'],bien:['✅ Va bien','var(--green)','var(--green-light)'],estable:['➖ Estable','var(--teal-dark)','var(--teal-xlight)'],estancado:['⏸️ Estancado','var(--amber)','var(--amber-light)'],bajando:['📉 Bajando','var(--red)','var(--red-light)'],sindatos:['❔ Faltan datos','var(--red)','var(--red-light)']};
 function _tchip(k){ var x=_TEND[k]; return x?'<span class="rd-t" style="color:'+x[1]+';background:'+x[2]+'">'+t('tend_'+k)+'</span>':''; }
 function rendimientoInit(nip){
-  return db.ref('fittrack_rendimiento/'+nip).once('value').then(function(s){ if(currentAlumno!==nip) return; _rend=s.val()||null; renderRendimiento(); }).catch(function(){});
+  return db.ref('fittrack_rendimiento/'+nip).once('value').then(function(s){ if(currentAlumno!==nip) return; var v=s.val()||null; /* LESION-VIVO-1229: si Mi plan ya armó el cálculo en vivo, solo le agrego la etiqueta de lesión */ if(_rend&&_rend.vivo){ _rend.lesion=(v&&v.lesion)||null; window._lesFb=_rend.lesion; } else { _rend=v; window._lesFb=(v&&v.lesion)||null; } renderRendimiento(); }).catch(function(){});
 }
 function renderRendimiento(){
   var el=document.getElementById('rend-semana'); if(!el) return;
@@ -13644,7 +13644,8 @@ function r240Hoja(){
       var fp = cs.filter(function(s){ return s.cardio.fcProm; }), cFc = fp.length ? Math.round(fp.reduce(function(a, s){ return a + (+s.cardio.fcProm || 0); }, 0) / fp.length) : null;
       var pH = cuatro.reduce(function(a, s){ return a + ((s.pesas && s.pesas.hechas) || 0); }, 0), pE = cuatro.reduce(function(a, s){ return a + ((s.pesas && s.pesas.exigibles) || 0); }, 0);
       var tU = (ult && !ult.cerrada) ? ant : ult, tA = (ult && !ult.cerrada) ? S[S.length - 3] : ant;   /* EN-CURSO-1221 */
-      _rend = {actualizado: ahora, vivo: true,
+      var lesV = (_rend && _rend.lesion) || window._lesFb || null;   /* LESION-VIVO-1229 (Noé 29 dic): el cálculo en vivo conserva la etiqueta 🩹 de lesión */
+      _rend = {actualizado: ahora, vivo: true, lesion: lesV,
         actividad: pp == null ? null : {nivel: niv, pasosProm: pp, pasosSemana: ps, meta: ult && ult.pasos ? ult.pasos.meta : null, siguiente: SIG[niv] || null, tendencia: tend((tU && tU.pasos && tU.pasos.diasConDato) ? Math.round(+tU.pasos.promConDato || 0) : null, tA && tA.pasos && tA.pasos.promConDato)},
         cardio: cE ? {aplica: true, conDatos: cH, total: cE, kcalProm: cK, minProm: cMin, lpmProm: cFc, tendencia: tend(tU && tU.cardio && tU.cardio.hechas, tA && tA.cardio && tA.cardio.hechas)} : {aplica: false},
         fuerza: pE ? {conDatos: pH, total: pE, tendencia: tend(tU && tU.pesas && tU.pesas.tonelaje, tA && tA.pesas && tA.pesas.tonelaje)} : null};
