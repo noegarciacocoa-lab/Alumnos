@@ -6706,10 +6706,10 @@ function chqSetLocal(path, v) { var ks = path.split('/'), o = CHQ.doc; for (var 
 function chqToast(t) { var d = document.createElement('div'); d.className = 'chq-toast'; d.textContent = t; (document.getElementById('chqv') || document.body).appendChild(d); setTimeout(function () { d.remove(); }, 3200); }
 function chqPut(p, v) { return fetch(AFT_DB + p + '.json', {method: 'PUT', body: JSON.stringify(v)}).then(function (r) { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); }); }
 function chqConfirmado(d) { d = d || CHQ.doc || {}; return /^(reportado|revisado|entregado)$/.test(d.estado || ''); }
-/* RETO-VIVO-1220: el chequeo de inicio del reto tiene fecha límite (chequeo.proximo, 29 dic) y recibe tardíos hasta chequeo.tardioHasta (8 ene 2027) */
+/* RETO-VIVO-1220: el chequeo de inicio del reto tiene fecha límite (chequeo.proximo, 29 dic) y recibe tardíos hasta chequeo.tardioHasta (9 ene 2027: RETO-PLAZO-0109, Noé 29 dic 14:48, para todos los que no lo han mandado y los que todavía se inscriban) */
 function chqInicioReto() { return (chqA().chequeo || {}).tipo === 'inicio_reto'; }
-function chqTardioISO() { return String((chqA().chequeo || {}).tardioHasta || '2027-01-08').slice(0, 10); }
-function chqTardioHasta() { var t = (chqA().chequeo || {}).tardioHasta || '2027-01-08'; return new Date(String(t).slice(0, 10) + 'T23:59:59-06:00'); }
+function chqTardioISO() { return String((chqA().chequeo || {}).tardioHasta || '2027-01-09').slice(0, 10); }
+function chqTardioHasta() { var t = (chqA().chequeo || {}).tardioHasta || '2027-01-09'; return new Date(String(t).slice(0, 10) + 'T23:59:59-06:00'); }
 function chqIngreso() { return (chqA().chequeo || {}).tipo === 'ingreso'; }   /* INGRESO-DIRECTO-1220 */
 function chqVencido() { if (chqIngreso()) return false; if (chqInicioReto()) return Date.now() > chqTardioHasta().getTime(); return Date.now() > chqLimite().getTime(); }
 function chqEditable() { return !!CHQ.doc && !chqConfirmado() && !chqVencido() && CHQ.doc.estado !== 'declinado' && Date.now() >= chqAbre().getTime(); }
