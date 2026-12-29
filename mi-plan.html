@@ -7762,8 +7762,11 @@ function cmpCierre() {
     var E = cmpEstado(d, P.desde), C = (AFT.calc || {}).confiabilidad || {}, R = C.repartidos || {}, sem = {};
     (R.dias || []).forEach(function (x) { if (x.diaCaptura >= P.desde && window.AFTF) { var l = AFTF.util.lunes(x.diaCaptura); sem[l] = (sem[l] || 0) + 1; } });
     var masP = (C.masivos || []).length, repP = Object.keys(sem).some(function (l) { return sem[l] >= 2; });
-    var limpio = E.fc === 0 && !masP && !repP, ts = new Date().toISOString(), cur = d[P.desde] = d[P.desde] || {};
-    var w = {cierre: {en: ts, faltas: E.fc, limpio: limpio, masivosPinocho: masP, repartidaPinocho: repP}, meta: {desde: P.desde, hasta: P.hasta || ''}};
+    /* FALTANTES-1228 (Noé 28 dic 13:12 «no se puede premiar a alguien que solo registra en tiempo los pocos días que registra»; 18:33 corregido aquí):
+       «periodo limpio» solo con 95 % o más de sus tareas registradas (las de días pasados sin ningún registro cuentan), además de cero registros de golpe. */
+    var PN = (AFT.calc || {}).pinocho || {}, sinR = +(PN.sinRegistro != null ? PN.sinRegistro : C.sinRegistro) || 0, totR = +(PN.total || C.total) || 0, pctReg = totR ? Math.round(1000 * (totR - sinR) / totR) / 10 : 100;
+    var limpio = E.fc === 0 && !masP && !repP && pctReg >= 95, ts = new Date().toISOString(), cur = d[P.desde] = d[P.desde] || {};
+    var w = {cierre: {en: ts, faltas: E.fc, limpio: limpio, masivosPinocho: masP, repartidaPinocho: repP, sinRegistro: sinR, pctRegistrado: pctReg}, meta: {desde: P.desde, hasta: P.hasta || ''}};
     if (limpio && !(cur.avisos || {}).limpio) { var a = {en: ts, nivel: 'limpio', huboAntes: E.hist.some(function (h) { return h.f > 0; })}; w['avisos/limpio'] = a; cur.avisos = cur.avisos || {}; cur.avisos.limpio = a; }
     cur.cierre = w.cierre; cur.meta = w.meta;
     return aftPatch(cmpRuta() + '/' + P.desde, w).then(function () { cmpPintar(); return limpio; }).catch(function (e) { console.warn('compromiso cierre', e); return null; });
