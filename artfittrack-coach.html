@@ -4890,7 +4890,8 @@ function compMedidas(M) {
   'use strict';
 
   var VERSION = 'FX-1221';            // misma versión de fórmula que el extractor (la salida de extraer() es idéntica)
-  var VERSION_JS = 'FX-1221-js.3';   // js.2: EXTRAS-1219 (entrenos extra suman) · js.3: DIETA-REGLAS-1221 (pre/intra en descanso, post = snack 2, comida libre)
+  var VERSION_JS = 'FX-1221-js.4';   // js.4: RECUPERA-1229 (recuperar pesas con sesión real no se castiga; no suma al masivo)
+     // js.2: EXTRAS-1219 (entrenos extra suman) · js.3: DIETA-REGLAS-1221 (pre/intra en descanso, post = snack 2, comida libre)
 
   // ─────────────────────────────── constantes de las reglas de Noé (idénticas a aft_extraer_chequeo.py) ───────────────────
   var HORA_CORTE = 6;                 // 474: a tiempo hasta las 6:00 locales del día siguiente
@@ -5556,7 +5557,10 @@ function compMedidas(M) {
         var vPesC = pes.seriesProgC > 0 ? Math.min(1, pes.seriesRegC / pes.seriesProgC) : (T(g(r, 'hecho')) ? 1 : 0);   // SERIES-CUMPL-1224
         if (pes.seriesProgC > 0 && !pes.seriesRegC && T(g(r, 'hecho')) && T(g(R, 'migrado'))) vPesC = 1;   // migrado de Harbiz sin el detalle de sus series: cuenta como antes
         pes.valor = pyRound(vPesC, 3);
-        tarea('pesas', a.entreno, r, T(g(r, 'hecho')), { nombre: pes.nombre, valor: pes.valor, seriesProg: pes.seriesProgC, seriesReg: pes.seriesRegC }, true);
+        var aR1229 = or(g(r, 'atrasado'), {}), sI1229 = RL.t(or(g(r, 'inicio'), g(aR1229, 'horaRegistro'))), sF1229 = null;   // RECUPERA-1229: tiempo real de la sesión (inicio → último guardado)
+        [g(aR1229, 'horaUltimo'), g(r, 'editado'), g(r, 'completedDate')].forEach(function (v) { var tv = RL.t(v); if (tv !== null && tv !== undefined && (sF1229 === null || tv > sF1229)) sF1229 = tv; });
+        tarea('pesas', a.entreno, r, T(g(r, 'hecho')), { nombre: pes.nombre, valor: pes.valor, seriesProg: pes.seriesProgC, seriesReg: pes.seriesRegC,
+          sesMin: (sI1229 !== null && sI1229 !== undefined && sF1229 !== null && sF1229 > sI1229) ? rnd((sF1229 - sI1229) / 60000) : null, sesDia: (sI1229 !== null && sI1229 !== undefined) ? diaEfectivo(sI1229) : null }, true);
         if (T(g(r, 'hecho'))) regs.push(tareas[tareas.length - 1]);
       }
       // cardio
@@ -5700,6 +5704,13 @@ function compMedidas(M) {
     var dr = x.diaReal || ((/(\d{4}-\d{2}-\d{2})/.exec(String(x.motivo || '')) || [])[1]) || null;
     return !!dr && dr === diaEfectivo(muroTxt(x.capturado));
   }
+  var SES_REAL_MIN = 15;   // RECUPERA-1229 (Noé 29 dic 16:18–16:31): recuperar pesas (con sesión real ≥ 15 min) o cardio no se castiga aunque vaya en la tanda
+  function recuperaOk1229(x, nVecinos) {
+    if (x.tipo === 'pesas' && x.sesMin !== null && x.sesMin !== undefined)
+      return x.sesMin >= SES_REAL_MIN && x.sesDia === x.diaEfectivo;   // con tiempo de sesión: manda el tiempo real (vaya sola o en la tanda); marcado en un par de minutos = olvido
+    if (x.tipo === 'cardio') return true;   // cardio (Noé 29 dic 16:31, opción B): basta con que diga que lo recupera, aunque vaya en la tanda
+    return !nVecinos;   // pesas sin tiempo de sesión (registros viejos): solo si va sola, como antes (514)
+  }
   function clasificarRegistro(regs, hoy) {
     /* SINHORA-1227 (Noé 27 dic): un registro hecho sin hora de captura (migrado de Harbiz sin su hora) no se puede evaluar:
        queda fuera del Pinocho y de la confiabilidad, ni a favor ni en contra (sin «confiable»). */
@@ -5710,7 +5721,7 @@ function compMedidas(M) {
     tard.forEach(function (x) {   // 514: pesas/cardio atrasado SOLO (sin otro a ≤ 30 min) y sin «olvido» = recuperado
       var t = muroTxt(x.capturado);
       var vecinos = tard.filter(function (y) { return y !== x && Math.abs(muroTxt(y.capturado) - t) <= W; });
-      if ((x.tipo === 'pesas' || x.tipo === 'cardio') && !vecinos.length && mismoDia1227(x)) x.estado = 'recuperada';   // MOTIVO-1227
+      if ((x.tipo === 'pesas' || x.tipo === 'cardio') && mismoDia1227(x) && recuperaOk1229(x, vecinos.length)) x.estado = 'recuperada';   // MOTIVO-1227 + RECUPERA-1229
     });
     tard = tard.filter(function (x) { return x.estado === 'atrasada'; });
     tard = tard.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return cmpStr(a[0].capturado, b[0].capturado) || a[1] - b[1]; })
@@ -6229,7 +6240,7 @@ function compMedidas(M) {
     var o = [];
     (res.dias || []).forEach(function (d) {
       d.tareas.forEach(function (t) {
-        if (t.tipo !== 'agua' && t.hecha && t.diaEfectivo === diaCaptura && t.dia < diaCaptura) o.push(t);
+        if (t.tipo !== 'agua' && t.hecha && t.diaEfectivo === diaCaptura && t.dia < diaCaptura && t.estado !== 'recuperada') o.push(t);   // RECUPERA-1229: pesas/cardio recuperados no suman al masivo
       });
     });
     return o;
