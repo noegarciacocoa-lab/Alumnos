@@ -5781,18 +5781,21 @@ function rvAlAprobar(id){ const v = rvDe(id); if (!docDe(id).reporteVars) rvGuar
    en el último paso del paso 7, el aviso aprobado (motor/textos_aprobados/aviso_chequeo.md, ya con ArtFitTrack) + «✅ Sí, envíalo tú» (queda tu sí y
    Claude lo envía por WhatsApp Web) y «📲 Lo mando yo» (abre WhatsApp con el mensaje escrito a su número) + «✔️ Ya lo envié». */
 const WA_LINK = 'https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html';
+function waAl7(a){ const nip = String(a.nip || ((DATA.lista||[]).find(x => x.id === a.id) || {}).nip || a.id).split(',')[0].trim(); return {nip, al: (window.PANEL_A || {})[nip] || {}}; }
 function waTexto7(a, d){
-  const nip = String(a.nip || ((DATA.lista||[]).find(x => x.id === a.id) || {}).nip || a.id);
-  const al = (window.PANEL_A || {})[nip] || {}, usted = al.trato === 'usted', lg = String(al.idioma || 'es').slice(0, 2);
+  const {nip, al} = waAl7(a);
+  const usted = ((DATA.trato || {})[a.id] || al.trato) === 'usted';
+  let lg = 'es'; try { lg = String((window.idiomaDe ? idiomaDe(a.id, nip) : {}).lang || al.idioma || 'es'); } catch (e) {}
   const m = String(d.feedback || '').match(/^\s*(?:Hola|Hi|Hello)\s+([^.,!\n]+)/i);
-  const nom = (m ? m[1] : String(al.nombre || a.nombre || '').split(' ')[0]).trim();
-  const h = +new Date().toLocaleString('en-US', {timeZone: 'America/Mexico_City', hour: 'numeric', hour12: false}) % 24;
+  const nom = (m ? m[1] : String(a.nombre || al.nombre || '').split(' (')[0].split(' ')[0]).trim();
+  const h = +new Date().toLocaleString('en-US', {timeZone: lg === 'zh_tw' ? 'Asia/Taipei' : 'America/Mexico_City', hour: 'numeric', hour12: false}) % 24;
   if (lg === 'en') return (h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening') + ', ' + nom + '!\nYour program is loaded and your check-in is already in ArtFitTrack, under "My check-ins"; your full feedback is there.\n👉 ' + WA_LINK + '\n🔑 Your NIP: ' + nip;
+  if (lg === 'zh_tw') return (h < 12 ? '早安' : h < 18 ? '午安' : '晚安') + '，' + nom + '！\n妳的課表已經上傳好了，這次的檢查也已經在 ArtFitTrack 的「Mis chequeos」裡；完整的回饋都在那裡。\n👉 ' + WA_LINK + '\n🔑 妳的 NIP：' + nip;
   const sal = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
   return sal + ', ' + nom + '!\n' + (usted ? 'Ya está cargada su programación y su chequeo ya está en ArtFitTrack, en «Mis chequeos»; ahí tiene su feedback completo.\n👉 ' + WA_LINK + '\n🔑 Su NIP: ' : 'Ya está cargada tu programación y tu chequeo ya está en ArtFitTrack, en «Mis chequeos»; ahí tienes tu feedback completo.\n👉 ' + WA_LINK + '\n🔑 Tu NIP: ') + nip;
 }
-function waTel7(a){ const nip = String(a.nip || ((DATA.lista||[]).find(x => x.id === a.id) || {}).nip || a.id), al = (window.PANEL_A || {})[nip] || {};
-  return String((al.perfil || {}).telefono || al.telefono || al.whatsapp || '').replace(/\D/g, ''); }
+function waTel7(a){ const {al} = waAl7(a), p = al.perfil || {}; const t = String(p.telefono || p.tel || al.tel || al.telefono || '').replace(/\D/g, ''); if (!t) return '';
+  return t.length > 10 ? t : String(p.prefijo || '+52').replace(/\D/g, '') + t; }
 function waCaja7(a, d){
   const w = d.avisoWA || {}, tx = w.texto || waTexto7(a, d);
   if (w.si) return `<div class="wa7" style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(37,211,102,.12)"><b>✅ Diste el sí al aviso</b> <span class="muted" style="font-size:12px">${esc(fHoraMx ? fHoraMx(w.en) : (w.en || ''))}</span><div style="font-size:12.5px;margin-top:4px">Lo estoy enviando por WhatsApp Web; aquí se marca enviado con la hora.</div></div>`;
