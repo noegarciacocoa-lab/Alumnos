@@ -14301,5 +14301,24 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
   };
 })();
 </script>
+<script id="pa-ir-1228">
+/* PA-IR-1228 (Noé 28 dic 20:53 «Sí»): «Ir a mi plan de acción» abre DIRECTO el chequeo con el apartado 📋 Tu plan de acción (recuadros + «Enviar mi plan»).
+   Desde CHQ-MADRE-1220 «Mis chequeos» abre la vista de Mi plan y el reporte (donde vive #pa390) solo sale con __chqViejo; sin esto el botón dejaba a la
+   alumna en «Enviar chequeo». Además cierra «Tienes novedades» para que no se le encime. */
+(function(){
+  if (typeof pa390Ir !== 'function') return;
+  var _o = pa390Ir;
+  pa390Ir = function(){
+    try { var nm = document.getElementById('nov-modal'); if (nm) { nm.classList.remove('on','show','open'); nm.style.display = 'none'; } } catch(e) {}
+    window.__chqViejo = 1;
+    try { return _o.apply(this, arguments); }
+    finally {
+      setTimeout(function(){ window.__chqViejo = 0; var nm = document.getElementById('nov-modal'); if (nm) nm.style.display = ''; }, 600);
+      /* mientras llena su plan no se le encima la pregunta semanal de extras (#fx-ov) ni otra ventana de abajo (.f1-ov) */
+      var n = 0, iv = setInterval(function(){ if (++n > 20 || !window._pa390Llenando) { clearInterval(iv); return; } document.querySelectorAll('.f1-ov.on').forEach(function(o){ o.classList.remove('on'); }); }, 400);
+    }
+  };
+})();
+</script>
 </body>
 </html>
