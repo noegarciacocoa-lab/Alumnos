@@ -4382,7 +4382,7 @@ DATA.lista.forEach(x => est[x.id] = {});
 const docDe = id => { const d = est[id] || (est[id] = {}); if (d.pago === undefined && (window.PANEL_PAGO_AFT || {})[id]) d.pago = true; return d; };   // PANEL-AFT: pago registrado en Mis chequeos
 const salio = x => { const d = docDe(x.id); return !!d.situacion && !((d.incluir ?? x.incluir_sugerido) !== false && d.pago); };
 const esAg336 = x => /autogesti/i.test(((perfDe(x.id)||{}).alumno||{}).gestion||'') || ((window.PANEL_MOD || {})[x.id] === 'autogestion');   // PANEL-AFT: modalidad de aft/alumnos   // regla 336 (Noé 30 oct 15:11): autogestión = sin reporte ArtFitTrack en el chequeo
-const yaEnviado = x => !!x && (docDe(x.id).estado === 'enviado');   // Noé 27 oct 13:07: el que ya quedó listo (enviado) solo aparece en el paso 7
+const yaEnviado = x => !!x && (docDe(x.id).estado === 'enviado' || (docDe(x.id).envio || {}).estado === 'ok');   /* CIERRE7-1228: misma regla que «Sesión completa» (envio ok = ya está en ArtFitTrack) */   // Noé 27 oct 13:07: el que ya quedó listo (enviado) solo aparece en el paso 7
 const incluido = x => !salio(x) && (docDe(x.id).incluir ?? x.incluir_sugerido) !== false;
 const periodoDe = x => { const d = docDe(x.id).periodo || {}; return { desde: d.desde || x.propuesta.desde, hasta: d.hasta || x.propuesta.hasta, autorizado: !!d.autorizado,
   editado: !!(d.desde && d.desde !== x.propuesta.desde) || !!(d.hasta && d.hasta !== x.propuesta.hasta) }; };
@@ -5777,6 +5777,36 @@ document.addEventListener('toggle', e => { const b = e.target; if (!(b.matches &
 function rvAlAprobar(id){ const v = rvDe(id); if (!docDe(id).reporteVars) rvGuardaUltima(v, id); return {reporteVars: v}; }
 
 // Noé 24 oct 14:35: avance en tiempo real del paso 7 (como en la evaluación inicial). Lee doc.planeacion, doc.envio y doc.carga7 = {paso, harbiz{ok,det,en,progreso{hechos,total,que}}, verificacion{ok,det,en}, fittrack{ok,det,en}, whatsapp{ok,det,en}, error, actualizado}.
+/* WA-SI-1228 (Noé 28 dic 18:46 «No me has puesto un Sí para confirmar el mensaje de WhatsApp… estaría perfecto»; «Los dos botones»):
+   en el último paso del paso 7, el aviso aprobado (motor/textos_aprobados/aviso_chequeo.md, ya con ArtFitTrack) + «✅ Sí, envíalo tú» (queda tu sí y
+   Claude lo envía por WhatsApp Web) y «📲 Lo mando yo» (abre WhatsApp con el mensaje escrito a su número) + «✔️ Ya lo envié». */
+const WA_LINK = 'https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html';
+function waAl7(a){ const nip = String(a.nip || ((DATA.lista||[]).find(x => x.id === a.id) || {}).nip || a.id).split(',')[0].trim(); return {nip, al: (window.PANEL_A || {})[nip] || {}}; }
+function waTexto7(a, d){
+  const {nip, al} = waAl7(a);
+  const usted = ((DATA.trato || {})[a.id] || al.trato) === 'usted';
+  let lg = 'es'; try { lg = String((window.idiomaDe ? idiomaDe(a.id, nip) : {}).lang || al.idioma || 'es'); } catch (e) {}
+  const m = String(d.feedback || '').match(/^\s*(?:Hola|Hi|Hello)\s+([^.,!\n]+)/i);
+  const nom = (m ? m[1] : String(a.nombre || al.nombre || '').split(' (')[0].split(' ')[0]).trim();
+  const h = +new Date().toLocaleString('en-US', {timeZone: lg === 'zh_tw' ? 'Asia/Taipei' : 'America/Mexico_City', hour: 'numeric', hour12: false}) % 24;
+  if (lg === 'en') return (h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening') + ', ' + nom + '!\nYour program is loaded and your check-in is already in ArtFitTrack, under "My check-ins"; your full feedback is there.\n👉 ' + WA_LINK + '\n🔑 Your NIP: ' + nip;
+  if (lg === 'zh_tw') return (h < 12 ? '早安' : h < 18 ? '午安' : '晚安') + '，' + nom + '！\n妳的課表已經上傳好了，這次的檢查也已經在 ArtFitTrack 的「Mis chequeos」裡；完整的回饋都在那裡。\n👉 ' + WA_LINK + '\n🔑 妳的 NIP：' + nip;
+  const sal = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+  return sal + ', ' + nom + '!\n' + (usted ? 'Ya está cargada su programación y su chequeo ya está en ArtFitTrack, en «Mis chequeos»; ahí tiene su feedback completo.\n👉 ' + WA_LINK + '\n🔑 Su NIP: ' : 'Ya está cargada tu programación y tu chequeo ya está en ArtFitTrack, en «Mis chequeos»; ahí tienes tu feedback completo.\n👉 ' + WA_LINK + '\n🔑 Tu NIP: ') + nip;
+}
+function waTel7(a){ const {al} = waAl7(a), p = al.perfil || {}; const t = String(p.telefono || p.tel || al.tel || al.telefono || '').replace(/\D/g, ''); if (!t) return '';
+  return t.length > 10 ? t : String(p.prefijo || '+52').replace(/\D/g, '') + t; }
+function waCaja7(a, d){
+  const w = d.avisoWA || {}, tx = w.texto || waTexto7(a, d);
+  if (w.si) return `<div class="wa7" style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(37,211,102,.12)"><b>✅ Diste el sí al aviso</b> <span class="muted" style="font-size:12px">${esc(fHoraMx ? fHoraMx(w.en) : (w.en || ''))}</span><div style="font-size:12.5px;margin-top:4px">Lo estoy enviando por WhatsApp Web; aquí se marca enviado con la hora.</div></div>`;
+  const tel = waTel7(a);
+  return `<div class="wa7" style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid rgba(37,211,102,.5)"><b style="font-size:13.5px">📲 Aviso de WhatsApp para ${esc(String(a.nombre || '').split(' ')[0])}</b><div class="muted" style="font-size:12px;margin:2px 0 6px">Solo este aviso: el feedback ya está en su app, en «Mis chequeos». Puedes editarlo antes de darle sí.</div><textarea data-watx="${a.id}" rows="6" style="width:100%;font-size:13px;border-radius:8px;padding:8px">${esc(tx)}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-wasi="${a.id}">✅ Sí, envíalo tú</button><button class="btn sec" data-wayo="${a.id}" ${tel ? '' : 'disabled title="No tengo su número"'}>📲 Lo mando yo</button>${w.yo ? `<button class="btn sec" data-waok="${a.id}">✔️ Ya lo envié</button>` : ''}</div></div>`;
+}
+function waMarcaEnviado7(id, quien){
+  const d = docDe(id), en = new Date().toISOString(), c = Object.assign({}, d.carga7 || {});
+  c.whatsapp = {ok: true, en, det: 'Aviso enviado por ' + quien}; c.r328_whatsapp = {ok: true, en, det: 'Solo el aviso aprobado (sin feedback)'}; c.actualizado = en;
+  return guardar(id, {carga7: c, envio: Object.assign({}, d.envio || {}, {whatsapp: 'enviado', whatsappEn: en, whatsappPor: quien}), avisoWA: Object.assign({}, d.avisoWA || {}, {enviado: true, enviadoEn: en})});
+}
 function caja7(a){ const d = docDe(a.id), pl = d.planeacion || {}, en = d.envio || {}, c = d.carga7 || {};
   if (!pl.estado && !c.paso && en.estado !== 'ok') return '';
   const H = s => { if (!s) return ''; const t = new Date(s); return isNaN(t) ? '' : t.toLocaleTimeString('es-MX', {timeZone:'America/Mexico_City', hour:'2-digit', minute:'2-digit', hour12:false}); };
@@ -5817,7 +5847,7 @@ function caja7(a){ const d = docDe(a.id), pl = d.planeacion || {}, en = d.envio 
   const tit = cur >= P.length ? '✅ Listo' : err ? '⚠️ Detenido · requiere tu atención' : P[cur].k === 'revision' ? '👆 Cambia su estatus de revisión en Coach · después sale el aviso' : P[cur].k === 'whatsapp' ? ((d.avisoWA && d.avisoWA.pausa) ? '⏸ Aviso de WhatsApp en pausa · espera tu decisión' : ((d.avisoWA && d.avisoWA.si) ? '🚀 Enviando el aviso de WhatsApp' : '⏸ Aviso de WhatsApp · espera tu confirmación (regla 348)')) : '🚀 Carga en proceso';
   const au = (E8.auditoria && E8.auditoria.checks) || [];
   const tabla361 = au.length ? `<details class="more" ${au.some(x => !x.ok) ? 'open' : ''}><summary>🔎 Auditoría como lo ve el alumno (regla 361): ${au.filter(x => x.ok).length} de ${au.length} ✅</summary><table style="width:100%;font-size:12.5px;border-collapse:collapse">${au.map(x => `<tr><td style="padding:2px 6px">${x.ok ? '✅' : '❌'}</td><td style="padding:2px 6px">${esc(x.k)}</td><td style="padding:2px 6px;color:var(--muted)">${x.ok ? '' : esc(x.det || '')}</td></tr>`).join('')}</table></details>` : '';
-  return `<div class="pg ${cur >= P.length ? 'pgs-fin' : err ? 'pgs-err' : 'pgs-cur'}" style="width:100%" aria-live="polite"><div class="pg-top"><b class="pg-tit">${tit}</b><span class="pg-pct">${pct}%</span></div><div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><ol class="pg-list">${li}</ol>${tabla361}${(en.whatsapp === 'enviado' || en.estado === 'ok') && vistos354(a.id) ? `<div class="pg-upd" style="font-size:12.5px">📲 En su ArtFitTrack: ${vistos354(a.id)}</div>` : ''}${(en.whatsapp === 'enviado' || en.estado === 'ok') && nutri391(a.id) ? `<div class="pg-upd" style="font-size:12.5px">🥗 Nutrición: ${nutri391(a.id)}</div>` : ''}${c.actualizado ? `<div class="pg-upd">Última actualización: ${H(c.actualizado)}</div>` : ''}</div>`; }
+  return `<div class="pg ${cur >= P.length ? 'pgs-fin' : err ? 'pgs-err' : 'pgs-cur'}" style="width:100%" aria-live="polite"><div class="pg-top"><b class="pg-tit">${tit}</b><span class="pg-pct">${pct}%</span></div><div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><ol class="pg-list">${li}</ol>${tabla361}${(cur < P.length && P[cur].k === 'whatsapp' && en.whatsapp !== 'enviado') ? waCaja7(a, d) : ''}${(en.whatsapp === 'enviado' || en.estado === 'ok') && vistos354(a.id) ? `<div class="pg-upd" style="font-size:12.5px">📲 En su ArtFitTrack: ${vistos354(a.id)}</div>` : ''}${(en.whatsapp === 'enviado' || en.estado === 'ok') && nutri391(a.id) ? `<div class="pg-upd" style="font-size:12.5px">🥗 Nutrición: ${nutri391(a.id)}</div>` : ''}${c.actualizado ? `<div class="pg-upd">Última actualización: ${H(c.actualizado)}</div>` : ''}</div>`; }
 function chip7(a){ const d = docDe(a.id), pl = d.planeacion || {}, en = d.envio || {}, c = d.carga7 || {};
   if (!pl.estado && !c.paso) return '';
   if (c.error) return '<span class="pg-chip err">⚠️ requiere tu atención</span>';
@@ -5904,6 +5934,14 @@ function pintaPaso7(){
     const en = new Date().toISOString(); b.dataset.ids.split(',').filter(Boolean).forEach(id => guardar(id, Object.assign({planeacion:{estado:'confirmada', en}}, rvAlAprobar(id)))); (window.avisarClaude && window.avisarClaude('PLANEACION_APROBADA', b.dataset.ids, '')); pintaPaso7(); });
   el.querySelectorAll('[data-d7ab]').forEach(dt => dt.addEventListener('toggle', () => { if (dt.open) { store.set('d7abierto', dt.dataset.d7ab); el.querySelectorAll('[data-d7ab]').forEach(o => { if (o !== dt) o.open = false; }); } else if (store.get('d7abierto', null) === dt.dataset.d7ab) store.set('d7abierto', null); }));
   el.querySelectorAll('[data-cf7]').forEach(b => b.onclick = () => ((window.avisarClaude && window.avisarClaude('PLANEACION_APROBADA', b.dataset.cf7, ((DATA.alumnos||[]).find(x=>x.id===b.dataset.cf7)||{}).nombre)), guardar(b.dataset.cf7, Object.assign({planeacion:{estado:'confirmada', en:new Date().toISOString()}}, rvAlAprobar(b.dataset.cf7)))));
+  /* WA-SI-1228 */
+  el.querySelectorAll('[data-wasi]').forEach(b => b.onclick = () => { const id = b.dataset.wasi, ta = el.querySelector('[data-watx="' + id + '"]'), a = (DATA.alumnos||[]).find(x => x.id === id) || {};
+    if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '⚠️ Toca otra vez para confirmar el envío'; setTimeout(() => { if (b.isConnected) { b.dataset.conf = ''; b.textContent = '✅ Sí, envíalo tú'; } }, 6000); return; }
+    guardar(id, {avisoWA: Object.assign({}, docDe(id).avisoWA || {}, {si: true, en: new Date().toISOString(), por: 'Noé (Panel)', texto: ta ? ta.value : waTexto7(a, docDe(id))})}); (window.avisarClaude && window.avisarClaude('AVISO_WA_SI', id, a.nombre)); pintaPaso7(); });
+  el.querySelectorAll('[data-wayo]').forEach(b => b.onclick = () => { const id = b.dataset.wayo, ta = el.querySelector('[data-watx="' + id + '"]'), a = (DATA.alumnos||[]).find(x => x.id === id) || {}, tx = ta ? ta.value : waTexto7(a, docDe(id)), tel = waTel7(a);
+    if (tel) window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(tx), '_blank');
+    guardar(id, {avisoWA: Object.assign({}, docDe(id).avisoWA || {}, {yo: true, yoEn: new Date().toISOString(), texto: tx})}); pintaPaso7(); });
+  el.querySelectorAll('[data-waok]').forEach(b => b.onclick = () => { waMarcaEnviado7(b.dataset.waok, 'Noé'); pintaPaso7(); });
   el.querySelectorAll('[data-rg7]').forEach(b => b.onclick = () => { const id=b.dataset.rg7; store.set('estado:'+(DATA.fecha||'')+':'+id,'revisado'); guardar(id, {estado:'revisado'}); irA(6); });
   // regla 278
   el.querySelectorAll('[data-idi7]').forEach(s => s.onchange = () => guardarIdioma(s.dataset.idi7, s.value));
