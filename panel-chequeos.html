@@ -2007,6 +2007,9 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
   /* quién entra a la sesión de la semana (misma regla que el Manager › Panel, PANEL-EN-MANAGER-1219 pnlFechaChq) */
   function fechaChq(nip, a, CHQ, L, D) {
     var c = a.chequeo || {}, p = c.proximo, d = c.periodo && typeof c.periodo === 'object' ? c.periodo.desde : null;
+    /* CHQ-FECHA-PASO7-1228 (Noé 28 dic 18:04 «corrígelo»): después del paso 7, chequeo.periodo.desde es el INICIO del plan nuevo (no la fecha del chequeo);
+       si cae dentro de la ventana de la sesión, el Panel movía al alumno a «Chequeo <inicio del plan>» y recalculaba su periodo con esa fecha. */
+    if (d && /paso 7/i.test(String(c.fuente || ''))) d = null;
     if (p && p >= L && p <= D) return p;
     if (d && d >= L && d <= sumaD(D, 1)) return d > D ? D : d;
     /* CHQ-LISTA-PAUSA-EXT-1227 (Noé 27 dic: «que aquellos que soliciten pausa o extensión no aparezcan en esa lista»): el documento del chequeo
