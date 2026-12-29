@@ -6874,7 +6874,10 @@ function chqEnviar() {
    DATOS-RETO-1222 (Noé 22 dic): correo y WhatsApp también se piden aquí, OBLIGATORIOS (prellenados si ya los tengo) y se guardan en
    perfil.correo / perfil.telefono (donde los tienen todos los alumnos). Menor de 18: nombre del papá, mamá o tutor y su autorización, igual que el test de ingreso. ───────── */
 var CHQ_PARQ = ['¿Un médico te ha dicho que tienes un problema del corazón?', '¿Sientes dolor en el pecho al hacer actividad física?', '¿Te has mareado o desmayado en el último mes?', '¿Tienes un problema de huesos o articulaciones que empeore con el ejercicio?', '¿Tomas medicamento para la presión o el corazón?', '¿Conoces otra razón para no hacer ejercicio?', '¿Estás embarazada o en los primeros 6 meses después del parto?'];
-function chqDatosPend() { var a = (window.AFT && AFT.alumno) || {}; return a.datosCuentaPendiente === true && !a.datosCuentaEn; }
+/* NAC-AUTO-1228 (Noé 28 dic 19:09–19:11 «asegurarte de que te proporcionen ese dato», «Sí, hazlo automático»): además de la marca de alta,
+   cualquier alumno sin fecha de nacimiento válida empieza su chequeo con «Primero: tus datos» y no puede seguir hasta llenarla. */
+function chqNacOk(a) { var p = (a && a.perfil) || {}, v = String((a && (a.nacimiento || a.fechaNacimiento)) || p.nacimiento || p.fechaNacimiento || ''); return /^(19|20)\d\d-[01]\d-[0-3]\d/.test(v); }
+function chqDatosPend() { var a = (window.AFT && AFT.alumno) || {}; if (!a || !(a.nombre || a.estado)) return false; return (a.datosCuentaPendiente === true && !a.datosCuentaEn) || !chqNacOk(a); }
 function chqDIni() { var a = (window.AFT && AFT.alumno) || {}; if (!CHQ.datos) CHQ.datos = {nom: a.nombre || '', nac: a.nacimiento || '', sexo: a.sexo || '', trato: a.trato === 'usted' ? 'usted' : 'tu', parq: CHQ_PARQ.map(function () { return null; }), av: false, sa: false, mail: String(((a.perfil || {}).correo) || ((a.perfil || {}).email) || ''), wa: String(((a.perfil || {}).telefono) || ''), tutor: String(((a.tutor || {}).nombre) || ''), tu: false}; return CHQ.datos; }
 function chqDEdad(nac) { var t = nac ? Date.parse(nac + 'T12:00:00') : NaN; return isNaN(t) ? null : (Date.now() - t) / 31557600000; }
 function chqDMenor(D) { var e = chqDEdad(D.nac); return e !== null && e >= 12 && e < 18; }
