@@ -13642,7 +13642,8 @@ function chqvSeccion(nip) {
     var b = 'fittrack_ingreso/_inscripciones/' + nip + '/';
     return P[nip] = Promise.all([get(b + 'pago').catch(function () { return null }), get(b + 'ref').catch(function () { return null }), get(b + 'datos').catch(function () { return null })]).then(function (r) {
       var pg = r[0] || {}, d = r[2] || {}, A = (S.A && S.A[nip]) || {};
-      C[nip] = { pg: pg, ref: pg.ref || r[1] || (A.ingreso || {}).ref || '', ins: !!(r[0] || r[1]), nombre: A.nombre || ((d.nombres || d.nombre || '') + ' ' + (d.apellidos || '')).trim() || ('NIP ' + nip) };
+      C[nip] = { pg: pg, ref: pg.ref || r[1] || (A.ingreso || {}).ref || '', ins: !!(r[0] || r[1]), nombre: A.nombre || ((d.nombres || d.nombre || '') + ' ' + (d.apellidos || '')).trim() || ('NIP ' + nip),
+        tel: (A.perfil || {}).telefono || d.whatsapp || '', sexo: A.sexo || (A.perfil || {}).genero || d.sexo || '', trato: A.trato || '', idioma: A.idioma || '', pila: String(d.nombres || A.nombre || '').trim().split(/\s+/)[0] || '' };   // BIENVENIDA-1229
       delete P[nip]; return C[nip];
     });
   }
@@ -13650,7 +13651,7 @@ function chqvSeccion(nip) {
     if (!d.ins) return '';
     var est = String(d.pg.estado || ''), conf = /confirm|pagad|paid/i.test(est), comp = d.ref && (/comprobante/.test(est) || !!d.pg.comprobante || d.pg.metodo === 'tr' || d.pg.metodo === 'remitly');
     return (comp ? '<button class="btn sm gh" data-ingcomp="' + esc(nip) + '">📎 Ver comprobante</button>' : '') +
-      (conf ? '<span class="p p-ok">✓ Pago confirmado</span>' : (est && est !== 'sin_aviso' && est !== 'pendiente' ? '<button class="btn sm" data-ingconf="' + esc(nip) + '">✓ Confirmar pago</button>' : ''));
+      (conf ? '<span class="p p-ok">✓ Pago confirmado</span><button class="btn sm gh" data-ingbien="' + esc(nip) + '">💬 Mensaje de bienvenida</button>' : (est && est !== 'sin_aviso' && est !== 'pendiente' ? '<button class="btn sm" data-ingconf="' + esc(nip) + '">✓ Confirmar pago</button>' : ''));
   }
   function inyecta() {
     document.querySelectorAll('[data-ingok],[data-act="ingEnl"]').forEach(function (b) {
@@ -13688,6 +13689,30 @@ function chqvSeccion(nip) {
         '<div class="row" style="gap:8px"><button class="btn pri" data-ingconfsi="' + esc(nip) + '">Sí, ya me llegó</button>' + (d.ref ? '<button class="btn gh" data-ingcomp="' + esc(nip) + '">📎 Ver comprobante</button>' : '') + '</div>', '520px');
     });
   }
+  /* BIENVENIDA-1229 (Noé 29 dic 17:34–17:40 «así ármalo como lo propones»): al confirmar el pago sale el mensaje de bienvenida para WhatsApp
+     (su liga de ArtFitTrack y su NIP, con la redacción de Noé del mensaje de Crystell), con «Copiar» y «Abrir WhatsApp» a su número.
+     También se puede volver a abrir con «💬 Mensaje de bienvenida» junto a «✓ Pago confirmado». */
+  function bienvenidaTxt(nip, d) {
+    var app = 'https://noegarciacocoa-lab.github.io/Alumnos/mi-plan.html?nip=' + nip, h = /^(h|hombre|masc|male)/i.test(String(d.sexo || '').trim()),
+      us = d.trato === 'usted', en = /^en/i.test(String(d.idioma || '')), tarjeta = /st|stripe|tarjeta/i.test(String((d.pg || {}).metodo || '')), n = d.pila || String(d.nombre || '').split(' ')[0];
+    if (en) return 'Welcome to the team, ' + n + '! ' + (tarjeta ? 'I received your payment' : 'I received your receipt') + ', thank you. Your ArtFitTrack account is ready.\n\n' +
+      'Log in here: ' + app + '\nYour PIN: ' + nip + '\n\nIn «My check-ins» fill out your registration:\n1. Your form (there you choose the Monday you want to start).\n2. Your weight and measurements.\n3. Your 4 photos.\n' +
+      'Measurements and photos, preferably on an empty stomach.\n\nAs soon as you complete it, I\'ll put together your plan and let you know here.\nI\'ll add you to the WhatsApp group where I share general information.\nAny questions, just message me 💪';
+    if (us) return '¡' + (h ? 'Bienvenido' : 'Bienvenida') + ' al team, ' + n + '! ' + (tarjeta ? 'Recibí su pago' : 'Recibí su comprobante') + ', gracias. Ya está lista su cuenta en ArtFitTrack.\n\n' +
+      'Entre aquí: ' + app + '\nSu NIP: ' + nip + '\n\nEn «Mis chequeos» llene su registro:\n1. Su formulario (ahí elige el lunes en que quiere empezar).\n2. Su peso y medidas.\n3. Sus 4 fotos.\n' +
+      'Las medidas y las fotos, de preferencia en ayunas.\n\nEn cuanto lo complete armo su plan y le aviso por aquí.\nEnseguida ' + (h ? 'lo' : 'la') + ' voy a agregar al grupo de WhatsApp donde les comparto información general.\nCualquier duda me escribe 💪';
+    return '¡' + (h ? 'Bienvenido' : 'Bienvenida') + ' al team, ' + n + '! ' + (tarjeta ? 'Recibí tu pago' : 'Recibí tu comprobante') + ', gracias. Ya está lista tu cuenta en ArtFitTrack.\n\n' +
+      'Entra aquí: ' + app + '\nTu NIP: ' + nip + '\n\nEn «Mis chequeos» llena tu registro:\n1. Tu formulario (ahí eliges el lunes en que quieres empezar).\n2. Tu peso y medidas.\n3. Tus 4 fotos.\n' +
+      'Las medidas y las fotos, de preferencia en ayunas.\n\nEn cuanto lo completes armo tu plan y te aviso por aquí.\nEnseguida te voy a agregar al grupo de WhatsApp donde les comparto información general.\nCualquier duda me escribes 💪';
+  }
+  function bienvenida(nip, d, recien) {
+    var txt = bienvenidaTxt(nip, d), tel = String(d.tel || '').replace(/\D/g, ''), otroIdi = d.idioma && !/^(es|en)/i.test(d.idioma);
+    modal('<h3>' + (recien ? '✓ Pago de ' + esc(d.nombre) + ' confirmado' : '💬 Mensaje de bienvenida · ' + esc(d.nombre)) + '</h3>' +
+      '<div class="tiny" style="margin-bottom:8px">Mándale su liga y su NIP por WhatsApp' + (tel ? ' (termina en ' + esc(tel.slice(-4)) + ')' : ' (no tengo su número: cópialo y pégalo en su chat)') + '. Puedes cambiar el texto antes.' + (otroIdi ? ' Su idioma es «' + esc(d.idioma) + '»: el mensaje va en español.' : '') + '</div>' +
+      '<textarea id="ingBienTxt" style="width:100%;min-height:260px;font:inherit;font-size:14px;line-height:1.4;padding:10px;border-radius:10px;border:1px solid var(--bd,#E3EAED);box-sizing:border-box">' + esc(txt) + '</textarea>' +
+      '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ingbiencp="1">📋 Copiar mensaje</button>' +
+      (tel ? '<button class="btn" data-ingbienwa="' + esc(tel) + '">📲 Abrir WhatsApp</button>' : '') + '</div>', '560px');
+  }
   function confirma(nip, el) {
     if (el) { el.disabled = true; el.textContent = 'Guardando…'; }
     var t = ahora(), d0;
@@ -13709,11 +13734,18 @@ function chqvSeccion(nip) {
       if (C[nip]) C[nip].pg = Object.assign({}, C[nip].pg, { estado: 'confirmado', confirmadoEn: t });
       if (S.A && S.A[nip]) { S.A[nip].pago = Object.assign({}, S.A[nip].pago || {}, { estado: 'confirmado', pagado: true, confirmadoEn: t }); }
       cerrarModal(); aviso('✓ Pago de ' + d0.nombre + ' confirmado'); refresca(nip);
+      try { bienvenida(nip, C[nip] || d0, true); } catch (e3) {}   // BIENVENIDA-1229
       try { pintar(); } catch (e2) {}
     }).catch(function (e) { if (el) { el.disabled = false; el.textContent = 'Sí, ya me llegó'; } aviso('No se pudo confirmar: ' + e.message, 1); });
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-ingcomp]'), b = e.target.closest && e.target.closest('[data-ingconf]'), s = e.target.closest && e.target.closest('[data-ingconfsi]');
+    var bv = e.target.closest && e.target.closest('[data-ingbien]'), bc = e.target.closest && e.target.closest('[data-ingbiencp]'), bw = e.target.closest && e.target.closest('[data-ingbienwa]');   // BIENVENIDA-1229
+    if (bv || bc || bw) { e.preventDefault(); e.stopPropagation(); var ta = document.getElementById('ingBienTxt'), tx = ta ? ta.value : '';
+      if (bv) { var nb = bv.getAttribute('data-ingbien'); datos(nb, true).then(function (d) { bienvenida(nb, d, false); }).catch(function (er) { aviso('No se pudo armar el mensaje: ' + er.message, 1); }); }
+      else if (bc) { try { navigator.clipboard.writeText(tx).then(function () { aviso('📋 Mensaje copiado'); }, function () { if (ta) { ta.select(); document.execCommand('copy'); aviso('📋 Mensaje copiado'); } }); } catch (er) { if (ta) { ta.select(); document.execCommand('copy'); aviso('📋 Mensaje copiado'); } } }
+      else if (bw) window.open('https://wa.me/' + bw.getAttribute('data-ingbienwa') + '?text=' + encodeURIComponent(tx), '_blank', 'noopener');
+      return; }
     if (!a && !b && !s) return;
     e.preventDefault(); e.stopPropagation();
     if (s) confirma(s.getAttribute('data-ingconfsi'), s); else if (b) pregunta(b.getAttribute('data-ingconf')); else verComp(a.getAttribute('data-ingcomp'));

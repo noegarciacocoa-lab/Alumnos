@@ -10264,10 +10264,14 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       Object.keys(V.A || {}).sort().forEach(function (k) { var a = V.A[k] || {}, c = a.chequeo || {}, pr = c.periodo && typeof c.periodo === 'object' ? c.periodo : {};
         o.push(k + ':' + [a.estado, a.mod, a.nombre, a.trato, c.proximo, pr.desde, pr.hasta, JSON.stringify(a.pagos || null), JSON.stringify(a.pago || null)].join('|')); });
       Object.keys(V.CHQ || {}).sort().forEach(function (n) { Object.keys(V.CHQ[n] || {}).sort().forEach(function (f) { var c = V.CHQ[n][f] || {};
-        o.push(n + '/' + f + ':' + [c.estado, c.confirmadoEn, c.actualizado, JSON.stringify(c.completo || null), (c.pago || {}).estado, Object.keys(c.fotos || {}).join(','), (c.formulario || {}).completo, (c.medidas || {}).completo, JSON.stringify(((c.videos || {}).reto) || null)].join('|')); }); });
+        o.push(n + '/' + f + ':' + [c.estado, c.confirmadoEn, JSON.stringify(c.completo || null), (c.pago || {}).estado, Object.keys(c.fotos || {}).join(','), (c.formulario || {}).completo, (c.medidas || {}).completo, JSON.stringify(((c.videos || {}).reto) || null)].join('|')); }); });
       return o.join('\n');
     }
     V.firma = firma();
+    // NO-SALTO-1229 (Noé 29 dic 17:23 «Es muy incómodo… que se esté moviendo constantemente la pantalla»; 17:34 «Si»): lo que el alumno
+    // va escribiendo en su formulario (actualizado) ya no redibuja al instante: se refleja a lo más cada 2 minutos.
+    function firmaDebil() { var o = []; Object.keys(V.CHQ || {}).sort().forEach(function (n) { Object.keys(V.CHQ[n] || {}).sort().forEach(function (f) { o.push(n + '/' + f + ':' + ((V.CHQ[n][f] || {}).actualizado || '')); }); }); return o.join('\n'); }
+    V.firmaD = firmaDebil(); V.ultDebil = Date.now(); V.tDebil = null;
     function aplica(M, path, data) { var ks = String(path || '/').split('/').filter(Boolean); if (!ks.length) return data == null ? {} : data; M = M && typeof M === 'object' ? M : {}; var d = M; for (var i = 0; i < ks.length - 1; i++) { if (!d[ks[i]] || typeof d[ks[i]] !== 'object') d[ks[i]] = {}; d = d[ks[i]]; } if (data === null) delete d[ks[ks.length - 1]]; else d[ks[ks.length - 1]] = data; return M; }
     function stream(ruta, clave) {
       var es = null;
@@ -10284,14 +10288,19 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       }
       abre();
     }
-    function cambio() { if (V.t) return; V.t = setTimeout(function () { V.t = null; var f = firma(); if (f !== V.firma) { V.firma = f; refrescar('cambio en ArtFitTrack'); } }, 2000); }   // agrupa ráfagas sin dejar de revisar
+    function cambio() { if (V.t) return; V.t = setTimeout(function () { V.t = null; var f = firma(); if (f !== V.firma) { V.firma = f; V.firmaD = firmaDebil(); V.ultDebil = Date.now(); refrescar('cambio en ArtFitTrack'); return; }
+      var fd = firmaDebil(); if (fd === V.firmaD) return; var falta = 120000 - (Date.now() - V.ultDebil);   // NO-SALTO-1229: solo avance del formulario
+      if (falta <= 0) { V.firmaD = fd; V.ultDebil = Date.now(); refrescar('avance de formularios'); }
+      else if (!V.tDebil) V.tDebil = setTimeout(function () { V.tDebil = null; var fd2 = firmaDebil(); if (fd2 !== V.firmaD) { V.firmaD = fd2; V.ultDebil = Date.now(); refrescar('avance de formularios'); } }, falta + 500); }, 2000); }   // agrupa ráfagas sin dejar de revisar
     function escribiendo() { var ae = document.activeElement; return !!(ae && /TEXTAREA|INPUT|SELECT/.test(ae.tagName) && ae.type !== 'checkbox' && ae.type !== 'button'); }
     function repinta() {
       if (escribiendo()) { V.pendientePinta = true; return; }
       V.pendientePinta = false;
-      try { pintarTodo(); } catch (x) { console.warn(x); }
-      try { if (!document.getElementById('vIni').hidden) window.pintaIni(); else { var c = document.getElementById('cntIni'); if (c) { var nI = (DATA.ingreso || []).length; c.textContent = nI ? ' · ' + nI : ''; } } } catch (x) {}
-      try { if (!document.getElementById('vReto').hidden) window.pintaReto(); } catch (x) {}
+      var sgN = {}; try { sgN = { todo: JSON.stringify([DATA.lista, DATA.alumnos, DATA.semana, DATA.fecha_texto, DATA.aviso_revision, DATA.trato]), ini: JSON.stringify(DATA.ingreso || []), reto: JSON.stringify(DATA.reto || {}) }; } catch (x) {}
+      var sgA = V.sgPint || {}; V.sgPint = sgN;   // NO-SALTO-1229: si los datos de una vista no cambiaron, no se vuelve a dibujar
+      if (!sgN.todo || sgN.todo !== sgA.todo) { try { pintarTodo(); } catch (x) { console.warn(x); } }
+      try { if (!document.getElementById('vIni').hidden) { if (!sgN.ini || sgN.ini !== sgA.ini) window.pintaIni(); } else { var c = document.getElementById('cntIni'); if (c) { var nI = (DATA.ingreso || []).length; c.textContent = nI ? ' · ' + nI : ''; } } } catch (x) {}
+      try { if (!document.getElementById('vReto').hidden && (!sgN.reto || sgN.reto !== sgA.reto)) window.pintaReto(); } catch (x) {}
       try { var bR = document.querySelector('.vistas [data-v="reto"]'), nR = ((DATA.reto || {}).inscritos || []).length; if (bR) bR.textContent = '🏆 Reto' + (nR ? ' · ' + nR : ''); } catch (x) {}
       try { if (typeof actualizarVivo === 'function') actualizarVivo(false); } catch (x) {}
     }
@@ -10816,5 +10825,75 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   try { if (document.querySelector('#p5 [data-d5ab]')) pintaPaso5(); } catch (e) {}
 })();
 
+</script>
+<script id="no-salto-1229">
+/* NO-SALTO-1229 (Noé 29 dic 17:23 «Es muy incómodo estar revisando la propuesta de una persona y que se esté moviendo constantemente la pantalla»;
+   17:34 «Si»): cuando una vista se vuelve a dibujar (pintarTodo, pintaIni, pintaReto), la pantalla se queda en el mismo lugar: mismo alumno,
+   misma altura y las mismas secciones abiertas, aunque el contenido (planeación, fotos, videos) termine de cargar después. Si Noé toca o
+   desliza la pantalla, deja de acomodarla. */
+(function () {
+  var SE = function () { return document.scrollingElement || document.documentElement; };
+  var prof = 0, cancel = 0;
+  ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, function () { cancel++; }, { passive: true, capture: true }); });
+  function txtSum(d) { var s = d.querySelector(':scope > summary'); return s ? s.textContent.replace(/[0-9\s.,·%:()\-–—]+/g, ' ').trim().slice(0, 40) : ''; }
+  function contenedor(el) {   // el ancla estable más cercana: tarjeta de alumno, elemento con id o <details>
+    for (var x = el; x && x !== document.body; x = x.parentElement) {
+      if (x.dataset && (x.dataset.iab || x.dataset.pid || x.dataset.nip)) return x;
+      if (x.id && x.id !== 'pIni') return x;
+      if (x.tagName === 'DETAILS') return x;
+    }
+    return null;
+  }
+  function clave(x) {
+    var p = [];
+    for (; x && x !== document.body; x = x.parentElement) {
+      if (x.dataset && x.dataset.iab) { p.unshift('#' + x.dataset.iab); break; }
+      if (x.dataset && x.dataset.pid) { p.unshift('P' + x.dataset.pid); break; }
+      if (x.dataset && x.dataset.nip && x.tagName !== 'BUTTON') { p.unshift('N' + x.dataset.nip); break; }
+      if (x.id) { p.unshift('@' + x.id); break; }
+      if (x.tagName === 'DETAILS') p.unshift('D:' + txtSum(x));
+    }
+    return p.join('>');
+  }
+  function ruta(base, el) { var r = []; for (var x = el; x && x !== base; x = x.parentElement) { var i = 0, y = x; while ((y = y.previousElementSibling)) i++; r.unshift(i); } return r; }
+  function sigue(base, r) { var x = base; for (var i = 0; i < r.length && x; i++) x = x.children[r[i]]; return x || base; }
+  function porClave(k) { var L = document.querySelectorAll('[data-iab],[data-pid],[data-nip],[id],details'); for (var i = 0; i < L.length; i++) if (clave(L[i]) === k) return L[i]; return null; }
+  function detalles() { var M = {}, cnt = {}; document.querySelectorAll('details').forEach(function (d) { if (d.offsetParent === null && !d.open) return; var k = clave(d); cnt[k] = (cnt[k] || 0) + 1; M[k + '|' + cnt[k]] = d; }); return M; }
+  function captura() {
+    var st = { y: SE().scrollTop, abiertos: {}, ancla: null };
+    try { var D = detalles(); Object.keys(D).forEach(function (k) { st.abiertos[k] = D[k].open; }); } catch (e) {}
+    try {
+      var el = document.elementFromPoint(Math.round(window.innerWidth / 2), 90) || document.elementFromPoint(20, 90);
+      var c = el && contenedor(el);
+      if (c) st.ancla = { k: clave(c), r: ruta(c, el), top: el.getBoundingClientRect().top, ctop: c.getBoundingClientRect().top };
+    } catch (e) {}
+    return st;
+  }
+  function aplica(st) {
+    try { var D = detalles(); Object.keys(st.abiertos).forEach(function (k) { var d = D[k]; if (d && d.open !== st.abiertos[k]) d.open = st.abiertos[k]; }); } catch (e) {}
+    if (!st.ancla) { if (Math.abs(SE().scrollTop - st.y) > 2) SE().scrollTop = st.y; return; }
+    var c = porClave(st.ancla.k); if (!c) return;
+    var el = sigue(c, st.ancla.r), top = (el && el.isConnected ? el : c).getBoundingClientRect().top, meta = el && el !== c ? st.ancla.top : st.ancla.ctop;
+    var dif = top - meta; if (Math.abs(dif) > 1) SE().scrollTop += dif;
+  }
+  function restaura(st) {
+    var c0 = cancel, n = 0;
+    aplica(st);
+    (function paso() { if (cancel !== c0 || ++n > 40) return; requestAnimationFrame(function () { aplica(st); setTimeout(paso, 50); }); })();   // ~2.5 s mientras termina de cargar
+  }
+  function envuelve(fn) {
+    if (typeof fn !== 'function' || fn.__noSalto) return fn;
+    var w = function () {
+      if (prof > 0) return fn.apply(this, arguments);
+      var st = captura(); prof++;
+      try { return fn.apply(this, arguments); }
+      finally { prof--; try { restaura(st); } catch (e) {} }
+    };
+    w.__noSalto = true; w.__orig = fn; return w;
+  }
+  function revisa() { ['pintarTodo', 'pintaIni', 'pintaReto'].forEach(function (n) { try { var f = window[n]; if (typeof f === 'function' && !f.__noSalto) window[n] = envuelve(f); } catch (e) {} }); }
+  revisa(); setInterval(revisa, 2000);
+  window.__noSalto1229 = { captura: captura, restaura: restaura };
+})();
 </script>
 </body></html>
