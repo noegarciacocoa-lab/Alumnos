@@ -2666,7 +2666,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
 })();
 
 </script>
-</head><body>
+<style id="ini-tag-1229">/* INI-ETIQUETA-1229 (Noé 29 dic 15:35): en Evaluación inicial, etiqueta para distinguir a los del reto de los nuevos ingresos del coaching */.ini-tag{display:inline-block;vertical-align:middle;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;margin:0 6px 0 2px;letter-spacing:.2px;white-space:nowrap}.ini-tag-reto{background:#f5b301;color:#1a1200}.ini-tag-ing{background:#2ec4d6;color:#04242a}</style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&family=Caveat+Brush&display=swap">
 <style>
@@ -5668,7 +5668,7 @@ window.pintaIni = function(){ const el = document.getElementById('pIni'); if (!e
   if (!L.length) { el.innerHTML = '<div class="card"><p class="vacío">No hay alumnos nuevos pendientes.</p></div>' + pie; return; }
   el.innerHTML = L.map(a => { const d = ingDe(a.id), rep = d.reporte ?? a.reporte, apr = d.estado === 'aprobado', guard = d.guardado;
     const li = arr => arr.length ? `<ul>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">—</p>';
-    return `<details class="card ini" ${(store.get('iniAbierto', null)===a.id)?'open':''} data-iab="${a.id}"><summary style="cursor:pointer;list-style:none"><h2 style="display:inline">▸ ${esc(a.nombre)} <small>${a.edad ? esc(a.edad)+' años · ' : ''}alta ${fmtD(a.alta)} · ${apr ? 'aprobado' : d.generadoEn ? 'generado' : 'borrador'}</small><span data-pgchip="${a.id}"></span></h2><div class="pg-slot" data-pgbox="${a.id}" hidden></div></summary>
+    return `<details class="card ini" ${(store.get('iniAbierto', null)===a.id)?'open':''} data-iab="${a.id}"><summary style="cursor:pointer;list-style:none"><h2 style="display:inline">▸ ${esc(a.nombre)} ${(a.mod==='reto')?'<span class="ini-tag ini-tag-reto" title="Alumno del Reto Body Art 3">🏆 Reto</span>':'<span class="ini-tag ini-tag-ing" title="Nuevo ingreso del coaching de 8 semanas">🆕 Nuevo ingreso</span>'} <small>${a.edad ? esc(a.edad)+' años · ' : ''}alta ${fmtD(a.alta)} · ${apr ? 'aprobado' : d.generadoEn ? 'generado' : 'borrador'}</small><span data-pgchip="${a.id}"></span></h2><div class="pg-slot" data-pgbox="${a.id}" hidden></div></summary>
       <div class="pl-grid" style="margin-top:10px"><div>
         <div class="pl-b"><h3>📥 Lo que tomé en cuenta</h3><table class="pl-det">${Object.entries(a.insumos).map(([k,v])=>`<tr><td><b>${esc(({formularioIngreso:'Formulario de ingreso',fotos:'Fotos',biometricas:'Biométricas',notasCoach:'Notas del coach',parQ:'PAR-Q'})[k]||k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table>
           <p style="font-size:13px;margin:8px 0 0">${esc(a.perfil||'')}</p>
