@@ -6645,7 +6645,10 @@ function chqFecha() { var b = chqFechaBase(); if (!chqRetoT()) return b; var L =
   return L[L.length - 1] || b; }
 function chqLimite(f) { return new Date((f || chqFecha()) + 'T10:00:00-06:00'); } /* 10:00 CDMX (sin horario de verano) */
 /* RETO-INICIO-1219: chequeo.abiertoYa = se puede llenar desde ya; chequeo.abre = 'AAAA-MM-DD' (desde las 0:00 CDMX); si no, 7 días antes del límite */
-function chqAbre(f) { var ch = chqA().chequeo || {}; if ((!f || f === chqFecha()) && ch.abiertoYa) return new Date(0); if ((!f || f === chqFecha()) && /^\d{4}-\d\d-\d\d$/.test(String(ch.abre || ''))) return new Date(ch.abre + 'T00:00:00-06:00'); return new Date(chqLimite(f).getTime() - 7 * 86400000); }
+/* RETO-ABRE-1229 (Noé 29 dic 12:38): los chequeos del reto (1, 2, 3 y final) se abren 2 días antes a las 00:00 CDMX (jueves para los sábados; miércoles 3 mar para el final del viernes) y se cierran a las 10:00 a. m. del día; nunca con abiertoYa. El de inicio y el de ingreso no cambian. */
+function chqEsRetoChq(f) { if (chqInicioReto() || chqIngreso()) return false; var t = chqTipoFecha(f); return t === 'reto_int' || t === 'reto_final' || chqMod() === 'reto'; }
+function chqRetoFinalHoy(f) { return chqTipoFecha(f) === 'reto_final' || !!(chqA().chequeo || {}).final; }
+function chqAbre(f) { var ch = chqA().chequeo || {}; var fx = f || chqFecha(); if (chqEsRetoChq(fx)) { if ((!f || f === chqFecha()) && /^\d{4}-\d\d-\d\d$/.test(String(ch.abre || ''))) return new Date(ch.abre + 'T00:00:00-06:00'); var d0 = new Date(fx + 'T12:00:00Z'); d0.setUTCDate(d0.getUTCDate() - 2); return new Date(d0.toISOString().slice(0, 10) + 'T00:00:00-06:00'); } if ((!f || f === chqFecha()) && ch.abiertoYa) return new Date(0); if ((!f || f === chqFecha()) && /^\d{4}-\d\d-\d\d$/.test(String(ch.abre || ''))) return new Date(ch.abre + 'T00:00:00-06:00'); return new Date(chqLimite(f).getTime() - 7 * 86400000); }
 function chqFmt(f, o) { if (!f) return ''; try { return new Date(f + 'T12:00:00').toLocaleDateString('es-MX', o || {weekday: 'long', day: 'numeric', month: 'long'}); } catch (e) { return f; } }
 function chqHora(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('es-MX', {day: 'numeric', month: 'short'}) + ', ' + d.toLocaleTimeString('es-MX', {hour: 'numeric', minute: '2-digit'}); }
 function chqBase() { return 'aft/chequeos/' + AFT.nip + '/' + CHQ.fecha; }
@@ -6843,6 +6846,7 @@ function chqPintar() {
 }
 function chqHero() {
   var f = CHQ.fecha, lim = chqLimite(), d = CHQ.doc || {};
+  if (chqConfirmado() && chqEsRetoChq()) return '<div class="chq-hero ok"><b>✓ Recibí tu chequeo completo</b><div class="s">' + chqE(chqHora((CHQ.doc || {}).confirmadoEn)) + ' · llegó a tiempo y suma en tu constancia. Tu lugar en el reto y tu feedback llegan después del chequeo.</div></div>';
   if (chqConfirmado()) return '<div class="chq-hero ok"><b>✓ Chequeo confirmado</b><div class="s">' + chqE(chqHora(d.confirmadoEn)) + ' · ' + (d.estado === 'entregado' ? 'tu reporte ya está en «Mis reportes»' : d.estado === 'revisado' ? 'Noé ya lo revisó' : 'Noé lo revisa y tu reporte llega aquí') + '</div></div>';
   if (chqIngreso() && !chqConfirmado()) return '<div class="chq-hero"><b>Tu registro de nuevo ingreso</b><div class="s">Llena tu formulario de registro, tu peso y tus medidas y tus 4 fotos. Con eso hago tu evaluación inicial y armo tu plan.</div>' + chqProgLinea('s') + '</div>';
   if (chqIngreso() && chqConfirmado()) return '<div class="chq-hero ok"><b>✓ Registro enviado</b><div class="s">' + chqE(chqHora(d.confirmadoEn)) + ' · Lo reviso para tu evaluación inicial y te aviso cuando tu plan esté listo.</div></div>';
@@ -6851,8 +6855,11 @@ function chqHero() {
     if (chqVencido()) return '<div class="chq-hero no"><b>Se cerró la recepción de tu chequeo de inicio</b><div class="s">Se recibía hasta el ' + tH + '. Escríbele a Noé por WhatsApp.</div></div>';
     if (Date.now() > lim.getTime()) return '<div class="chq-hero"><b>Tu chequeo de inicio va tarde</b><div class="s">Era para el ' + chqE(chqFmt(f)) + '. Todavía lo recibo hasta el ' + tH + ': llénalo y confírmalo lo antes posible.</div>' + chqProgLinea('s') + '</div>';
   }
+  if ((d.estado === 'declinado' || chqVencido()) && chqEsRetoChq()) return '<div class="chq-hero no"><b>Tu chequeo del reto ya se cerró</b><div class="s">Se recibía hasta el ' + chqE(chqFmt(f)) + ' a las 10:00 a. m. (CDMX) y ya no se puede mandar. En este chequeo no suma composición ni evaluación visual, pero tu constancia sigue contando' + (chqRetoFinalHoy() ? '.' : ': te espero en tu siguiente chequeo.') + '</div></div>';
   if (d.estado === 'declinado' || chqVencido()) return '<div class="chq-hero no"><b>Tu chequeo no se confirmó a tiempo</b><div class="s">Se cerró el ' + chqE(chqFmt(f)) + ' a las 10:00 a. m. (CDMX). Sin confirmar, tu servicio de coaching se declina automáticamente. Escríbele a Noé si fue un error.</div></div>';
+  if (Date.now() < chqAbre().getTime() && chqEsRetoChq()) return '<div class="chq-hero"><b>Tu próximo chequeo del reto: ' + chqE(chqFmt(f)) + '</b><div class="s">Podrás mandarlo aquí desde el ' + chqE(chqFmt(chqISO(chqAbre()))) + ', con anticipación por si no vas a poder ' + (chqRetoFinalHoy() ? 'ese día' : 'el fin de semana') + '. Se cierra a las 10:00 a. m. 🇲🇽 CDMX del día del chequeo.</div>' + chqProgLinea('s') + '</div>';
   if (Date.now() < chqAbre().getTime()) return '<div class="chq-hero"><b>Tu próximo chequeo: ' + chqE(chqFmt(f)) + '</b><div class="s">Podrás llenarlo aquí desde el ' + chqE(chqFmt(chqISO(chqAbre()))) + '. Antes de las 10:00 a. m. 🇲🇽 CDMX.</div>' + chqProgLinea('s') + '</div>';
+  if (chqEsRetoChq()) return '<div class="chq-hero"><b>Chequeo en <span id="chqCuenta"></span></b><div class="s">' + chqE(chqFmt(f)) + ' · 10:00 a. m. 🇲🇽 CDMX</div><div class="s">Si no vas a poder ' + (chqRetoFinalHoy() ? 'ese día' : 'el fin de semana') + ', mándalo desde ya: se recibe con anticipación y cuenta a tiempo.</div>' + chqProgLinea('s') + '</div>';
   return '<div class="chq-hero"><b>Chequeo en <span id="chqCuenta"></span></b><div class="s">' + chqE(chqFmt(f)) + ' · 10:00 a. m. 🇲🇽 CDMX</div>' + chqProgLinea('s') + '</div>';
 }
 /* PROG-CHQ-1219: fechas programadas del chequeo (aft/agenda/<nip>/<f>.tareas) entre 10 días antes y el día del chequeo, con ✓ si ya está hecho */
