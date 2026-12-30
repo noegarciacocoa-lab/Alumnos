@@ -2425,7 +2425,7 @@ function _doLoginSync(){
   var err=document.getElementById('login-error');
   if(nip.length<4){err.style.display='block';err.textContent=t('login_err_digits');return;}
   var a=ALL_ALUMNOS[nip];
-  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en ArtFitTrack (ArtFitTrack) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip); } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
+  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en ArtFitTrack (ArtFitTrack) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip)+'&desde=app'; /* ENTRADA-1229: sin rebote */ } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
   if(!a){err.style.display='block';err.textContent=t('login_err_nip');document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');});document.querySelectorAll('.nip-digit')[0].focus();return;}
   try{ var _raw=JSON.parse(localStorage.getItem('fittrack_data')||'{}'); var _e=_raw.alumnos&&_raw.alumnos[nip]&&_raw.alumnos[nip].estado; if(_e==='archivado'){ err.style.display='block'; err.textContent=t('login_err_archivado'); document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');}); return; } }catch(e){}
   err.style.display='none';
@@ -13462,7 +13462,8 @@ function r240Hoja(){
         if (currentAlumno !== nip) return;
         _intMud[nip] = 0; _sesAviso(null);
         var dv2 = _device(); if (dv2) dv2.classList.remove('aft-chk');
-        if (!a || a.estado !== 'activo') { try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
+        var _P = (typeof _ftPropio !== 'undefined') ? _ftPropio : {}, _solo = _P.soloAft === nip;   /* ENTRADA-1229 */
+        if (!(a ? (a.estado === 'activo' || (_solo && a.estado !== 'baja')) : _solo)) { try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
         try { localStorage.setItem('aft_mud_' + nip, '1'); } catch (e) {}
         _mpNip = nip; window.__aftMud = nip; try{ applyLang(); if (typeof _visible === 'function' && _visible('r278-overlay')) r278Canales(); }catch(e){} try{ if (a.tipoRevision && typeof window.__revAftSet === 'function') window.__revAftSet(nip, a.tipoRevision, a.revision); }catch(e){} try{ if (typeof _bv !== 'undefined' && _bv && _bv.mk && !_bv.terminado && document.getElementById('bv').classList.contains('on')) { _bv.P = _bv.mk(); _bv.i = Math.min(_bv.i, _bv.P.length - 1); bvRender(); } }catch(e){} var b = document.getElementById('sw-mp'); if (b) b.style.display = '';
         ftModo('mp');
@@ -13541,12 +13542,15 @@ function r240Hoja(){
     return n ? out : null; }
   window.aftMadreCargar = function(nip, base){
     return J('aft/alumnos/' + nip + '.json').then(function(A){
-      if (!A || A.estado !== 'activo') return null;
+      /* ENTRADA-1229 (Noé 29 dic 20:21–20:27): el alumno que SOLO está en ArtFitTrack (reto, nuevos ingresos; sin ficha en la base vieja) entra
+         SIEMPRE a la app completa, también antes de tener plan (registro inicial, chequeo de inicio del reto). Antes se le mandaba a mi-plan.html suelto. */
+      var solo = !base || !!base.porConfirmarPago;
+      if (!A || A.estado === 'baja' || (A.estado !== 'activo' && !solo)) return null;
       var esReto = /reto/i.test(String(A.mod || ''));   /* RETO-MADRE-1220: los del reto entran aquí en cuanto tienen plan; sin plan (solo su chequeo de inicio) siguen en su Mi plan */
       var L = lunesDe(new Date()), L1 = new Date(L); L1.setDate(L1.getDate() + 7); var f2 = new Date(L1); f2.setDate(f2.getDate() + 6);
       return Promise.all([J('aft/agenda/' + nip + '.json?orderBy=%22$key%22&startAt=%22' + iso(L) + '%22&endAt=%22' + iso(f2) + '%22'), J('aft/planes/' + nip + '.json')]).then(function(r){
         var ag = r[0] || {}, planes = r[1] || {};
-        if (esReto && !Object.keys(planes).length) return null;
+        if (esReto && !Object.keys(planes).length && !solo) return null;   /* ENTRADA-1229 */
         var rut = semana(ag, planes, L) || semana(ag, planes, L1) || {sinRutina: true, motivo: 'sin rutina programada esta semana'};
         var Ap = A.aprobacion || {}, PE = Ap.porEjercicio || {}, idx = {}; Object.keys(PE).forEach(function(k){ idx[norm(k)] = PE[k]; });
         var tr = tipoRev(Ap.tipoRevision || A.tipoRevision), aprob = {}, sem = {}, enRev = {_v: 1}, hayFuera = false;
@@ -13564,6 +13568,7 @@ function r240Hoja(){
           fechaInicio: A.fechaRevision || (A.chequeo && A.chequeo.periodo && A.chequeo.periodo.desde) || b.fechaInicio || iso(L),
           aprobaciones: aprob, aprobSemana: sem, notas: b.notas || [], aft: true
         });
+        if (solo){ x.aftSolo = true; x.aftEstado = A.estado; delete x.porConfirmarPago; }   /* ENTRADA-1229 */
         if (esReto){ x.aftReto = true; x.aftRetoTeam = /team/i.test((A.etiquetas || []).join(' ') + ' ' + (A.retoTipo || '')); }
         if (/auto/i.test(String(A.mod || ''))) x.status = 'autogest'; else if (A.statusFT === 'graduado' && A.graduadoEn) x.status = 'graduado';   /* GRAD-SOLO-AFT-1221 (Noé 23:46): solo graduados en ArtFitTrack; las graduadas de ArtFitTrack siguen como antes, sin celebración nueva */   /* APROB-VIG-1221: graduada en el Coach (aft/alumnos.statusFT) → 🎓 como en ArtFitTrack */ else if (!x.status || x.status === 'autogest') x.status = 'activo';
         if (tr !== 'no_aplica' && Ap.pct != null) x.pctAprob = +Ap.pct; else delete x.pctAprob;
@@ -13579,7 +13584,8 @@ function r240Hoja(){
     return _leer(nip).then(function(res){
       if (res === 'sinred') return res;
       var P = _ftPropio; if (!P.nip) P.nip = nip;
-      return window.aftMadreCargar(nip, P.alumno).then(function(r){ if (r){ P.nip = nip; aplicar(nip, r); return 'ok'; } P.aft = null; return res; }).catch(function(){ return res; });
+      var solo = !P.alumno || !!P.alumno.porConfirmarPago;   /* ENTRADA-1229 */
+      return window.aftMadreCargar(nip, P.alumno).then(function(r){ if (r){ P.nip = nip; aplicar(nip, r); P.soloAft = solo ? nip : null; return 'ok'; } P.aft = null; P.soloAft = (solo && P.alumno && P.alumno.porConfirmarPago) ? nip : null; return res; }).catch(function(){ return res; });
     });
   };
   var _esc = ftPropioEscuchar;
@@ -14319,6 +14325,27 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
       var n = 0, iv = setInterval(function(){ if (++n > 20 || !window._pa390Llenando) { clearInterval(iv); return; } document.querySelectorAll('.f1-ov.on').forEach(function(o){ o.classList.remove('on'); }); }, 400);
     }
   };
+})();
+</script>
+<script id="entrada-1229">
+/* ENTRADA-1229 (Noé 29 dic 20:21–20:30): fittrack-alumno12.html?nip=1234 entra directo con ese NIP. Es la liga de bienvenida del Coach
+   y a donde mi-plan.html manda a quien la abre sola (liga vieja o ícono instalado desde ahí). Una vez por sesión del navegador:
+   si sale con «Salir», no vuelve a entrar solo. */
+(function(){
+  var m = /[?&]nip=(\d{4})(?:&|#|$)/.exec(location.search); if (!m) return;
+  var n = m[1], k = 0;
+  try { if (sessionStorage.getItem('aft_auto_nip') === n) return; } catch (e) {}
+  function intenta(){
+    k++;
+    if (typeof currentAlumno !== 'undefined' && currentAlumno) return;
+    var d = document.querySelectorAll('.nip-digit'), ls = document.getElementById('login-screen');
+    var listo = d.length >= 4 && typeof doLogin === 'function' && typeof db !== 'undefined' && db && ls && getComputedStyle(ls).display !== 'none';
+    if (!listo){ if (k < 80) setTimeout(intenta, 150); return; }
+    try { sessionStorage.setItem('aft_auto_nip', n); } catch (e) {}
+    for (var i = 0; i < 4; i++){ d[i].value = n[i]; d[i].classList.add('filled'); }
+    doLogin();
+  }
+  if (document.readyState === 'complete') setTimeout(intenta, 300); else window.addEventListener('load', function(){ setTimeout(intenta, 300); });
 })();
 </script>
 </body>
