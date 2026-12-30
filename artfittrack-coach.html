@@ -14896,10 +14896,13 @@ function cmpNeutrosDe(al, sols, bit) {
   function histTxt(I) { return I.E.hist.filter(function (h) { return h.f > 0 || true; }).map(function (h) { return 'Periodo del ' + fc(h.desde) + ': ' + h.f; }).concat(I.desde ? ['Este periodo: ' + I.E.fc] : []); }
 
   /* ---------- Inicio ---------- */
+  /* PRUEBA-CMP-1230: NIPs de prueba fuera de la tarjeta de Inicio y de la revisión diaria */
+  function cmpEsPrueba(nip) { var a = (S.A || {})[nip] || {}; return !!({'9054': 1, '7780': 1, '7781': 1, '9999': 1})[nip] || a.prueba === true || /^alumno prueba/i.test(String(a.nombre || '')); }
+  window.cmpEsPrueba = cmpEsPrueba;
   function filasInicio() {
     var out = [];
     Object.keys(S.A || {}).forEach(function (nip) {
-      var a = S.A[nip]; if (!a || a.estado !== 'activo' || !esGI(a) || !a.compromiso) return;
+      var a = S.A[nip]; if (!a || a.estado !== 'activo' || !esGI(a) || !a.compromiso || cmpEsPrueba(nip)) return;
       var I = info(nip); if (!I.desde) return;
       var ult = I.E.faltas[I.E.faltas.length - 1];
       if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y ya tiene ' + I.E.fc + ' en este' : I.E.fc + ' faltas en este periodo, después de su última llamada', cls: 'p-red'});
@@ -15160,7 +15163,7 @@ function cmpNeutrosDe(al, sols, bit) {
     var h = hoy(); try { if (!forzar && localStorage.getItem('cmp_racha_ult') === h) return Promise.resolve({ya: true}); } catch (e) {}
     if (!window.AFTF || !S.A || !Object.keys(S.A).length) return Promise.resolve({error: 'sin datos todavía'});
     if (window.__cmpRachaVa) return window.__cmpRachaVa;
-    var lim = sumaDias(h, -2), nips = Object.keys(S.A).filter(function (k) { var a = S.A[k]; return a && a.estado === 'activo' && (!a.mod || a.mod === 'gestion'); });
+    var lim = sumaDias(h, -2), nips = Object.keys(S.A).filter(function (k) { var a = S.A[k]; return a && a.estado === 'activo' && (!a.mod || a.mod === 'gestion') && !(window.cmpEsPrueba && window.cmpEsPrueba(k)); });
     var res = {revisados: 0, nuevas: [], errores: []};
     window.__cmpRachaVa = Promise.all([get('fittrack_solicitudes_casa').catch(function () { return null; }), get('fittrack_solicitudes_viaje').catch(function () { return null; })]).then(function (SS) {
       var i = 0; function sigue() { if (i >= nips.length) return Promise.resolve(); var lote = nips.slice(i, i + 4); i += 4; return Promise.all(lote.map(function (nip) { return rachaUno(nip, SS, lim, res).catch(function (e) { res.errores.push(nip + ': ' + (e && e.message || e)); }); })).then(sigue); }
