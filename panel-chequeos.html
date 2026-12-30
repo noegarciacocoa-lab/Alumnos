@@ -1874,6 +1874,14 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
           if (x.reg === 'peso_corporal') tags.push('peso corporal');
           return { id: String(x.id || x.k || ('aft_' + i)), name: String(nom).trim(), owner: 'SiawdF3xm94GTsWYW' /* MINIATURAS-1228: la biblioteca de ArtFitTrack es la de Noé (S346_NOE), no «catálogo general» */, url: yt ? 'https://youtu.be/' + yt : (x.url || ''), thumbnailUrl: yt ? 'https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg' : '', tags: tags };
         }).filter(function (x) { return x.name; });
+      }).then(function (L) {   // VIDEOS-1229 (Noé 29 dic 18:18 «Si»): + lo dado de alta en aft/libreria/ejercicios que no esté en el archivo
+        return rest('aft/libreria/ejercicios').catch(function () { return null; }).then(function (X) {
+          var ya = {}; L.forEach(function (x) { var m = /youtu\.be\/([\w-]{11})/.exec(x.url || ''); if (m) ya[m[1]] = 1; });
+          var arr = Array.isArray(X) ? X : Object.keys(X || {}).map(function (k) { return X[k]; });
+          arr.forEach(function (x, i) { if (!x || typeof x !== 'object') return; var yt = x.yt || x.y || '', nom = String(x.n || x.name || '').trim(); if (!nom || !yt || ya[yt]) return; ya[yt] = 1;
+            L.push({ id: 'lib_' + yt, name: nom, owner: 'SiawdF3xm94GTsWYW', url: 'https://youtu.be/' + yt, thumbnailUrl: 'https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg', tags: (x.t || []).slice() }); });
+          return L;
+        });
       });
     return BIB;
   }
@@ -6323,7 +6331,7 @@ function s346Usar(L, cuando){ S346.bib = []; S346.cat = []; S346.porId = {}; S34
 const S346_ERR = {needs_reauth: 'Reconecta HARBIZ en claude.ai → Configuración → Conectores.', server_not_connected: 'Agrega el conector HARBIZ en claude.ai → Configuración → Conectores.', not_in_manifest: 'El panel no pudo leer tu biblioteca de ArtFitTrack.', approval_required: 'Falta tu aprobación para leer tu biblioteca: acepta el permiso.', blocked_by_policy: 'No se pudo consultar la biblioteca.'};
 async function s346Cargar(forzar){
   if (S346.estado === 'cargando' || (S346.estado === 'lista' && !forzar)) return;
-  if (!forzar) { try { const c = JSON.parse(localStorage.getItem('bib346p') || 'null'); if (c && c.L && c.L.length && Date.now() - c.t < 864e5) return s346Usar(c.L, 'leída ' + new Date(c.t).toLocaleString('es-MX', {hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'})); } catch(e){} }
+  if (!forzar) { try { const c = JSON.parse(localStorage.getItem('bib346p_1229') || 'null'); if (c && c.L && c.L.length && Date.now() - c.t < 36e5) return s346Usar(c.L, 'leída ' + new Date(c.t).toLocaleString('es-MX', {hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'})); } catch(e){} }
   S346.estado = 'cargando'; S346.msg = 'Leyendo tu biblioteca de ArtFitTrack…'; s346Lista();
   try {
     const m = mcpRef || (window.claude && window.claude.use ? await window.claude.use('mcp') : null); if (!m) throw {code: 'sin_mcp'};
@@ -6332,7 +6340,7 @@ async function s346Cargar(forzar){
     for (let p = 2; p <= tot; p += 4) { const lote = []; for (let q = p; q < p + 4 && q <= tot; q++) lote.push(m.callTool('HARBIZ', 'list_exercises', {limit: 100, page: q}));
       (await Promise.all(lote)).forEach(r => { todo = todo.concat((r.payload || {}).exercises || []); }); S346.msg = `Leyendo tu biblioteca de ArtFitTrack… ${Math.min(tot, p + 3)} de ${tot}`; s346Lista(); }
     const vis = {}, L = todo.filter(x => x && x.id && !vis[x.id] && (vis[x.id] = 1)).map(x => ({id: x.id, name: String(x.name || '').trim(), owner: x.owner, thumbnailUrl: x.thumbnailUrl, url: x.url, tags: x.tags || []}));
-    try { localStorage.setItem('bib346p', JSON.stringify({t: Date.now(), L})); } catch(e){}
+    try { localStorage.setItem('bib346p_1229', JSON.stringify({t: Date.now(), L})); } catch(e){}
     s346Usar(L, 'leída ahora');
   } catch(e) { S346.estado = 'error'; S346.msg = S346_ERR[e && e.code] || ('No pude leer tu biblioteca de ArtFitTrack (' + ((e && e.code) || 'error') + ').'); s346Lista(); }
 }
@@ -6401,7 +6409,64 @@ function s346Guardar(id, k, cambio, desc){ const prev = PLN[id]; if (!prev) retu
   if (cambio === null) delete c.a; else if (cambio) c.a = cambio.a;
   if (desc !== undefined) { if (desc && desc !== e.reps) c.desc = desc; else delete c.desc; }
   if (!c.a && c.desc == null) delete CE[k]; else { c.en = new Date().toISOString(); c.de = e.n; CE[k] = c; }
-  return plGuardar(id, {cambiosEj: CE}); }
+  return plGuardar(id, {cambiosEj: CE}).then(ok => ok ? s346AplicarYa(id).then(() => ok, () => ok) : ok); }
+/* CAMBIO-YA-1229 (Noé 29 dic 18:18 «Si»): el cambio de ejercicio (y de descripción) se aplica AL INSTANTE: en la planeación del Panel
+   (nombre, id, video; el ejercicio también cambia en los demás tramos de semanas del mismo entrenamiento, como PROPAGA-1203) y en la
+   propuesta que se carga a ArtFitTrack (aft/coach/propuestas_plan/<nip>/<planId>: n, y, hzEx; la descripción va a «t» solo en ese tramo).
+   Respaldo antes en aft/coach/respaldos. Un ejercicio nuevo (link de YouTube) se da de alta en aft/libreria/ejercicios. Si la propuesta no
+   se pudo tocar, el cambio queda pendiente (panelHecho) y Claude lo termina. */
+async function s346AplicarYa(id){
+  const prev = PLN[id]; if (!prev || !prev.spec || !Array.isArray(prev.spec.rutinas)) return false;
+  const nz = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const base = x => nz(x).replace(/\s*\|\s*sem(anas)?\s*\d+\s*-\s*\d+\s*$/, '');
+  const R = JSON.parse(JSON.stringify(prev.spec.rutinas)), CE = JSON.parse(JSON.stringify(prev.cambiosEj || {})), ahora = new Date().toISOString(), PC = [];
+  Object.keys(CE).sort((x, y) => { const a = x.split('_').map(Number), b = y.split('_').map(Number); return a[0] - b[0] || a[1] - b[1]; }).forEach(k => {
+    const c = CE[k]; if (!c || c.hecho) return;
+    const [ri, ei] = k.split('_').map(Number), r0 = R[ri], e = ((r0 || {}).ej || [])[ei];
+    if (!e || (c.de && nz(c.de) !== nz(e.n))) return;   // ya no está ese ejercicio ahí: lo reviso yo
+    const y = c.a ? (ytId(c.a.url) || '') : '';
+    if (c.a) { e.n = c.a.nombre || e.n; if (c.a.id) e.id = c.a.id; else delete e.id; if (y) e.video = y; e.origen346 = c.a.origen; }
+    if (c.desc) e.reps = c.desc;
+    c.hecho = ahora; c.por = 'panel';
+    if (c.a) R.forEach((r, rj) => { if (rj === ri || base(r.nombre) !== base(r0.nombre)) return; (r.ej || []).forEach((x, ej) => {
+      const k2 = rj + '_' + ej, pr = CE[k2]; if ((pr && pr.a) || nz(x.n) !== nz(c.de)) return;
+      x.n = e.n; if (c.a.id) x.id = c.a.id; else delete x.id; if (y) x.video = y; x.origen346 = c.a.origen;
+      CE[k2] = Object.assign({}, pr || {}, {de: c.de, a: c.a, en: (pr || {}).en || c.en, hecho: ahora, propagadoDe: k, por: 'panel'}); }); });
+    PC.push({k, bn: base(r0.nombre), tramo: nz(r0.nombre), de: c.de, a: c.a || null, y, desc: c.desc || null});
+  });
+  if (!PC.length) return false;
+  let planOk = false;
+  const nip = String(prev.nip || id), pid = prev.planId;
+  try {
+    if (pid && window.aftRest) {
+      const ruta = 'aft/coach/propuestas_plan/' + nip + '/' + pid, P = await window.aftRest(ruta + '/plan/rutinas', 'GET');
+      if (P && typeof P === 'object') {
+        const W = [];
+        Object.entries(P).forEach(([rk, r]) => (r && r.e || []).forEach((x, i) => { if (!x) return; PC.forEach(pc => {
+          if (nz(x.n) !== nz(pc.de)) return;
+          const p = ruta + '/plan/rutinas/' + rk + '/e/' + i;
+          if (pc.a && base(r.n) === pc.bn) { const b = {n: pc.a.nombre || x.n}; if (pc.y) b.y = pc.y; if (pc.a.id) b.hzEx = pc.a.id; W.push([p, 'PATCH', b]); if (!pc.a.id && x.hzEx) W.push([p + '/hzEx', 'DELETE']); }
+          if (pc.desc && nz(r.n) === pc.tramo) W.push([p, 'PATCH', {t: pc.desc}]); }); }));
+        await window.aftRest('aft/coach/respaldos/cambiosEj_' + nip + '_' + ahora.replace(/\D/g, '').slice(0, 14), 'PUT', {rutinas: P, cambios: PC, en: ahora});
+        for (const w of W) await window.aftRest(w[0], w[1], w[2]);
+        planOk = true;
+      }
+    }
+  } catch (er) { console.warn('CAMBIO-YA-1229', er); planOk = false; }
+  if (!planOk) Object.keys(CE).forEach(k => { const c = CE[k]; if (c && c.hecho === ahora) { delete c.hecho; c.panelHecho = ahora; } });
+  try {   // ejercicio nuevo: queda dado de alta en la biblioteca de Noé
+    for (const pc of PC) if (pc.a && pc.a.origen === 'nuevo' && pc.y) {
+      const L = await window.aftRest('aft/libreria/ejercicios', 'GET', undefined, '?shallow=true'), n = L ? Object.keys(L).length : 0;
+      const ya = await window.aftRest('aft/libreria/ejercicios', 'GET', undefined, '?orderBy="yt"&equalTo="' + pc.y + '"').catch(() => null);
+      if (!(ya && Object.keys(ya).length)) await window.aftRest('aft/libreria/ejercicios/' + n, 'PUT', {n: pc.a.nombre, yt: pc.y, u: 0, t: [], alta: 'panel ' + ahora});
+      const x = {id: 'lib_' + pc.y, name: pc.a.nombre, owner: S346_NOE, url: 'https://youtu.be/' + pc.y, thumbnailUrl: 'https://i.ytimg.com/vi/' + pc.y + '/mqdefault.jpg', tags: []};
+      S346.porId[x.id] = x; S346.porNom[s346Norm(x.name)] = x; S346.bib.push(x);
+    }
+  } catch (er) {}
+  await plGuardar(id, {spec: Object.assign({}, prev.spec, {rutinas: R}), cambiosEj: CE});
+  try { aviso(planOk ? '✅ Cambio aplicado en su planeación y en su propuesta' : '⏳ Cambio guardado; lo termino de aplicar en su propuesta', !planOk); } catch (e) {}
+  return planOk;
+}
 document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-s346c],[data-s346d],[data-s346u],[data-s346g]'); if (!b) return; ev.preventDefault();
   const [id, k] = (b.dataset.s346c || b.dataset.s346d || b.dataset.s346u || b.dataset.s346g).split('|');
   if (b.dataset.s346c) return s346Abrir(id, k);
