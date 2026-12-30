@@ -2038,6 +2038,9 @@ body>.avz-bell.foco{position:fixed;top:10px;right:12px;z-index:900;background:#0
 .rl-res{margin:0;font-weight:600;font-size:13.5px}.rl-res.ok{color:#1A7F4B}.rl-res.no{color:#B3261E}
 .rl-nav{display:flex;justify-content:space-between;gap:8px;align-items:center}.rl-nav .aplicar{width:auto!important;flex:1;margin-top:0!important}.rl-nav .ef{min-height:44px}
 .rl-paso .aplicar:disabled{opacity:.45}
+/* HOJA-BOTONES-1230: botones de las hojas emergentes (van fuera de #rs) */
+.avz-panel .aplicar{border:0;background:var(--teal,#0F8F9C);color:#fff;font:800 16px 'DM Sans',sans-serif;border-radius:14px;min-height:50px;padding:0 16px;cursor:pointer}.avz-panel .aplicar:disabled{opacity:.45;cursor:default}
+.avz-panel .ef{min-width:44px;min-height:44px;padding:0 14px;border:1px solid #D6E4E8;background:var(--surface2,#F3F8F8);color:var(--text,#0C2427);border-radius:12px;font:700 14px 'DM Sans',sans-serif;cursor:pointer}
 /* VIDEOS-1219 · videos de ayuda */
 .vd-btn{display:flex;align-items:center;gap:6px;width:100%;border:1.5px solid #9fd9dd;background:#EEF9FB;color:#065666;border-radius:12px;padding:9px 12px;font:600 13.5px 'DM Sans',sans-serif;text-align:start;cursor:pointer;margin:6px 0;min-height:40px;box-sizing:border-box}
 .vd-lista{display:grid;gap:10px}.vd-fig{margin:0;display:grid;gap:4px}.vd-fig figcaption{font:600 13.5px 'DM Sans',sans-serif}
@@ -8251,6 +8254,95 @@ function cmpOnCalc() {
 window.__cmpAPI = {ok: cmpOk, ag: cmpPideAG, calc: cmpOnCalc, tarjeta: cmpTarjetaHTML};
 window.cmpRachas = cmpRachas; window.cmpRachaCalc = cmpRachaCalc; window.cmpRevisar = cmpRevisar; window.cmpCargar = cmpCargar; window.cmpEstado = cmpEstado; window.cmpTarjetaHTML = cmpTarjetaHTML; window.cmpAvisosSis = cmpAvisosSis; window.cmpCierre = cmpCierre; window.cmpFalta = cmpFalta; window.CMP = CMP;
 
+/* CMP-FORZOSO-1230 (Noé 30 dic 9:39 «¿Se puede hacer que el dar click en Entendido de esos avisos sea forzoso? Pero que se entienda…» y 10:25 «Si»):
+   los avisos de faltas (1.ª, 2.ª y última llamada) y la tarjeta del cambio a Autogestión salen en una ventana encima de TODA la app, sin X ni cerrar
+   al tocar afuera; arriba «Lee este aviso hasta abajo y toca “Entendido” para continuar»; «Entendido» fijo abajo (si el texto no cabe, se activa al
+   llegar al final y mientras tanto sale «Desliza para leer todo ↓»); vuelve a salir hasta que lo toquen. Dentro de la app completa la ventana la
+   dibuja la app completa con lo que le mando aquí (postMessage); sola, la dibujo aquí. El aviso de «periodo limpio» se queda como hoy (tarjeta en Inicio). */
+
+/* CMPF-MODAL (MISMA-FUENTE en mi-plan.html y fittrack-alumno12.html): dibuja la ventana obligatoria de un aviso */
+function cmpfEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+function cmpfPinta(d, cb) {
+  var ov = document.getElementById('cmpf-ov');
+  if (!d) { if (ov) ov.remove(); document.documentElement.classList.remove('cmpf-on'); return; }
+  if (!document.getElementById('cmpf-css')) {
+    var css = '.cmp-av{border-radius:14px;padding:12px 12px 10px;border:1.5px solid;display:grid;gap:7px;margin:10px 0;text-align:left}.cmp-av h3{font-size:15px;margin:0;line-height:1.25}.cmp-av p{font-size:13.5px;line-height:1.42;margin:0;color:#0C2630}' +
+    '.cmp-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}.cmp-bts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}' +
+    '.cmp-chip{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;background:#fff}.cmp-b1{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:13px;font-family:inherit;color:#fff;cursor:pointer}' +
+    '.cmp-b2{border:1.5px solid currentColor;background:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}.cmp-b2[disabled]{opacity:.6;cursor:default}' +
+    '.cmp-hist{display:flex;gap:6px;flex-wrap:wrap}.cmp-hist span{font-size:12px;background:#fff;border:1px solid #F0A39C;border-radius:8px;padding:4px 8px}.cmp-hist b{color:#A3221A}' +
+    '.cmp-azu{background:#EEF9FB;border-color:#8FD3E0}.cmp-azu h3{color:#065666}.cmp-azu .cmp-chip{color:#065666;border:1px solid #8FD3E0}.cmp-azu .cmp-b1{background:#0A8FA8}' +
+    '.cmp-amb{background:#FEF3DC;border-color:#F3C46F}.cmp-amb h3{color:#8A5300}.cmp-amb .cmp-chip{color:#8A5300;border:1px solid #F3C46F}.cmp-amb .cmp-b1{background:#E8920A}' +
+    '.cmp-roj{background:#FCECEA;border-color:#F0A39C}.cmp-roj h3{color:#A3221A}.cmp-roj .cmp-chip{color:#A3221A;border:1px solid #F0A39C}.cmp-roj .cmp-b1{background:#D93025}.cmp-roj .cmp-b2{color:#A3221A}' +
+    '.cmp-ver{background:#E6F5ED;border-color:#9ED3B5}.cmp-ver h3{color:#135E38}.cmp-ver .cmp-b1{background:#1A7F4B}.cmp-gr{background:#EEF1F2;border-color:#C9D3D6}.cmp-gr h3{color:#2B4048}.cmp-gr .cmp-b1{background:#476770}';
+    css += '#cmpf-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(6,30,38,.74);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}' +
+      '.cmpf-caja{width:100%;max-width:460px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;border-radius:16px;border:1.5px solid;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.35);font-family:"DM Sans",system-ui,sans-serif;box-sizing:border-box}' +
+      '.cmpf-tit{font-size:13.5px;font-weight:700;line-height:1.35;padding:12px 14px;background:rgba(255,255,255,.75);border-bottom:1px solid rgba(0,0,0,.08);color:#0C2630}' +
+      '.cmpf-cuerpo{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px;flex:1 1 auto;min-height:60px}.cmpf-cuerpo .cmp-av{border:0;background:transparent;padding:4px 0 14px;margin:8px 0}' +
+      '.cmpf-pie{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;padding:10px 12px;border-top:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.75)}' +
+      '.cmpf-pie .cmp-b1{flex:1 1 140px;padding:12px 14px;font-size:15px}.cmpf-pie .cmp-b1[disabled]{opacity:.42;cursor:default}.cmpf-pie .cmp-b2{flex:1 1 100%}' +
+      '.cmpf-baja{flex:1 1 100%;border:0;background:transparent;font-family:inherit;font-weight:700;font-size:13.5px;color:#065666;padding:4px;cursor:pointer}.cmpf-baja[hidden]{display:none}html.cmpf-on,html.cmpf-on body{overflow:hidden}';
+    var st = document.createElement('style'); st.id = 'cmpf-css'; st.textContent = css; document.head.appendChild(st);
+  }
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'cmpf-ov'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov);
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-cmpf]') : null; e.stopPropagation(); if (!b) return; e.preventDefault();
+      if (b.dataset.cmpf === 'baja') { var c = ov.querySelector('.cmpf-cuerpo'); if (c) c.scrollTo({top: c.scrollHeight, behavior: 'smooth'}); return; }
+      if (b.disabled) return;
+      if (b.dataset.cmpf === 'ok') { b.disabled = true; ov.dataset.enviado = ov.dataset.ruta; (ov.__cb || {}).ok && ov.__cb.ok(ov.dataset.ruta); }
+      else if (b.dataset.cmpf === 'ag') { b.disabled = true; (ov.__cb || {}).ag && ov.__cb.ag(); }
+    }, true);
+    ['keydown', 'touchmove'].forEach(function (t) { ov.addEventListener(t, function (e) { if (t === 'keydown' && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } if (t === 'touchmove' && !(e.target.closest && e.target.closest('.cmpf-cuerpo'))) e.preventDefault(); }, {passive: false}); });
+  }
+  ov.__cb = cb;
+  var mismo = ov.dataset.ruta === d.ruta && ov.querySelector('.cmpf-cuerpo'), top = mismo ? ov.querySelector('.cmpf-cuerpo').scrollTop : 0;
+  ov.dataset.ruta = d.ruta;
+  ov.innerHTML = '<div class="cmpf-caja cmp-' + cmpfEsc(d.cls) + '"><div class="cmpf-tit">' + cmpfEsc(d.titulo) + '</div><div class="cmpf-cuerpo" tabindex="0">' + d.html + '</div>' +
+    '<div class="cmpf-pie"><button type="button" class="cmpf-baja" data-cmpf="baja" hidden>' + cmpfEsc(d.desliza) + '</button>' +
+    (d.ag ? '<button type="button" class="cmp-b2" data-cmpf="ag"' + (d.sol ? ' disabled' : '') + '>' + cmpfEsc(d.agTxt) + '</button>' : '') +
+    '<button type="button" class="cmp-b1" data-cmpf="ok">' + cmpfEsc(d.ok) + '</button></div></div>';
+  document.documentElement.classList.add('cmpf-on');
+  var cu = ov.querySelector('.cmpf-cuerpo'), ok = ov.querySelector('[data-cmpf="ok"]'), ba = ov.querySelector('[data-cmpf="baja"]'), visto = false;
+  if (mismo) cu.scrollTop = top;
+  function rev() { var fin = visto || cu.scrollHeight - cu.clientHeight - cu.scrollTop <= 8; if (fin) visto = true; ok.disabled = !fin || ov.dataset.enviado === d.ruta; ba.hidden = fin; }
+  cu.addEventListener('scroll', rev, {passive: true}); rev(); setTimeout(rev, 60); setTimeout(rev, 400);
+}
+
+(function () {
+  if (window.__cmpForz) return; window.__cmpForz = 1;
+  var EMB = window.parent !== window && /(^|[?&])embed=1/.test(location.search), ult = null;
+  var TX = {es: ['Lee este aviso hasta abajo y toca «Entendido» para continuar', 'Desliza para leer todo ↓'], u: ['Lea este aviso hasta abajo y toque «Entendido» para continuar', 'Deslice para leer todo ↓'], en: ['Read this notice to the end and tap “Got it” to continue', 'Scroll to read everything ↓']};
+  function datos() {
+    try {
+      if (!CMP.cargado || !AFT.nip || (typeof avzReal === 'function' && !avzReal())) return null;
+      var P = cmpPendientes().filter(function (o) { return o.clave !== 'limpio'; }); if (!P.length) return null;
+      var o = P[0], L = cmpL(), B = CMP_BTN[L], Pp = cmpPer(), cur = ((CMP.d || {})[Pp.desde] || {}), sol = !!cur.solicitudAG;
+      var E = o.E || cmpEstado(CMP.d, Pp.desde || ''), t = cmpTexto(o.clave, o.x, E);
+      var html = '<div class="cmp-av cmp-' + t.cls + '"><h3>' + t.ic + ' ' + cmpfEsc(t.t) + '</h3>' + t.p.map(function (p) { return '<p>' + p + '</p>'; }).join('') +
+        (t.hist ? '<div class="cmp-hist">' + t.hist.map(function (h) { return '<span>' + cmpfEsc(h[0]) + ': <b>' + cmpfEsc(h[1]) + '</b></span>'; }).join('') + '</div>' : '') +
+        (t.chip ? '<div class="cmp-pie"><span class="cmp-chip">' + cmpfEsc(t.chip) + '</span></div>' : '') + '</div>';
+      return {ruta: o.ruta, cls: t.cls, html: html, ag: !!t.ag, sol: sol, ok: B[0], agTxt: sol ? B[2] : B[1], titulo: TX[L][0], desliza: TX[L][1]};
+    } catch (e) { console.warn('cmp forzoso', e); return null; }
+  }
+  function sync(forzar) {
+    var d = datos(), firma = d ? d.ruta + '|' + d.sol + '|' + d.html.length : '';
+    if (firma === ult && !forzar) return; ult = firma;
+    if (EMB) { try { parent.postMessage({ft: 'cmpForzoso', d: d}, '*'); } catch (e) {} return; }
+    cmpfPinta(d, {ok: function (r) { cmpOk(r); }, ag: function () { cmpPideAG(); }});
+  }
+  var _cp = cmpPintar; cmpPintar = function () { var r = _cp.apply(this, arguments); try { sync(); } catch (e) {} return r; };
+  window.addEventListener('message', function (ev) {
+    var x = ev.data || {}; if (!EMB || ev.source !== window.parent) return;
+    if (x.ft === 'cmpOk' && x.ruta) { try { cmpOk(String(x.ruta)); } catch (e) { console.warn('cmp ok', e); } }
+    else if (x.ft === 'cmpAg') { try { cmpPideAG(); } catch (e) {} setTimeout(function () { sync(true); }, 400); }
+    else if (x.ft === 'cmpPide') sync(true);
+  });
+  window.__cmpForzSync = sync;
+  try { sync(true); } catch (e) {}
+})();
+/* fin CMP-FORZOSO-1230 */
+
 
 /* ---------- avisos del Coach (Firebase) y de la app (calculados) ---------- */
 function avzCargar(){if(!avzReal())return Promise.resolve();const nip=AFT.nip;
@@ -8644,6 +8736,61 @@ document.addEventListener('click',ev=>{if(!rlReal())return;const t=ev.target;
   const o=t.closest&&t.closest('[data-rlop]');if(o){const [n,i]=o.dataset.rlop.split('|').map(Number),T=rlPasos(),ok=RL_OK[n]===i,box=o.closest('.rl-q');box.querySelectorAll('[data-rlop]').forEach(x=>x.setAttribute('aria-pressed',x===o));
     box.querySelector('.rl-res').textContent=ok?T['bv_p'+n+'_ok']:(T.bv_casi||'');box.querySelector('.rl-res').className='rl-res '+(ok?'ok':'no');const nx=document.querySelector('#avz-hojab [data-rlpaso="'+(n<6?n+1:'fin')+'"]');if(nx)nx.disabled=!ok;return}
   const p=t.closest&&t.closest('[data-rlpaso]');if(p&&!p.disabled){if(p.dataset.rlpaso==='fin'){document.getElementById('avz-hojab').hidden=true;try{localStorage.setItem('aft_paso_'+AFT.nip,new Date().toISOString())}catch(e){}avzToast(aT('✓ Terminaste el paso a paso de la adaptación.'));return}rlPaso(+p.dataset.rlpaso)}},true);
+
+/* ADAPT-PASO-1230 (Noé 30 dic 9:39 «Si pero cuando ya esté su plan cargado… Y a los que paguen después en cuanto se confirme el pago»; 10:25 «Si»):
+   a quien pagó la adaptación del reto (tipoRevision 'ingreso' o etiqueta «adaptación de entrenamiento»), en cuanto tenga cargado su plan del reto,
+   le abro UNA sola vez el paso a paso de la adaptación (los 6 pasos con su pregunta) y no se cierra hasta terminarlo con «Entendido».
+   Queda aft/alumnos/<nip>/pasoAdaptacion = {vistoEn, terminadoEn}, que el Coach muestra junto al tipo de revisión. */
+(function () {
+  if (window.__adaptPaso) return; window.__adaptPaso = 1;
+  var FORZ = false, abierto = false, n = 0;
+  function aplica() {
+    try {
+      if (!window.AFT || !AFT.listo || !AFT.nip || (typeof avzReal === 'function' && !avzReal())) return false;
+      var a = AFT.alumno || {}; if (!/reto/i.test(String(a.mod || ''))) return false;
+      var et = [].concat(a.etiquetas || []).map(String).join('|').toLowerCase();
+      if (a.tipoRevision !== 'ingreso' && !/adaptaci[oó]n de entrenamiento/.test(et)) return false;
+      if (a.pasoAdaptacion && a.pasoAdaptacion.terminadoEn) return false;
+      var P = AFT.planes || {}; return Object.keys(P).some(function (k) { var p = P[k] || {}; return /_reto$/.test(k) && !p.soloChequeo && p.rutinas && Object.keys(p.rutinas).length > 0; });
+    } catch (e) { return false; }
+  }
+  function hoja() { return document.getElementById('avz-hojab'); }
+  function ajusta() { var h = hoja(); if (!h || !FORZ) return; h.dataset.forzado = '1'; var x = h.querySelector('[data-avzhx]'); if (x) x.remove(); var f = h.querySelector('[data-rlpaso="fin"]'); if (f) f.textContent = (window.aT ? aT('Entendido') : 'Entendido'); }
+  var _rp = rlPaso; rlPaso = function (k) { var r = _rp.apply(this, arguments); try { ajusta(); } catch (e) {} return r; };
+  /* en window (fase de captura) para correr ANTES del clic original del paso a paso, que oculta la hoja al terminar */
+  window.addEventListener('click', function (ev) {
+    if (!FORZ) return; var h = hoja(); if (!h || h.hidden) return; var t = ev.target;
+    if (t === h || (t.closest && t.closest('[data-avzhx]'))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    var f = t.closest && t.closest('[data-rlpaso="fin"]');
+    if (f && !f.disabled) { FORZ = false; delete h.dataset.forzado; var ts = new Date().toISOString(); var a = AFT.alumno || {}; a.pasoAdaptacion = Object.assign({}, a.pasoAdaptacion || {}, {terminadoEn: ts});
+      aftPatch('aft/alumnos/' + AFT.nip + '/pasoAdaptacion', {terminadoEn: ts, version: 'adapt-paso-1230'}).catch(function (e) { console.warn('paso adaptación', e); }); }
+  }, true);
+  if (typeof aftAtrasPaso === 'function') { var _aa = aftAtrasPaso; aftAtrasPaso = function () { var h = hoja(); if (FORZ && h && !h.hidden) return true; return _aa.apply(this, arguments); }; }
+  /* Solo lo abro cuando el alumno de verdad lo ve: pestaña visible y, dentro de la app completa, que nada tape el marco
+     (la bienvenida, el selector de idioma o la ventana obligatoria de avisos) y que esa sección esté en pantalla. */
+  function libre() {
+    try {
+      if (document.visibilityState === 'hidden') return false;
+      var f = window.frameElement; if (!f) return true;
+      if (parent.document.visibilityState === 'hidden') return false;
+      var r = f.getBoundingClientRect(), H = parent.innerHeight || 800, W = parent.innerWidth || 400;
+      if (r.width < 50 || r.height < 50 || r.bottom < 60 || r.top > H - 60) return false;
+      var x = Math.min(Math.max(r.left + r.width / 2, 1), W - 1), y = Math.min(Math.max((Math.max(r.top, 0) + Math.min(r.bottom, H)) / 2, 1), H - 1);
+      return parent.document.elementFromPoint(x, y) === f;
+    } catch (e) { return true; }
+  }
+  function intenta() {
+    if (abierto) return; var esp = n++ < 90 ? 2000 : 5000;
+    if (!aplica() || !libre()) { setTimeout(intenta, esp); return; }
+    var h = hoja(); if (h && !h.hidden) { setTimeout(intenta, esp); return; }   /* espero a que cierre otra hoja que esté abierta */
+    abierto = true; FORZ = true; try { rlPaso(1); ajusta(); } catch (e) { FORZ = false; abierto = false; console.warn('paso adaptación', e); return; }
+    var a = AFT.alumno || {}; if (!(a.pasoAdaptacion && a.pasoAdaptacion.vistoEn)) { var ts = new Date().toISOString(); a.pasoAdaptacion = Object.assign({}, a.pasoAdaptacion || {}, {vistoEn: ts}); aftPatch('aft/alumnos/' + AFT.nip + '/pasoAdaptacion', {vistoEn: ts}).catch(function () {}); }
+  }
+  setTimeout(intenta, 3500);
+  window.__adaptPasoAplica = aplica; window.__adaptPasoLibre = libre;
+})();
+/* fin ADAPT-PASO-1230 */
+
 /* ---------- 4) lista del súper con la dieta del plan vigente ---------- */
 const RL_PAS=[[aTk('Carnes, pescado y huevo'),/pollo|pechuga|muslo|res\b|carne|bistec|molida|cerdo|lomo|pavo|jam[oó]n|at[uú]n|salm[oó]n|pescado|tilapia|camar[oó]n|huevo|clara|sardina|surimi/],
   [aTk('Lácteos'),/leche|yogur|queso|panela|reques[oó]n|cottage|k[eé]fir|crema(?! de)/],

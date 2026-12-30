@@ -14490,5 +14490,70 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
   if (document.readyState === 'complete') setTimeout(intenta, 300); else window.addEventListener('load', function(){ setTimeout(intenta, 300); });
 })();
 </script>
+<script id="cmp-forzoso-1230">
+/* CMP-FORZOSO-1230 (Noé 30 dic 9:39 y 10:25 «Si»): la ventana obligatoria de los avisos de faltas y del cambio a Autogestión va encima de TODA
+   la app completa. Los textos y el estado los calcula «Mi plan y registros» (iframe mp-frame) y me los manda con {ft:'cmpForzoso', d}; «Entendido»
+   y «Quiero cambiarme a Autogestión» se los regreso con {ft:'cmpOk', ruta} y {ft:'cmpAg'}. Sin X ni cerrar al tocar afuera. */
+
+/* CMPF-MODAL (MISMA-FUENTE en mi-plan.html y fittrack-alumno12.html): dibuja la ventana obligatoria de un aviso */
+function cmpfEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+function cmpfPinta(d, cb) {
+  var ov = document.getElementById('cmpf-ov');
+  if (!d) { if (ov) ov.remove(); document.documentElement.classList.remove('cmpf-on'); return; }
+  if (!document.getElementById('cmpf-css')) {
+    var css = '.cmp-av{border-radius:14px;padding:12px 12px 10px;border:1.5px solid;display:grid;gap:7px;margin:10px 0;text-align:left}.cmp-av h3{font-size:15px;margin:0;line-height:1.25}.cmp-av p{font-size:13.5px;line-height:1.42;margin:0;color:#0C2630}' +
+    '.cmp-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}.cmp-bts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}' +
+    '.cmp-chip{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;background:#fff}.cmp-b1{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:13px;font-family:inherit;color:#fff;cursor:pointer}' +
+    '.cmp-b2{border:1.5px solid currentColor;background:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}.cmp-b2[disabled]{opacity:.6;cursor:default}' +
+    '.cmp-hist{display:flex;gap:6px;flex-wrap:wrap}.cmp-hist span{font-size:12px;background:#fff;border:1px solid #F0A39C;border-radius:8px;padding:4px 8px}.cmp-hist b{color:#A3221A}' +
+    '.cmp-azu{background:#EEF9FB;border-color:#8FD3E0}.cmp-azu h3{color:#065666}.cmp-azu .cmp-chip{color:#065666;border:1px solid #8FD3E0}.cmp-azu .cmp-b1{background:#0A8FA8}' +
+    '.cmp-amb{background:#FEF3DC;border-color:#F3C46F}.cmp-amb h3{color:#8A5300}.cmp-amb .cmp-chip{color:#8A5300;border:1px solid #F3C46F}.cmp-amb .cmp-b1{background:#E8920A}' +
+    '.cmp-roj{background:#FCECEA;border-color:#F0A39C}.cmp-roj h3{color:#A3221A}.cmp-roj .cmp-chip{color:#A3221A;border:1px solid #F0A39C}.cmp-roj .cmp-b1{background:#D93025}.cmp-roj .cmp-b2{color:#A3221A}' +
+    '.cmp-ver{background:#E6F5ED;border-color:#9ED3B5}.cmp-ver h3{color:#135E38}.cmp-ver .cmp-b1{background:#1A7F4B}.cmp-gr{background:#EEF1F2;border-color:#C9D3D6}.cmp-gr h3{color:#2B4048}.cmp-gr .cmp-b1{background:#476770}';
+    css += '#cmpf-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(6,30,38,.74);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}' +
+      '.cmpf-caja{width:100%;max-width:460px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;border-radius:16px;border:1.5px solid;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.35);font-family:"DM Sans",system-ui,sans-serif;box-sizing:border-box}' +
+      '.cmpf-tit{font-size:13.5px;font-weight:700;line-height:1.35;padding:12px 14px;background:rgba(255,255,255,.75);border-bottom:1px solid rgba(0,0,0,.08);color:#0C2630}' +
+      '.cmpf-cuerpo{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px;flex:1 1 auto;min-height:60px}.cmpf-cuerpo .cmp-av{border:0;background:transparent;padding:4px 0 14px;margin:8px 0}' +
+      '.cmpf-pie{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;padding:10px 12px;border-top:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.75)}' +
+      '.cmpf-pie .cmp-b1{flex:1 1 140px;padding:12px 14px;font-size:15px}.cmpf-pie .cmp-b1[disabled]{opacity:.42;cursor:default}.cmpf-pie .cmp-b2{flex:1 1 100%}' +
+      '.cmpf-baja{flex:1 1 100%;border:0;background:transparent;font-family:inherit;font-weight:700;font-size:13.5px;color:#065666;padding:4px;cursor:pointer}.cmpf-baja[hidden]{display:none}html.cmpf-on,html.cmpf-on body{overflow:hidden}';
+    var st = document.createElement('style'); st.id = 'cmpf-css'; st.textContent = css; document.head.appendChild(st);
+  }
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'cmpf-ov'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov);
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-cmpf]') : null; e.stopPropagation(); if (!b) return; e.preventDefault();
+      if (b.dataset.cmpf === 'baja') { var c = ov.querySelector('.cmpf-cuerpo'); if (c) c.scrollTo({top: c.scrollHeight, behavior: 'smooth'}); return; }
+      if (b.disabled) return;
+      if (b.dataset.cmpf === 'ok') { b.disabled = true; ov.dataset.enviado = ov.dataset.ruta; (ov.__cb || {}).ok && ov.__cb.ok(ov.dataset.ruta); }
+      else if (b.dataset.cmpf === 'ag') { b.disabled = true; (ov.__cb || {}).ag && ov.__cb.ag(); }
+    }, true);
+    ['keydown', 'touchmove'].forEach(function (t) { ov.addEventListener(t, function (e) { if (t === 'keydown' && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } if (t === 'touchmove' && !(e.target.closest && e.target.closest('.cmpf-cuerpo'))) e.preventDefault(); }, {passive: false}); });
+  }
+  ov.__cb = cb;
+  var mismo = ov.dataset.ruta === d.ruta && ov.querySelector('.cmpf-cuerpo'), top = mismo ? ov.querySelector('.cmpf-cuerpo').scrollTop : 0;
+  ov.dataset.ruta = d.ruta;
+  ov.innerHTML = '<div class="cmpf-caja cmp-' + cmpfEsc(d.cls) + '"><div class="cmpf-tit">' + cmpfEsc(d.titulo) + '</div><div class="cmpf-cuerpo" tabindex="0">' + d.html + '</div>' +
+    '<div class="cmpf-pie"><button type="button" class="cmpf-baja" data-cmpf="baja" hidden>' + cmpfEsc(d.desliza) + '</button>' +
+    (d.ag ? '<button type="button" class="cmp-b2" data-cmpf="ag"' + (d.sol ? ' disabled' : '') + '>' + cmpfEsc(d.agTxt) + '</button>' : '') +
+    '<button type="button" class="cmp-b1" data-cmpf="ok">' + cmpfEsc(d.ok) + '</button></div></div>';
+  document.documentElement.classList.add('cmpf-on');
+  var cu = ov.querySelector('.cmpf-cuerpo'), ok = ov.querySelector('[data-cmpf="ok"]'), ba = ov.querySelector('[data-cmpf="baja"]'), visto = false;
+  if (mismo) cu.scrollTop = top;
+  function rev() { var fin = visto || cu.scrollHeight - cu.clientHeight - cu.scrollTop <= 8; if (fin) visto = true; ok.disabled = !fin || ov.dataset.enviado === d.ruta; ba.hidden = fin; }
+  cu.addEventListener('scroll', rev, {passive: true}); rev(); setTimeout(rev, 60); setTimeout(rev, 400);
+}
+
+(function () {
+  if (window.__cmpForzPadre) return; window.__cmpForzPadre = 1;
+  function fr() { var f = document.getElementById('mp-frame'); return f && f.contentWindow ? f.contentWindow : null; }
+  window.addEventListener('message', function (ev) {
+    var x = ev.data || {}; if (x.ft !== 'cmpForzoso') return; var w = fr(); if (!w || ev.source !== w) return;
+    cmpfPinta(x.d || null, {ok: function (r) { try { w.postMessage({ft: 'cmpOk', ruta: r}, '*'); } catch (e) {} }, ag: function () { try { w.postMessage({ft: 'cmpAg'}, '*'); } catch (e) {} }});
+  });
+  /* si la app completa sale de la cuenta (se quita la parte de registros), se quita la ventana */
+  setInterval(function () { var f = document.getElementById('mp-frame'); if (document.getElementById('cmpf-ov') && (!f || !f.getAttribute('src'))) cmpfPinta(null); }, 3000);
+})();
+</script>
 </body>
 </html>
