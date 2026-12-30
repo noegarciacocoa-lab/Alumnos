@@ -2586,6 +2586,11 @@ function tabDe(k) { var e = estDe(k); return e === 'por_mudar' ? 'activo' : e } 
 function enHarbiz(k) { return estDe(k) === 'por_mudar' }
 function activos() { return Object.keys(S.A).filter(function (k) { return !!EST_ACTIVO[estDe(k)] }) }
 function activosApp() { return Object.keys(S.A).filter(function (k) { return estDe(k) === 'activo' }) }   // ya registran en ArtFitTrack
+/* MONITOREO-INSTALADA-1229 (Noé 29 dic 22:11): junto a cada alumno, cómo entró la última vez: 📲 con la app instalada o 🌐 desde el navegador (aft/alumnos/<nip>.ultimoAcceso, lo guarda la app de alumnos desde el 29 dic 21:45); ⚠️ si entró a la parte de registros sola en vez de la app completa. */
+function marcaApp(k) { var u = (S.A[k] || {}).ultimoAcceso; if (!u || !('instalada' in u)) return ''; var f = ''; try { f = new Date(u.en).toLocaleString('es-MX', {timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) } catch (e) {}
+  var d = {ios: 'iPhone', android: 'Android', web: 'computadora'}[u.dispositivo] || u.dispositivo || '', suelta = u.dentroAppMadre === false;
+  var t = (u.instalada ? 'La tiene instalada' : 'Entra desde el navegador') + (d ? ' · ' + d : '') + (f ? ' · último acceso ' + f : '') + (suelta ? ' · entró a la parte de registros sola, no a la app completa' : ' · por la app completa');
+  return ' <span class="tag" title="' + esc(t) + '">' + (u.instalada ? '📲 instalada' : '🌐 navegador') + (suelta ? ' ⚠️' : '') + '</span>' }
 function marcaHz(k) { return enHarbiz(k) ? '<span class="p p-vi hzm" title="Sigue en Harbiz hasta su carga a ArtFitTrack (estado: por mudar)">En Harbiz</span>' : '' }
 function notaHz(n) { return n ? '<div class="tiny hzn"><span>🏠 ' + n + ' alumno' + (n > 1 ? 's activos siguen' : ' activo sigue') + ' en Harbiz hasta su carga a ArtFitTrack: su cumplimiento se ve allá.</span><button class="btn sm gh" data-act="verHz">Ver quiénes</button></div>' : '' }
 function filaHz(base0, mudF) {
@@ -2671,7 +2676,7 @@ function vClientes(){var ks=Object.keys(S.A),cnt={activo:0,pausa:0,ingreso:0,baj
   h+='<div class="tw"><table class="t"><thead><tr><th><div class="nmc"><input type="checkbox" data-act="chkTodos"'+(todos?' checked':'')+' aria-label="Seleccionar página"> Cliente</div></th><th>Etiquetas</th><th>Modalidad</th><th>Tipo de revisión</th><th>Plan</th><th>Próximo chequeo</th><th>Aprob.</th><th>Rend.</th><th>Cumplimiento</th><th>Última actividad</th><th>Pago</th></tr></thead><tbody>';
   if(!pv.length)h+='<tr><td colspan="11" class="muted" style="padding:18px">Nadie en esta lista.</td></tr>';
   pv.forEach(function(k){var a=S.A[k],e=EV[k]||{},r=S.res[k]||{},sp=semPlan(k),sus=a.suscripcion||{},pg=a.pago||{};
-    h+='<tr class="cl" data-abrir="'+k+'"><td><div class="nmc"><input type="checkbox" data-act="chk" data-nip="'+k+'"'+(S.chk[k]?' checked':'')+' aria-label="Seleccionar"><button class="kb" data-act="fila" data-nip="'+k+'" aria-label="Acciones">⋮</button>'+av(k)+'<div><a href="#">'+esc(a.nombre)+'</a>'+marcaHz(k)+'<div class="s2">NIP '+esc(k)+' · '+esc((a.perfil||{}).correo||modTxt(a.mod))+'</div></div></div></td>'+
+    h+='<tr class="cl" data-abrir="'+k+'"><td><div class="nmc"><input type="checkbox" data-act="chk" data-nip="'+k+'"'+(S.chk[k]?' checked':'')+' aria-label="Seleccionar"><button class="kb" data-act="fila" data-nip="'+k+'" aria-label="Acciones">⋮</button>'+av(k)+'<div><a href="#">'+esc(a.nombre)+'</a>'+marcaHz(k)+marcaApp(k)+'<div class="s2">NIP '+esc(k)+' · '+esc((a.perfil||{}).correo||modTxt(a.mod))+'</div></div></div></td>'+
      '<td>'+lista(a.etiquetas).map(function(t){return '<span class="tag">'+esc(t)+'</span>'}).join('')+'</td><td>'+modTxt(a.mod)+'</td><td><span class="tag">'+esc(a.revision||'—')+'</span></td>'+
      '<td class="small" style="white-space:nowrap">'+(sp?'Sem. '+sp.n+' de '+sp.t+'<div class="tiny">'+esc(fc(sp.p.desde))+' – '+esc(fc(sp.p.hasta))+'</div>':'—')+'</td>'+
      '<td class="small" style="white-space:nowrap">'+esc(fc((a.chequeo||{}).proximo))+'</td><td>'+(a.tipoRevision==='no_aplica'?'<span class="p p-g" title="No aplica revisión">No aplica</span>':ptc(e.aprob))+'</td><td>'+ptc(e.rend)+'</td>'+
