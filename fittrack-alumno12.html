@@ -13422,7 +13422,7 @@ function r240Hoja(){
     return _orig(m);
   };
   function quitar(){ var _eraMud = !!window.__aftMud; _mpNip = null; window.__aftMud = null; window.__aftBatVivo = null; if (_eraMud) { try{ applyLang(); }catch(e){} } var b = document.getElementById('sw-mp'); if (b) b.style.display = 'none';
-    var f = document.getElementById('mp-frame'); if (f) f.removeAttribute('src'); var d = _device(); if (d) d.classList.remove('modo-mp'); }
+    var f = document.getElementById('mp-frame'); if (f) f.removeAttribute('src'); var d = _device(); if (d) { d.classList.remove('modo-mp'); d.classList.remove('aft-pausa'); } window.__aftPausa = null; }
   var _visto = null, _intMud = {}, _sinTapar = false, _ultSes = null;
   /* SESION-MADRE-1222 (Noé 22 dic, caso Zayra): aviso en pantalla cuando no se pudo abrir su cuenta de ArtFitTrack (antes se quedaba callada) */
   function _sesAviso(nip, r, err){
@@ -13463,8 +13463,10 @@ function r240Hoja(){
         _intMud[nip] = 0; _sesAviso(null);
         var dv2 = _device(); if (dv2) dv2.classList.remove('aft-chk');
         var _P = (typeof _ftPropio !== 'undefined') ? _ftPropio : {}, _solo = _P.soloAft === nip;   /* ENTRADA-1229 */
-        if (!(a ? (a.estado === 'activo' || (_solo && a.estado !== 'baja')) : _solo)) { try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
+        if (!(a ? (a.estado === 'activo' || a.estado === 'pausa' || (_solo && a.estado !== 'baja')) : _solo)) {   /* ENTRADA-1229b: pausa también */ try { localStorage.removeItem('aft_mud_' + nip); } catch (e) {} quitar(); return; }
         try { localStorage.setItem('aft_mud_' + nip, '1'); } catch (e) {}
+        /* ENTRADA-1229b: en pausa entra a la app completa pero SOLO ve su pantalla de pausa (en «Mi plan y registros»): sin Entreno, Nutrición ni lo demás, como en su pausa */
+        window.__aftPausa = a.estado === 'pausa' ? nip : null; try { var dvP = _device(); if (dvP) dvP.classList.toggle('aft-pausa', !!window.__aftPausa); } catch (e) {}
         _mpNip = nip; window.__aftMud = nip; try{ applyLang(); if (typeof _visible === 'function' && _visible('r278-overlay')) r278Canales(); }catch(e){} try{ if (a.tipoRevision && typeof window.__revAftSet === 'function') window.__revAftSet(nip, a.tipoRevision, a.revision); }catch(e){} try{ if (typeof _bv !== 'undefined' && _bv && _bv.mk && !_bv.terminado && document.getElementById('bv').classList.contains('on')) { _bv.P = _bv.mk(); _bv.i = Math.min(_bv.i, _bv.P.length - 1); bvRender(); } }catch(e){} var b = document.getElementById('sw-mp'); if (b) b.style.display = '';
         ftModo('mp');
       }).catch(function(err){
@@ -13545,7 +13547,7 @@ function r240Hoja(){
       /* ENTRADA-1229 (Noé 29 dic 20:21–20:27): el alumno que SOLO está en ArtFitTrack (reto, nuevos ingresos; sin ficha en la base vieja) entra
          SIEMPRE a la app completa, también antes de tener plan (registro inicial, chequeo de inicio del reto). Antes se le mandaba a mi-plan.html suelto. */
       var solo = !base || !!base.porConfirmarPago;
-      if (!A || A.estado === 'baja' || (A.estado !== 'activo' && !solo)) return null;
+      if (!A || A.estado === 'baja' || (A.estado !== 'activo' && A.estado !== 'pausa' && !solo)) return null;   /* ENTRADA-1229b: pausa también */
       var esReto = /reto/i.test(String(A.mod || ''));   /* RETO-MADRE-1220: los del reto entran aquí en cuanto tienen plan; sin plan (solo su chequeo de inicio) siguen en su Mi plan */
       var L = lunesDe(new Date()), L1 = new Date(L); L1.setDate(L1.getDate() + 7); var f2 = new Date(L1); f2.setDate(f2.getDate() + 6);
       return Promise.all([J('aft/agenda/' + nip + '.json?orderBy=%22$key%22&startAt=%22' + iso(L) + '%22&endAt=%22' + iso(f2) + '%22'), J('aft/planes/' + nip + '.json')]).then(function(r){
@@ -14325,6 +14327,117 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
       var n = 0, iv = setInterval(function(){ if (++n > 20 || !window._pa390Llenando) { clearInterval(iv); return; } document.querySelectorAll('.f1-ov.on').forEach(function(o){ o.classList.remove('on'); }); }, 400);
     }
   };
+})();
+</script>
+<style id="inst-app-1229-css">
+#inst1229{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9000;background:#fff;color:#0c2630;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.22);border:1.5px solid #b9e3e8;padding:14px 14px 12px;font-family:inherit;max-width:520px;margin:0 auto}
+#inst1229 .i-t{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;margin:0 28px 6px 0}
+#inst1229 .i-t img{width:36px;height:36px;border-radius:9px;flex:none}
+#inst1229 .i-d{font-size:14px;line-height:1.45;margin:0 0 10px}
+#inst1229 ol{margin:0 0 10px;padding-left:22px;font-size:14px;line-height:1.5}
+#inst1229 ol li{margin:2px 0}
+#inst1229 .i-b{display:flex;gap:8px;flex-wrap:wrap}
+#inst1229 button{font:inherit;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer;min-height:44px}
+#inst1229 .i-pri{background:#0891B2;color:#fff;border:0;flex:1 1 auto}
+#inst1229 .i-sec{background:#fff;color:#0F6F78;border:1.5px solid #b9e3e8}
+#inst1229 .i-x{position:absolute;top:8px;right:8px;width:36px;height:36px;min-height:0;padding:0;border:0;background:none;font-size:20px;color:#5b7377}
+@media (prefers-color-scheme: dark){#inst1229{background:#12262c;color:#e6f2f4;border-color:#1f4b53}#inst1229 .i-sec{background:transparent;color:#7fd3dd;border-color:#1f4b53}#inst1229 .i-x{color:#9bb5b9}}
+</style>
+<script id="inst-app-1229">
+/* INSTALAR-APP-1229 (Noé 29 dic 18:52 y 19:05 «Si»): aviso para dejar la app de alumnos instalada en el celular.
+   NO toca manifest.json ni la app ya instalada «FitTrack» (lo que rompió el ingreso el 26 dic). Solo muestra un aviso:
+   - nunca dentro de la app instalada (display-mode standalone / iPhone navigator.standalone) ni en computadora;
+   - solo con el alumno ya dentro (después del NIP);
+   - Android con Chrome: botón «Instalar» (ventana del propio Chrome, con el manifest.json de siempre); si Chrome no la ofrece, los pasos del menú ⋮;
+   - iPhone: Compartir → Agregar a inicio;
+   - navegador dentro de otra app (Instagram, Facebook…): que la abra en Chrome o Safari;
+   - «Ya la tengo instalada» = no vuelve a salir en ese celular; «Ahora no» = vuelve en 3 días. */
+(function(){
+  var KEY = 'aft_inst_1229', DIAS = 3;
+  function instalada(){ try{ return ['standalone','fullscreen','minimal-ui'].some(function(m){ return matchMedia('(display-mode: ' + m + ')').matches; }) || navigator.standalone === true; }catch(e){ return false; } }
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var android = /Android/i.test(ua);
+  var enOtraApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|Snapchat/i.test(ua) || (android && /; wv\)/.test(ua));
+  var evt = null;
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); evt = e; if (document.getElementById('inst1229')) pinta(true); });
+  window.addEventListener('appinstalled', function(){ guarda({hecho: Date.now(), por: 'appinstalled'}); quita(); });
+  function lee(){ try{ return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }catch(e){ return {}; } }
+  function guarda(o){ try{ var s = lee(); Object.keys(o).forEach(function(k){ s[k] = o[k]; }); localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){} }
+  function toca(){ var s = lee(); if (s.hecho) return false; if (s.luego && Date.now() - s.luego < DIAS * 864e5) return false; return true; }
+  /* no se encima a otras ventanas de la app (novedades, avisos): si en el centro de la pantalla hay algo fijo, espera */
+  function hayModal(){ try{
+    if (document.querySelector('dialog[open]')) return true;
+    var vw = innerWidth, vh = innerHeight, L = [].slice.call(document.body.children);
+    [].slice.call(document.body.children).forEach(function(c){ [].push.apply(L, [].slice.call(c.children || [])); });
+    for (var i = 0; i < L.length; i++) { var n = L[i]; if (n.id === 'inst1229' || n.id === 'inst1229d') continue; var cs = getComputedStyle(n);
+      if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
+      var r = n.getBoundingClientRect(); if (r.width >= vw * 0.9 && r.height >= vh * 0.6) return true; }
+  }catch(e){} return false; }
+  function usted(){ try{ if (typeof r321cUsted === 'function') return r321cUsted(); return !!(window.AFT && AFT.alumno && AFT.alumno.trato === 'usted'); }catch(e){ return false; } }
+  function lang(){ try{ if (typeof currentLang !== 'undefined' && currentLang) return currentLang; var l = (window.AFT && AFT.alumno && AFT.alumno.idioma) || localStorage.getItem('fittrack_lang') || 'es'; return String(l).slice(0, 2); }catch(e){ return 'es'; } }
+  var TX = {
+    es: {t: '📲 Instala ArtFitTrack en tu celular', d: 'Así la abres con un toque, como cualquier app, y entras directo con tu NIP.',
+      ios: ['Toca <b>Compartir</b> <span aria-hidden="true">⬆️</span> (abajo, o dentro del menú <b>•••</b>).', 'Desliza hacia abajo y toca <b>Agregar a inicio</b> (si no la ves, toca <b>Ver más</b>).', 'Toca <b>Agregar</b>.'],
+      and: ['Toca el menú <b>⋮</b> de Chrome (arriba a la derecha).', 'Toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.', 'Confirma con <b>Instalar</b>.'],
+      otra: 'Para poder instalarla, abre este enlace en <b>Chrome</b> (Android) o en <b>Safari</b> (iPhone): en el menú de esta pantalla busca «Abrir en el navegador».',
+      bIns: 'Instalar', bYa: 'Ya la tengo instalada', bLuego: 'Ahora no', cerrar: 'Cerrar'},
+    es_u: {t: '📲 Instale ArtFitTrack en su celular', d: 'Así la abre con un toque, como cualquier app, y entra directo con su NIP.',
+      ios: ['Toque <b>Compartir</b> <span aria-hidden="true">⬆️</span> (abajo, o dentro del menú <b>•••</b>).', 'Deslice hacia abajo y toque <b>Agregar a inicio</b> (si no la ve, toque <b>Ver más</b>).', 'Toque <b>Agregar</b>.'],
+      and: ['Toque el menú <b>⋮</b> de Chrome (arriba a la derecha).', 'Toque <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.', 'Confirme con <b>Instalar</b>.'],
+      otra: 'Para poder instalarla, abra este enlace en <b>Chrome</b> (Android) o en <b>Safari</b> (iPhone): en el menú de esta pantalla busque «Abrir en el navegador».',
+      bIns: 'Instalar', bYa: 'Ya la tengo instalada', bLuego: 'Ahora no', cerrar: 'Cerrar'},
+    en: {t: '📲 Install ArtFitTrack on your phone', d: 'Open it with one tap, like any app, and go straight in with your PIN.',
+      ios: ['Tap <b>Share</b> <span aria-hidden="true">⬆️</span> (at the bottom, or inside the <b>•••</b> menu).', 'Scroll down and tap <b>Add to Home Screen</b> (if you don’t see it, tap <b>More</b>).', 'Tap <b>Add</b>.'],
+      and: ['Tap Chrome’s <b>⋮</b> menu (top right).', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.', 'Confirm with <b>Install</b>.'],
+      otra: 'To install it, open this link in <b>Chrome</b> (Android) or <b>Safari</b> (iPhone): look for “Open in browser” in this screen’s menu.',
+      bIns: 'Install', bYa: 'I already installed it', bLuego: 'Not now', cerrar: 'Close'}
+  };
+  function tx(){ var l = lang(); if (l === 'es') return usted() ? TX.es_u : TX.es; return TX[l] || TX.en; }
+  function quita(){ var el = document.getElementById('inst1229'); if (el) el.remove(); }
+  function pinta(rehacer){
+    if (instalada() || !toca()) { quita(); return; }
+    var T = tx(), el = document.getElementById('inst1229');
+    if (el && !rehacer) return;
+    if (!el) { el = document.createElement('div'); el.id = 'inst1229'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T.t.replace(/^\S+\s/, '')); document.body.appendChild(el); }
+    var cuerpo;
+    if (enOtraApp) cuerpo = '<p class="i-d">' + T.otra + '</p>';
+    else if (android && evt) cuerpo = '<p class="i-d">' + T.d + '</p>';
+    else if (ios) cuerpo = '<p class="i-d">' + T.d + '</p><ol>' + T.ios.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>';
+    else cuerpo = '<p class="i-d">' + T.d + '</p><ol>' + T.and.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>';
+    el.innerHTML = '<button type="button" class="i-x" data-i="luego" aria-label="' + T.cerrar + '">✕</button>' +
+      '<div class="i-t"><img src="icon.png" alt="">' + T.t.replace(/^📲\s*/, '') + '</div>' + cuerpo +
+      '<div class="i-b">' + (android && evt && !enOtraApp ? '<button type="button" class="i-pri" data-i="ins">' + T.bIns + '</button>' : '') +
+      '<button type="button" class="i-sec" data-i="ya">' + T.bYa + '</button><button type="button" class="i-sec" data-i="luego">' + T.bLuego + '</button></div>';
+  }
+  document.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest && ev.target.closest('#inst1229 [data-i]'); if (!b) return;
+    var a = b.getAttribute('data-i');
+    if (a === 'ya') { guarda({hecho: Date.now(), por: 'alumno'}); quita(); }
+    else if (a === 'luego') { guarda({luego: Date.now()}); quita(); }
+    else if (a === 'ins' && evt) { var e = evt; evt = null; try{ e.prompt(); e.userChoice.then(function(r){ if (r && r.outcome === 'accepted') { guarda({hecho: Date.now(), por: 'prompt'}); quita(); } else pinta(true); }); }catch(err){ pinta(true); } }
+  });
+  var DIAG = /[?&]diag=1/.test(location.search);
+  function diag(dentro){ if (!DIAG) return; var d = document.getElementById('inst1229d'); if (!d) { d = document.createElement('div'); d.id = 'inst1229d'; d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#111;color:#0f0;font:12px monospace;padding:6px;white-space:pre-wrap'; document.body.appendChild(d); }
+    var s0 = lee(); d.textContent = 'diag aviso · celular:' + (ios ? 'iPhone' : android ? 'Android' : 'NO (computadora)') + ' · instalada:' + instalada() + ' · dentro:' + dentro + ' · ventana encima:' + hayModal() + ' · toca:' + toca() + (s0.hecho ? ' (ya dijo instalada)' : '') + (s0.luego ? ' (Ahora no ' + new Date(s0.luego).toLocaleString() + ')' : '') + ' · otraApp:' + enOtraApp + ' · botonChrome:' + !!evt + ' · vistos:' + visto; }
+  /* espera a que el alumno ya esté dentro (después del NIP) y a que la pantalla de inicio se calme */
+  var t0 = Date.now(), visto = 0;
+  var iv = setInterval(function(){
+    if (Date.now() - t0 > 10 * 60 * 1000) { clearInterval(iv); return; }
+    if (!(ios || android) || instalada() || !toca()) { if (DIAG) { diag(false); return; } clearInterval(iv); return; }
+    var dentro = false; try{ dentro = (typeof currentAlumno !== 'undefined' && !!currentAlumno) || (window.top === window && !!(window.AFT && AFT.listo && AFT.nip)); }catch(e){}
+    diag(dentro);
+    if (!dentro || hayModal()) { visto = 0; return; }
+    if (++visto < 4) return;   // ~8 s ya dentro
+    clearInterval(iv); pinta(false);
+  }, 2000);
+})();
+</script>
+<style id="entrada-1229b-css">.device.aft-pausa [id^="sw-"]:not(#sw-mp){display:none!important}</style>
+<script id="entrada-1229b">
+/* ENTRADA-1229b: alumno en pausa dentro de la app completa: cualquier cambio de pestaña regresa a su pantalla de pausa */
+(function(){ if (typeof ftModo !== 'function') return; var _fm = ftModo;
+  ftModo = function(m){ try { if (window.__aftPausa && typeof currentAlumno !== 'undefined' && currentAlumno === window.__aftPausa && m !== 'mp') m = 'mp'; } catch (e) {} return _fm(m); };
 })();
 </script>
 <script id="entrada-1229">
