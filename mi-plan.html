@@ -1,4 +1,19 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ArtFitTrack · Mi plan y registros</title>
+<script id="entrada-1229">
+/* ENTRADA-1229 (Noé 29 dic 20:21–20:30): los alumnos entran SIEMPRE a la app completa (fittrack-alumno12.html), donde «Mi plan y registros»
+   va integrada con todo lo demás. Si esta página se abre SOLA (liga vieja de bienvenida o ícono instalado desde aquí), pasa a la app completa
+   con su NIP. Dentro de la app completa (iframe, embed=1) no cambia nada. ?desde=app (la app completa la mandó aquí) o ?solo=1: se queda sola. */
+(function(){ try {
+  if (location.hostname !== 'noegarciacocoa-lab.github.io' || !/\/mi-plan\.html$/.test(location.pathname)) return;
+  var arriba = true; try { arriba = window.self === window.top; } catch (e) { arriba = false; }
+  if (!arriba) return;
+  var q = new URLSearchParams(location.search);
+  if (q.get('embed') === '1' || q.get('desde') === 'app' || q.get('solo') === '1') return;
+  try { var t0 = +sessionStorage.getItem('aft_a_app') || 0; if (Date.now() - t0 < 20000) return; sessionStorage.setItem('aft_a_app', String(Date.now())); } catch (e) {}
+  var n = q.get('nip'); if (!/^\d{4}$/.test(n || '')) { try { n = localStorage.getItem('aft_nip'); } catch (e) { n = null; } }
+  location.replace('fittrack-alumno12.html' + (/^\d{4}$/.test(n || '') ? '?nip=' + n : ''));
+} catch (e) {} })();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script id="aft-sesion-1222">
 /* AFT-SESION-1222 · sesión del ALUMNO para las bases de ArtFitTrack (fittrack-pro-1ef09) y de farmacología (farmacologia-1ecc0).

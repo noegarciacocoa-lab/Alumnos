@@ -11568,9 +11568,8 @@ ACT.pnlSem = function (el) { var v = +el.dataset.v; S.PNL.lunes = v ? sumaDias(p
    Al guardar: NIP de 4 dígitos libre (verificado contra aft/alumnos, fittrack_ingreso y fittrack_data/alumnos, solo lectura shallow,
    justo antes de escribir) → aft/alumnos/<nip> = {nombre, perfil:{telefono,email,genero}, estado:'ingreso', mod:'gestion', idioma,
    creadoEn, chequeo:{proximo, formulario:'ingreso_registro', tipo:'ingreso'}, pago:{precio8:2800}}; se relee para verificar.
-   Después muestra para copiar el NIP, su enlace a «Mi plan» y su enlace de pago. Cada tarjeta de ingreso tiene «🔗 Enlaces y NIP».
-   La invitación copiada ya usa mi-plan.html y el enlace de pago (antes fittrack-alumno12). */
-var ING_APP = 'https://noegarciacocoa-lab.github.io/Alumnos/mi-plan.html?nip=', ING_PAGO = 'https://buy.stripe.com/28EeV6bUT8Yj7N6ggqcbC00?client_reference_id=';
+   Después muestra para copiar el NIP, su enlace a la app completa (ENTRADA-1229: fittrack-alumno12.html?nip=, nunca mi-plan.html suelto) y su enlace de pago. Cada tarjeta de ingreso tiene «🔗 Enlaces y NIP». */
+var ING_APP = 'https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html?nip='   /* ENTRADA-1229: la app completa, nunca mi-plan.html suelto */, ING_PAGO = 'https://buy.stripe.com/28EeV6bUT8Yj7N6ggqcbC00?client_reference_id=';
 function ingCopiar(t, msg) { try { if (typeof copia === 'function') return copia(t, msg) } catch (e) {} try { navigator.clipboard.writeText(t); aviso(msg || '✓ Copiado') } catch (e) { aviso('No pude copiar: selecciónalo a mano', 1) } }
 ACT.ingNuevo = function () {
   var f0 = sumaDias(hoy(), 3);
@@ -13755,7 +13754,7 @@ function chqvSeccion(nip) {
      (su liga de ArtFitTrack y su NIP, con la redacción de Noé del mensaje de Crystell), con «Copiar» y «Abrir WhatsApp» a su número.
      También se puede volver a abrir con «💬 Mensaje de bienvenida» junto a «✓ Pago confirmado». */
   function bienvenidaTxt(nip, d) {
-    var app = 'https://noegarciacocoa-lab.github.io/Alumnos/mi-plan.html?nip=' + nip, h = /^(h|hombre|masc|male)/i.test(String(d.sexo || '').trim()),
+    var app = 'https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html?nip=' + nip,   /* ENTRADA-1229: la app completa */ h = /^(h|hombre|masc|male)/i.test(String(d.sexo || '').trim()),
       us = d.trato === 'usted', en = /^en/i.test(String(d.idioma || '')), tarjeta = /st|stripe|tarjeta/i.test(String((d.pg || {}).metodo || '')), n = d.pila || String(d.nombre || '').split(' ')[0];
     if (en) return 'Welcome to the team, ' + n + '! ' + (tarjeta ? 'I received your payment' : 'I received your receipt') + ', thank you. Your ArtFitTrack account is ready.\n\n' +
       'Log in here: ' + app + '\nYour PIN: ' + nip + '\n\nIn «My check-ins» fill out your registration:\n1. Your form (there you choose the Monday you want to start).\n2. Your weight and measurements.\n3. Your 4 photos.\n' +
