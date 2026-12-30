@@ -13624,9 +13624,9 @@ function r240Hoja(){
     try{   /* mapa de volumen de la semana (series que tocaban hasta hoy contra las hechas) */
       var M = x.mapa, viejo = (typeof _mapa !== 'undefined' && _mapa) || {};
       if (M && M.grupos){ var G = {}, th = 0, tt = 0, Gv = (viejo.semana && viejo.semana.grupos) || {};
-        Object.keys(M.grupos).forEach(function(k){ var g = M.grupos[k]; if (!g || !g.prog) return; th += +g.hechas || 0; tt += +g.prog || 0;
-          G[k] = {programadas: r1(g.prog), tocaban: r1(g.prog), hechas: r1(g.hechas), pct: g.pct, color: COL[g.color] || 'g', nombre: (Gv[k] && Gv[k].nombre) || k, prio: (Gv[k] && Gv[k].prio) || 0, nota: Gv[k] && Gv[k].nota}; });
-        _mapa = Object.assign({}, viejo, {semana: {desde: M.lunes, grupos: G, total: {hechas: r1(th), tocaban: r1(tt), pct: tt ? Math.round(100 * th / tt) : null}}, mujer: viejo.mujer != null ? viejo.mujer : !!x.mujer, actualizado: ahora, vivo: true});
+        Object.keys(M.grupos).forEach(function(k){ var g = M.grupos[k]; if (!g || !(g.prog || g.progSem)) return; th += +g.hechas || 0; tt += +g.prog || 0;   /* SEMANA-COMPLETA-1229: «en toda la semana» = progSem (la planeación de los 7 días); «tocaban» = hasta hoy */
+          G[k] = {programadas: r1(g.progSem != null ? Math.max(+g.progSem || 0, +g.prog || 0) : g.prog), tocaban: r1(g.prog), hechas: r1(g.hechas), pct: g.pct, color: COL[g.color] || 'g', nombre: (Gv[k] && Gv[k].nombre) || k, prio: (Gv[k] && Gv[k].prio) || 0, nota: Gv[k] && Gv[k].nota}; });
+        _mapa = Object.assign({}, viejo, {semana: {desde: M.lunes, grupos: G, total: {hechas: r1(th), tocaban: r1(tt), pct: tt ? Math.round(100 * th / tt) : null}}, fraseK: (function(){ var u = (viejo.fraseK || {}).u; if (!tt) return {k: 'mv_fr_inicio', u: u}; var rs = Object.keys(G).filter(function(k){ return (G[k].color === 'r' || G[k].color === 'n') && (G[k].tocaban || 0) >= 3; }).sort(function(a, b){ return (G[b].tocaban || 0) - (G[a].tocaban || 0); }); return rs.length ? {k: 'mv_fr_ojo', g: rs.slice(0, 2), mas: rs.length > 2, u: u} : {k: 'mv_fr_bien', u: u}; })(), frase: '',   /* SEMANA-COMPLETA-1229: la frase sale de lo de HOY (antes se quedaba la de la corrida nocturna) */ mujer: viejo.mujer != null ? viejo.mujer : !!x.mujer, actualizado: ahora, vivo: true});
       }
     }catch(e){}
     try{   /* tonelaje por semana */
