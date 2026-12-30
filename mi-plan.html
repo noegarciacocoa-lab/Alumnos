@@ -8524,8 +8524,8 @@ if(rlReal()){abreSuper=function(){const h2=document.querySelector('#dHist h2');i
    se escribe aft/alumnos/<nip>/ultimoAcceso = {en, dispositivo:'web'|'android'|'ios', version}; con la regla abierta, además aft/accesos/<nip>/<push>. ---------- */
 const AFT_VERSION='miplan-1219';
 function rlDispositivo(){const u=navigator.userAgent||'';return /android/i.test(u)?'android':/iphone|ipad|ipod/i.test(u)?'ios':'web'}
-function rlAcceso(){if(!rlReal())return;const d=rlDispositivo(),k='aft_acc_'+AFT.nip+'_'+d;let u=0;try{u=+localStorage.getItem(k)||0}catch(e){}if(Date.now()-u<3600000)return;
-  const o={en:new Date().toISOString(),dispositivo:d,version:AFT_VERSION};try{localStorage.setItem(k,String(Date.now()))}catch(e){}
+/* INSTALADA-1229 (Noé 29 dic 19:56 «Si»): además guarda si la abre desde la app instalada (pantalla completa, sin barra del navegador) o desde el navegador, para la lista de a quién le falta instalarla */ function rlInstalada(){try{const w=window.top;return ['standalone','fullscreen','minimal-ui'].some(m=>w.matchMedia('(display-mode: '+m+')').matches)||w.navigator.standalone===true}catch(e){return false}} function rlAcceso(){if(!rlReal())return;const d=rlDispositivo(),inst=rlInstalada(),k='aft_acc_'+AFT.nip+'_'+d+(inst?'_app':'');let u=0;try{u=+localStorage.getItem(k)||0}catch(e){}if(Date.now()-u<3600000)return;
+  const o={en:new Date().toISOString(),dispositivo:d,version:AFT_VERSION,instalada:inst,pantalla:inst?'app':'navegador',dentroAppMadre:window.top!==window};try{localStorage.setItem(k,String(Date.now()))}catch(e){}
   fetch(AFT_DB+'aft/alumnos/'+AFT.nip+'/ultimoAcceso.json',{method:'PUT',body:JSON.stringify(o)}).catch(()=>{});
   if((AFT.config||{}).accesosAbierto)fetch(AFT_DB+'aft/accesos/'+AFT.nip+'.json',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})}
 setTimeout(rlAcceso,1500);
@@ -9353,7 +9353,7 @@ function aftPausaPantalla(nip,a){var pz=Object.assign({},a.pausa||{}),hoy=aftPau
       fetch(AFT_DB+'aft/eventos/'+id+'.json',{method:'PUT',body:JSON.stringify({nip:String(nip),tipo:'reincorporacion',en:t,ref:'Quiere regresar de su pausa'+(pz.hasta?' (plazo hasta '+pz.hasta+')':'')})})
         .then(function(r){if(!r.ok)throw new Error(r.status);return fetch(AFT_DB+'aft/alumnos/'+nip+'/pausa.json',{method:'PATCH',body:JSON.stringify({regresoPedido:t})})})
         .then(function(){pz.regresoPedido=t;pinta('ok')}).catch(function(e){console.warn('pausa',e);pinta('err')})};
-    document.getElementById('aftp-salir').onclick=function(){try{localStorage.removeItem('aft_nip')}catch(e){}location.href=location.pathname};};
+    document.getElementById('aftp-salir').onclick=function(){try{localStorage.removeItem('aft_nip')}catch(e){}if(typeof aftSalir==='function'){aftSalir();return}location.href=location.pathname};/* ENTRADA-1229b: dentro de la app completa sale de la app completa */};
   pinta();}
 function entrar(nip){pantalla('Cargando tu plan…',false);/* AFT-SESION-1222: primero su sesión (si no se puede, sigue como hoy) */(window.AFTSES?AFTSES.ft.entrar(nip):Promise.resolve(null)).then(function(){return aftAltaTest(nip)}).then(function(){return aftCargar(nip)}).then(function(A){
  if(!A.alumno||!A.alumno.nombre){pantalla('No encontré ese NIP en ArtFitTrack. Revisa el número que te dio tu coach.',true);return}
