@@ -2300,7 +2300,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
     var suben = progC.filter(function (x) { return x.cambio_pct > 1; }).length, bajan = progC.filter(function (x) { return x.cambio_pct < -1; }).length;
     var metaKcal = (function () { var PL = lista(V.planes || {}).pop() || {}; var cs = lista(PL.cardios); var k = cs.map(function (c) { return num(c.kcal); }).filter(function (x) { return x; }); return k.length ? Math.max.apply(null, k) : null; })();
     var ent = {
-      id: nip, nombre: a.nombre || ('NIP ' + nip), nip: nip, mod: modDe(a),
+      id: nip, nombre: a.nombre || ('NIP ' + nip), nip: nip, mod: modDe(a), agSinRegreso: modDe(a) === 'autogestion' && (!!a.sinRegreso || a.gestionOrigen === 'liberado'), agFecha: (a.gestionCambio || {}).fecha || null,
       info: { nombre: a.nombre, nip: nip, incluir_sugerido: true, fecha_chequeo: fch, farmaco: !!a.farma, liberado: a.revision === 'Liberado' || a.statusFT === 'liberado' ? true : (a.statusFT === 'graduado' || a.revision === 'Graduado' ? 'graduado' : false), comentario: null, excel: a.estado || 'activo', etiquetas: lista(a.etiquetas).slice(0, 6), objetivo: obj, cc: { nivel: a.nivel || null }, mod: modDe(a), condicion: a.condicion || null },
       ventana: { desde: per.desde, hasta: (R.periodo || {}).hasta || per.hasta },
       pesas: { programadas: P.exigibles != null ? P.exigibles : (P.programadas || 0), completadas: P.hechas || 0, pct: P.pct == null ? null : P.pct, no_hechas: noH, series_prescritas: null, series_registradas: series.reg, series_vacias: series.vac, series_peso_sin_reps: series.sinReps, series_protocolo_solo_peso: 0, parece_registro_en_libras: false, comparaciones: progC.length, cargas_identicas: progC.length - suben - bajan, pct_identicas: progC.length ? Math.round((progC.length - suben - bajan) * 100 / progC.length) : null, progresion: prog.slice(0, 40), ejercicios_suben: suben, ejercicios_igual: progC.length - suben - bajan, ejercicios_bajan: bajan, duracion_mediana_min: med(durs), tonelaje: P.tonelaje, seriesEf: P.seriesEf },
@@ -2359,7 +2359,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
   function itemLista(nip, a, fch, per, chqDoc, ana, generado) {
     var e = estadoChq(nip, chqDoc, a), L = (ana && ana.lecturas) || {};
     return {
-      id: nip, nombre: a.nombre || ('NIP ' + nip), nip: nip, mod: modDe(a),
+      id: nip, nombre: a.nombre || ('NIP ' + nip), nip: nip, mod: modDe(a), agSinRegreso: modDe(a) === 'autogestion' && (!!a.sinRegreso || a.gestionOrigen === 'liberado'), agFecha: (a.gestionCambio || {}).fecha || null,
       lecturas: {
         cumplimiento: { estado: 'ok', detalle: 'En vivo de ArtFitTrack', en: generado, nota: 'Cumplimiento, Batería y Pinocho calculados al abrir el panel con la fórmula oficial (AFTF), de aft/registros del periodo.' },
         fittrack: { estado: 'ok', leido: generado, detalle: 'NIP ' + nip, en: generado, nota: 'Rendimiento, aprobación y métricas de ArtFitTrack (en vivo).' },
@@ -4989,7 +4989,9 @@ function decisionesExtra(a, dc){ const pa = perfAl(a.id), obj = pa.objetivo || (
       ${a.recomendacion ? `<div class="rec rec-${a.recomendacion.categoria.accion}" style="flex-basis:100%;font-size:12.5px;margin:4px 0 2px;padding:7px 10px;border-radius:8px;background:var(--accent-soft,#e6f4f5)">💡 ${esc(a.recomendacion.categoria.texto)}</div>` : ''}
       ${(() => { /* regla 182: switch de autogestión (por decisión de Noé), predeterminado a mi recomendación */
         /* AUTOG-SWITCH-1205 (Noé 5 dic 09:16 «a yaneth me la pones en gestion integral porque??»): si YA está en Autogestión, el switch parte de «Sigue en Autogestión» */
-        if (pa.gestion === 'Autogestión') { const curA = dc.autogestion || 'si';
+        /* AG-JUSTIFICA-1230 (Noé 30 dic 01:16): si pasó a Autogestión por bajo desempeño (sin regreso), esta pregunta ya no aplica */
+        if (a.agSinRegreso) return `<div style="flex-basis:100%;margin:6px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px">🧭 <b>Pasó a Autogestión por bajo desempeño${a.agFecha ? ' el ' + esc(fmtD(a.agFecha)) : ''} (sin regreso).</b> En este chequeo ya no aplica la pregunta de tipo de coaching ni el plan de acción. El feedback lleva la misma tarjeta del cambio que le salió en su app (con sus números).</div>`;
+        if (pa.gestion === 'Autogestión' || a.mod === 'autogestion') { const curA = dc.autogestion || 'si';
           return `<div style="flex-basis:100%;margin:6px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="d5l">Tipo de coaching</span><div class="acciones">${btn('autogestion','si','✓ Sigue en Autogestión',curA)}${btn('autogestion','no','↩ Regresa a Gestión Integral',curA)}</div></div>
           <div style="font-size:12.5px;margin-top:6px">💡 Ya está en Autogestión. Mi recomendación: <b>sigue en Autogestión</b> (regresar a Gestión Integral depende de ella: registro y resultados).${dc.autogestion==='no' ? ' · <b>la cambiaste</b>' : ''}</div></div>`; }
         const sug = (a.recomendacion && a.recomendacion.categoria.accion==='autogestion') ? 'si' : 'no', cur = dc.autogestion || sug;
@@ -4998,7 +5000,7 @@ function decisionesExtra(a, dc){ const pa = perfAl(a.id), obj = pa.objetivo || (
           <div class="muted" style="font-size:12px;margin-top:4px">${cur==='si' ? '⤵ Al aprobar en el paso 6: estatus "Liberado por bajo desempeño", tipo de coaching Autogestión (por tu decisión). El feedback explica qué pierde y qué conserva, y cierra con "Para recuperar mi atención y enfoque máximo".' : 'Sigue con todas sus herramientas de Gestión Integral.'}</div></div>`; })()}
       ${atleta ? `<select data-d5s="${a.id}" data-k="categoria"><option value="">Categoría…</option>${CAT5.map(o=>`<option ${(dc.categoria||pa.categoria)===o?'selected':''}>${o}</option>`).join('')}</select>` : ''}</div>
     <div class="d5r"><span class="d5l">Nivel del siguiente ciclo (${esc(niv||'—')})</span><div class="acciones">${btn('nivel','mantiene','= Se mantiene',nv)}${btn('nivel','sube','↑ Sube'+(niv&&niv!=='Avanzado'?' → '+nivelNuevo(a.id,{nivel:'sube'}):''),nv)}${btn('nivel','baja','↓ Baja'+(niv&&niv!=='Principiante'?' → '+nivelNuevo(a.id,{nivel:'baja'}):''),nv)}</div>${a.recomendacion ? `<div style="flex-basis:100%;font-size:12.5px;margin:4px 0 2px;padding:7px 10px;border-radius:8px;background:var(--accent-soft,#e6f4f5)">💡 ${esc(a.recomendacion.nivel.texto)}</div>` : ''}</div>
-    ${(()=>{ /* regla 176 + 344: switch de plan de acción; SOLO lo activa Noé, yo solo propongo (sin valor predeterminado) */ const P0=a.propuesta||a.planSugeridoPre||{}, sug=P0.pideplan?'si':'no', cur=dc.planAccion||(/no se (le )?pide (el )?plan de acci|sin plan de acci/i.test(String(dc.obs||''))?'no':''), fb=String(P0.feedback||''), ya=/Quedo en espera de (tu|su) plan de acci|present(es|e) (tu|su) plan de acci/i.test(fb);
+    ${(()=>{ /* regla 176 + 344: switch de plan de acción; SOLO lo activa Noé, yo solo propongo (sin valor predeterminado) */ if (a.mod === 'autogestion') return '<div class="d5r"><span class="d5l">Plan de acción</span><div class="muted" style="font-size:12.5px">No aplica: en Autogestión no se pide plan de acción (regla 454).</div></div>'; const P0=a.propuesta||a.planSugeridoPre||{}, sug=P0.pideplan?'si':'no', cur=dc.planAccion||(/no se (le )?pide (el )?plan de acci|sin plan de acci/i.test(String(dc.obs||''))?'no':''), fb=String(P0.feedback||''), ya=/Quedo en espera de (tu|su) plan de acci|present(es|e) (tu|su) plan de acci/i.test(fb);
       return `<div class="d5r"><span class="d5l">Plan de acción</span><div class="acciones">${btn('planAccion','si','📋 Pedir plan de acción',cur)}${btn('planAccion','no','Sin plan de acción',cur)}</div>
       <div style="flex-basis:100%;font-size:12.5px;margin:4px 0 2px;padding:7px 10px;border-radius:8px;background:var(--accent-soft,#e6f4f5)">💡 Te propongo: <b>${sug==='si'?'pedir plan de acción':'sin plan de acción'}</b>${P0.pideplanMotivo?' · '+esc(P0.pideplanMotivo):''}${!cur?' · <b>⏳ falta tu decisión: el plan de acción solo va si tú lo apruebas</b>':dc.planAccion!==sug?' · <b>la cambiaste</b>':''}</div>
       <div class="muted" style="flex-basis:100%;font-size:12px">${!cur?'Sin tu decisión no se pide plan de acción ni se aprueba el paso 6 de este alumno.':cur==='si'?'En el mensaje: cierre de rendición de cuentas y "Quedo en espera de tu plan de acción". Al enviarlo, en ArtFitTrack le sale el aviso "Plan de acción en espera" hasta que quede registrado aquí (máx. 7 días).':'En el mensaje: cierre breve y positivo en tu voz, sin pedir plan de acción ni "rendirme cuentas".'} ${!cur?'':ya===(cur==='si')?'✓ El mensaje ya lo trae así.':'⏳ Lo integro al mensaje en cuanto lo decides.'}</div></div>`; })()}
@@ -10761,22 +10763,17 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     if (!n && /^\d{3,5}$/.test(String(a.id))) n = String(a.id);
     return n;
   }
-  function nF(p) { return Object.keys((p || {}).faltas || {}).length; }
-  function estado(d, desde) {   /* igual que el Coach (cmp_coach.js) */
+  /* AG-JUSTIFICA-1230: la MISMA cuenta que la app y el Coach (justificadas no cuentan; sin arrastre de nivel; reincidencia = cerró en última llamada) */
+  function nF(p) { var F = (p || {}).faltas || {}; return Object.keys(F).filter(function (k) { return F[k] && !F[k].justificada; }).length; }
+  function estado(d, desde) {
     d = d || {}; var ks = Object.keys(d).filter(function (k) { return FECHA.test(k) && k < desde; }).sort();
-    var inicio = 0, reinc = false, racha = 0, prevF = 0, hist = [];
-    ks.forEach(function (k) {
-      var f = nF(d[k]); hist.push({desde: k, f: f});
-      if (f === 0) { racha = 0; inicio = 0; reinc = false; }
-      else if (f < prevF) { racha = 0; inicio = 0; reinc = false; }
-      else { racha++; reinc = f >= 3 || racha >= 2; inicio = reinc ? 0 : 1; }
-      prevF = f;
-    });
+    var hist = ks.map(function (k) { return {desde: k, f: nF(d[k])}; }), prevF = hist.length ? hist[hist.length - 1].f : 0;
     var cur = d[desde] || {}, fl = Object.keys(cur.faltas || {}).map(function (id) { return Object.assign({id: id}, cur.faltas[id]); })
-      .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')); });
-    return {desde: desde, inicio: inicio, reinc: reinc, hist: hist, fc: fl.length, faltas: fl, cur: cur};
+      .filter(function (x) { return !x.justificada; })
+      .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')) || String(a.fecha || '').localeCompare(String(b.fecha || '')); });
+    return {desde: desde, inicio: 0, reinc: prevF >= 3, prevF: prevF, hist: hist, fc: fl.length, faltas: fl, cur: cur};
   }
-  function nivel(E) { if (!E.fc) return null; if (E.reinc) return 'reinc'; var n = E.fc + E.inicio; return n >= 3 ? 'n3' : n === 2 ? 'n2' : 'n1'; }
+  function nivel(E) { if (!E.fc) return null; return E.fc >= 3 ? 'n3' : E.fc === 2 ? 'n2' : 'n1'; }
   /* periodo que se evalúa = el último que escribió la app (el siguiente empieza hasta que se carga el plan nuevo) */
   function info(a) {
     var nip = nipDe(a); if (!nip) return null;
@@ -10786,7 +10783,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(), desde = ks[ks.length - 1] || null;
     if (!desde) return {nip: nip, gi: gi, mod: x.mod, ag: ag, desde: null, E: {fc: 0, faltas: [], hist: [], cur: {}}, nv: null, SR: sinReg(a)};
     var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
-    var propuesta = gi && E.reinc && E.fc >= 2 && pr.estado !== 'confirmada' && !(pr.estado === 'pospuesta' && (pr.fc || 0) >= E.fc);
+    var propuesta = gi && (E.fc > 3 || (E.reinc && E.fc >= 1)) && pr.estado !== 'confirmada';
     var SR = sinReg(a);
     return {nip: nip, gi: gi, mod: x.mod, ag: ag, desde: desde, E: E, nv: nv, propuesta: propuesta, pospuesta: pr.estado === 'pospuesta' ? pr : null,
       sol: cur.solicitudAG || null, limpio: !!(cur.cierre || {}).limpio && !(SR && SR.pct < 95), meta: cur.meta || {}, SR: SR};
@@ -10798,9 +10795,10 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     try { return window.aftSinReg((a || {})._aftf, a, nipDe(a)); } catch (e) { return null; }
   }
   function txtSR(SR) { return window.aftTxtSinReg(SR); }
-  var NV = {n1: ['1.ª llamada', 'p5-am'], n2: ['2.ª llamada', 'p5-am'], n3: ['3.ª llamada o más', 'p5-red'], reinc: ['Reincidente · última llamada', 'p5-red']};
+  var NV = {n1: ['1.ª llamada', 'p5-am'], n2: ['2.ª llamada', 'p5-am'], n3: ['3.ª llamada · última llamada', 'p5-red'], reinc: ['Reincidente · última llamada', 'p5-red']};
   function ndias(x) { var v = x.dias; return Array.isArray(v) ? v.length : (v && typeof v === 'object') ? Object.keys(v).length : (+v || 0); }
   function txtFalta(x) {
+    if (x.tipo === 'racha') return 'del ' + F5(x.fecha) + ' al ' + F5(x.hasta || x.fecha) + ': ningún registro (3 días seguidos)';
     if (x.tipo === 'repartido') { var nd = ndias(x); return 'semana del ' + F5(x.fecha) + ': ' + (nd ? nd + ' días' : 'varios días') + ' registrados después, en otros días'; }
     return F5(x.fecha) + ': registró de golpe ' + (x.n ? x.n + ' tareas' : 'varias tareas') + ' de días anteriores';
   }
@@ -10813,17 +10811,16 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return '✓ Marcó «Entendido» en ' + vis.length + ' de ' + ks.length + ' (' + vis.map(function (k) { return F5(String(av[k].entendidoEn).slice(0, 10)); }).join(', ') + ')';
   }
   function txtHist(I) {
-    var h = I.E.hist || []; if (!h.length) return 'Sin historial: las llamadas por registros de golpe se cuentan desde el 27 dic';
+    var h = I.E.hist || []; if (!h.length) return 'Sin historial: las llamadas por registro se cuentan desde el 27 dic (los días sin registro, desde el inicio de su periodo)';
     return h.slice(-3).map(function (p) { return 'periodo del ' + F5(p.desde) + ': ' + (p.f ? p.f + (p.f === 1 ? ' falta' : ' faltas') : 'limpio'); }).join(' · ');
   }
   function txtFeedback(I) {
     var fc = I.E.fc;
-    if (I.ag && I.mod === 'autogestion') return 'ya está en Autogestión: el feedback usa la plantilla de cambio (lo que pierde y lo que conserva).';
-    if (I.propuesta) return 'va en <b>Reincidencias</b> con su historial. Si la pasas a Autogestión, usa la plantilla de cambio (lo que pierde y lo que conserva), sin plan de acción.';
-    if (I.nv === 'reinc') return 'va en <b>Reincidencias</b> con su historial y la advertencia de la última llamada: si la tendencia sigue, pasa a Autogestión por bajo desempeño sin regreso.';
-    if (fc >= 3) return 'va en el <b>plan de acción</b>, con el recordatorio de que las advertencias son para corregir a tiempo y la invitación amable a Autogestión si hoy no tiene la disponibilidad.';
-    if (fc === 2) return 'va en <b>Oportunidades</b> y con un punto de registro el mismo día en el <b>plan de acción</b> (pídelo abajo si estás de acuerdo).';
-    if (fc === 1) return 'va en <b>Oportunidades</b>: le explico que mi monitoreo en tiempo real depende de su registro diario. Sin plan de acción por esto.';
+    if (I.ag && I.mod === 'autogestion') return 'ya está en Autogestión: el feedback lleva ' + (I.ag.tarjeta ? 'la misma tarjeta del cambio que le salió en su app (con sus números)' : 'la plantilla de cambio (lo que pierde y lo que conserva)') + ', sin plan de acción ni pregunta de tipo de coaching.';
+    if (I.propuesta) return 'te propongo pasarla a <b>Autogestión</b> (' + (I.E.reinc ? 'reincidencia: cerró su periodo anterior en última llamada' : fc + ' faltas, después de su última llamada') + '). Confírmalo en tu Coach: sale la tarjeta del cambio con sus números.';
+    if (fc >= 3) return 'tuvo su <b>última llamada</b> y llega a su chequeo sin cambio: <b>siempre va plan de acción</b> (reafirma sus compromisos). Si después reincide, te propongo pasarla a Autogestión.';
+    if (fc === 2) return 'va en <b>Oportunidades</b>; sus 2 faltas de registro son motivo para pedirle <b>plan de acción</b> (tú decides).';
+    if (fc === 1) return 'va en <b>Oportunidades</b>; su falta de registro es motivo para pedirle <b>plan de acción</b> (tú decides).';
     var SR = I.SR;
     if (SR && SR.pct < 95) {
       var base = 'dejó ' + E5(txtSR(SR)) + '. Sin esos registros mi monitoreo (sobre todo su batería y su consumo) no es confiable';
@@ -10836,7 +10833,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   }
   function pill(I) {
     if (I.ag && I.mod === 'autogestion') return ['Ya en Autogestión', 'p5-gr'];
-    if (I.propuesta) return ['Reincidente · te propongo Autogestión', 'p5-red'];
+    if (I.propuesta) return [I.E.reinc ? 'Reincidente · te propongo Autogestión' : 'Después de su última llamada · te propongo Autogestión', 'p5-red'];
     if (I.nv) return NV[I.nv];
     if (I.SR && I.SR.pct < 95) return ['⚠️ Registro incompleto · ' + I.SR.n + ' sin registrar', I.SR.pct < 90 ? 'p5-red' : 'p5-am'];
     if (I.limpio) return ['🎉 Periodo limpio', 'p5-ok'];
@@ -10845,7 +10842,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   function chipTxt(I) {
     if (!I || I.cargando || I.error) return '';
     if (I.ag && I.mod === 'autogestion') return '🧭 ya en Autogestión';
-    if (I.propuesta) return '🧭 reincidente en el registro';
+    if (I.propuesta) return I.E.reinc ? '🧭 reincidente en el registro' : '🧭 te propongo Autogestión (registro)';
     if (I.nv) return '🧭 ' + NV[I.nv][0].toLowerCase().replace(' · última llamada', '') + ' de registro';
     if (I.SR && I.SR.pct < 95) return '🧭 registro incompleto (' + I.SR.pct + ' %)';
     if (I.limpio) return '🧭 periodo limpio';
@@ -10863,8 +10860,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         ' · motivo: ' + E5((I.ag.motivos || []).map(function (m) { return m === 'registro' ? 'falta de compromiso con el registro' : m === 'cumplimiento' ? 'cumplimiento muy bajo' : m; }).join(' y ') || '—')]);
       filas.push(['Su aviso', I.ag.entendidoEn ? '✓ Lo vio el ' + E5(F5(String(I.ag.entendidoEn).slice(0, 10))) : '⏳ Aún no lo ve']);
     }
-    if (I.desde) filas.push(['Periodo', E5(F5(I.desde)) + (I.meta.hasta ? ' → ' + E5(F5(I.meta.hasta)) : '') + ' · <b>' + fc + (fc === 1 ? ' llamada' : ' llamadas') + ' por registrar de golpe</b>']);
-    else filas.push(['Periodo', 'Sin llamadas por registrar de golpe']);
+    if (I.desde) filas.push(['Periodo', E5(F5(I.desde)) + (I.meta.hasta ? ' → ' + E5(F5(I.meta.hasta)) : '') + ' · <b>' + fc + (fc === 1 ? ' llamada' : ' llamadas') + ' de atención por su registro</b>']);
+    else filas.push(['Periodo', 'Sin llamadas de atención por su registro']);
     if (fc) filas.push(['Faltas', I.E.faltas.map(function (x) { return E5(txtFalta(x)); }).join('<br>')]);
     if (I.SR) filas.push(['Sin registrar', I.SR.n ? '<b' + (I.SR.pct < 95 ? ' style="color:var(--bad)"' : '') + '>' + E5(txtSR(I.SR)) + '</b>' + (I.SR.planAcc ? '<div class="p5-sub">Registrar a diario era punto de su plan de acción anterior: no lo cumplió.</div>' : '') : '✓ Registró todas sus tareas (' + I.SR.ex + ')']);
     var av = txtAvisos(I); if (av) filas.push([fc > 1 ? 'Sus avisos' : 'Su aviso', E5(av)]);
@@ -10881,7 +10878,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   function txtRec(I) {
     if (I.ag && I.mod === 'autogestion') return 'ya la pasaste a Autogestión en tu Coach el ' + F5(I.ag.fecha);
     var h = (I.E.hist || []).slice(-1)[0];
-    return 'por bajo desempeño: reincidente en el registro (' + I.E.fc + ' faltas este periodo' + (h ? ' y ' + h.f + ' el anterior' : '') + ')';
+    return I.E.reinc ? 'por bajo desempeño: reincidente en el registro (' + I.E.fc + (I.E.fc === 1 ? ' falta' : ' faltas') + ' este periodo' + (h ? ' y ' + h.f + ' el anterior, que cerró en última llamada' : '') + ')' : 'por bajo desempeño: ' + I.E.fc + ' faltas de registro este periodo, después de su última llamada';
   }
   var NOTA_LIB = '⤵ Al aprobar en el paso 6: estatus "Liberado por bajo desempeño", tipo de coaching Autogestión (por tu decisión).';
 
@@ -10901,6 +10898,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     try {
       if (I && I.propuesta && h.indexOf(NOTA_LIB) >= 0) h = h.replace(NOTA_LIB, '⤵ Al aprobar en el paso 6: Autogestión por bajo desempeño, sin regreso, motivo «falta de compromiso con el registro» (queda igual que si lo confirmaras en tu Coach y le sale su aviso en su app con lo que pierde).');
       else if (I && I.sol && !I.propuesta && I.gi && h.indexOf(NOTA_LIB) >= 0) h = h.replace(NOTA_LIB, '⤵ Al aprobar en el paso 6: tipo de coaching Autogestión porque lo pidió desde su aviso (puede regresar a Gestión Integral).');
+      if (I && I.gi && !I.propuesta && I.E && I.E.fc) {
+        var SIN = '💡 Te propongo: <b>sin plan de acción</b>';
+        if (I.E.fc >= 3) h = h.replace(SIN, '💡 Te propongo: <b>pedir plan de acción</b> · tuvo su última llamada (' + I.E.fc + ' faltas de registro): siempre va plan de acción');
+        else h = h.replace(/(💡 Te propongo: <b>(?:sin|pedir) plan de acción<\/b>)/, '$1 · ' + I.E.fc + (I.E.fc === 1 ? ' falta' : ' faltas') + ' de registro en el periodo (motivo para pedirlo; tú decides)');
+      }
       var b = bloque(a), k = '<div class="d5">', i = h.indexOf(k);
       if (b) h = i >= 0 ? h.slice(0, i + k.length) + b + h.slice(i + k.length) : b + h;
     } catch (e) { console.warn('compromiso paso 5', e); }
@@ -10930,7 +10932,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     });
     if (!nips.length) return;
     C.carga = Promise.all(nips.map(function (n) {
-      return Promise.all([leer('aft/alumnos/' + n + '/compromiso'), leer('aft/alumnos/' + n + '/mod')])
+      return Promise.all([leer('aft/alumnos/' + n + '/compromiso'), leer('aft/alumnos/' + n + '/mod')])   /* compromiso/_ag trae la tarjeta del cambio (AG-JUSTIFICA-1230) */
         .then(function (r) { C.d[n] = {comp: r[0] || null, mod: r[1] || null}; delete C.err[n]; })
         .catch(function (e) { C.err[n] = String(e && e.message || e); })
         .then(function () { C.t[n] = Date.now(); });
