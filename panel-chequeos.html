@@ -10783,7 +10783,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(), desde = ks[ks.length - 1] || null;
     if (!desde) return {nip: nip, gi: gi, mod: x.mod, ag: ag, desde: null, E: {fc: 0, faltas: [], hist: [], cur: {}}, nv: null, SR: sinReg(a)};
     var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
-    var propuesta = gi && (E.fc > 3 || (E.reinc && E.fc >= 1)) && pr.estado !== 'confirmada';
+    /* CMP-N3-1230 (misma cuenta que la app y el Coach): la propuesta llega después del 3.er aviso (reincidente: desde la 1.ª) */
+    var n3fc = 0; Object.keys(cur.avisos || {}).forEach(function (k) { var v = (cur.avisos || {})[k]; if (/^n3_/.test(k) && v && +v.fc > n3fc) n3fc = +v.fc; });
+    var propuesta = gi && !!E.fc && (E.reinc || (n3fc > 0 && E.fc > n3fc)) && pr.estado !== 'confirmada';
     var SR = sinReg(a);
     return {nip: nip, gi: gi, mod: x.mod, ag: ag, desde: desde, E: E, nv: nv, propuesta: propuesta, pospuesta: pr.estado === 'pospuesta' ? pr : null,
       sol: cur.solicitudAG || null, limpio: !!(cur.cierre || {}).limpio && !(SR && SR.pct < 95), meta: cur.meta || {}, SR: SR};
@@ -10799,6 +10801,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   function ndias(x) { var v = x.dias; return Array.isArray(v) ? v.length : (v && typeof v === 'object') ? Object.keys(v).length : (+v || 0); }
   function txtFalta(x) {
     if (x.tipo === 'racha') return 'del ' + F5(x.fecha) + ' al ' + F5(x.hasta || x.fecha) + ': ningún registro (3 días seguidos)';
+    if (x.tipo === 'semana') return 'semana del ' + F5(x.fecha) + ' al ' + F5(x.hasta || x.fecha) + ': ' + x.s + ' de ' + x.t + ' tareas sin registrar (' + x.pct + ' %)' + (x.pin != null ? ' · Pinocho en ' + x.pin + ' al empezar la semana' : '');
     if (x.tipo === 'repartido') { var nd = ndias(x); return 'semana del ' + F5(x.fecha) + ': ' + (nd ? nd + ' días' : 'varios días') + ' registrados después, en otros días'; }
     return F5(x.fecha) + ': registró de golpe ' + (x.n ? x.n + ' tareas' : 'varias tareas') + ' de días anteriores';
   }

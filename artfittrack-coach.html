@@ -14804,45 +14804,129 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
    3.ª falta = última llamada (no se repite), propuesta en la 4.ª falta o en la 1.ª de un reincidente (cerró su periodo anterior en última
    llamada), «Falta justificada» (no cuenta), sin «Todavía no»; la ventana calcula sola números y motivos y muestra la tarjeta del cambio. */
 /* CMP-RACHA-1230 (Noé 30 dic 00:17–01:38, «Si» 01:38) · faltas por días seguidos sin NINGÚN registro. LA MISMA FUENTE en la app y en el Coach
-   (cmp1230/fix/cmp_racha.js se inserta igual en mi-plan.html y en artfittrack-coach.html).
+   (sem1230/regla.js se inserta igual en mi-plan.html y en artfittrack-coach.html).
    · Día sin registro = día con tareas (sin contar el agua) y TODAS en 'falta' (ni hecha ni «no la hice»). Días sin tareas: ni cuentan ni cortan.
-   · Cortan la racha y no cuentan (neutros): pausa, casa o viaje aprobados (fittrack_solicitudes_casa|viaje con estado cargada) y aviso de
-     enfermedad en su bitácora (de 2 días antes a 2 días después).
+   · Cortan la racha y no cuentan (neutros): el 24 y 25 de diciembre, pausa, casa o viaje SOLICITADOS (cualquier estado menos revertida o
+     rechazada) y aviso de enfermedad en su bitácora (de 2 días antes a 2 días después).
    · Los días que ya cuentan en una falta de racha (cubiertos) cortan y no se vuelven a contar (aunque después los llene de golpe).
    · Cada 3 días seguidos = 1 falta, id racha_<primer día>. Un día de gracia: un día cuenta cuando ya pasó completo el día siguiente
-     (hasta = hoy − 2). Solo Gestión Integral, dentro de su periodo actual (desde su inicio; lo decide quien llama). */
+     (hasta = hoy − 2). Solo Gestión Integral, dentro de su periodo actual (desde su inicio; lo decide quien llama).
+   SEMANA-INCOMPLETA-1230 (Noé 30 dic 13:13–13:52, aprobada; 14:03–14:09 calendario como su Coach):
+   · Además de la racha y el masivo: 1 falta por semana (lunes a domingo, ya cerrada: domingo ≤ hoy − 2) con 3 o más días con tareas y 30 % o más
+     de sus tareas sin registrar (sin agua, sin días neutros). Máximo 1 por semana: no cuenta si una racha empieza en esa semana. id semana_<lunes>.
+     Cuenta desde el inicio de su periodo. Solo el 24 y 25 se perdonan (quien salió en Navidad debió solicitarlo).
+   · PINOCHO-SEMANA-1230 (Noé 30 dic 14:52–15:16): la semana va de la mano del Pinocho, que busca crear conciencia para que corrijan antes de
+     castigar. Solo cuentan las semanas desde la del lunes 28 dic (cuando el Pinocho empezó a marcar lo sin registrar) y solo si al EMPEZAR la
+     semana (el lunes) su Pinocho del periodo ya estaba en ámbar o rojo (nariz > 15 de 100). Si estaba verde, esa semana no cuenta: su nariz crece
+     y le avisa. La falta guarda su nariz de ese lunes (pin) y el aviso se lo dice.
+   · Los pasos de antes de la migración (hasta el 20 dic) no cuentan para las faltas (con reloj vinculado no se pedían). En el calendario y en los
+     números del aviso sí salen, como en el Coach.
+   · Una racha guardada que toca un día neutro se justifica sola (justificada.auto) y libera sus días; nadie baja del nivel que ya le salió
+     (si justificarla lo bajaría, se queda). Lo que Noé justifica a mano no se vuelve a contar ni entra en la semana. */
 var CMP_RACHA_DESDE = (typeof window !== 'undefined' && window.__CMP_RACHA_PRUEBA) || '2026-01-01';   /* Noé 30 dic 02:12: cuentan «desde el inicio de su periodo actual» (este piso no recorta ningún periodo vigente; el hueco __CMP_RACHA_PRUEBA solo lo usan las pruebas) */
+var CMP_PERDON = {'2026-12-24': 'fest', '2026-12-25': 'fest'};   /* Noé 30 dic 13:29: solo el 24 y 25 */
+var CMP_MIG_PASOS = '2026-12-20';
+var CMP_SEMANA_DESDE = '2026-12-28', CMP_PIN_UMBRAL = 15;   /* PINOCHO-SEMANA-1230 */   /* Noé 30 dic 13:36: antes de la migración no se pedía registrar los pasos */
 function cmpSumaDia(f, n) { var d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (n || 0)); return d.toISOString().slice(0, 10); }
+function cmpLunes(f) { var d = new Date(f + 'T12:00:00Z'); return cmpSumaDia(f, -((d.getUTCDay() + 6) % 7)); }
+/* tareas de un día que cuentan para las faltas */
+function cmpTsCuentan(d) {
+  var f = d && d.fecha; if (!d) return [];
+  return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua' && !(t.tipo === 'pasos' && f && f <= CMP_MIG_PASOS); });
+}
 function cmpRachaCalc(dias, o) {
   o = o || {}; var M = {}, out = [], run = [], neu = o.neutros || {}, cub = o.cubiertos || {};
   (dias || []).forEach(function (d) { if (d && d.fecha) M[d.fecha] = d; });
   if (!o.desde || !o.hasta || o.desde > o.hasta) return out;
   for (var f = o.desde, g = 0; f <= o.hasta && g < 400; f = cmpSumaDia(f, 1), g++) {
-    var d = M[f], ts = d ? (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua'; }) : [];
-    if (neu[f] || cub[f]) { run = []; continue; }
+    var d = M[f], ts = cmpTsCuentan(d), todas = d ? (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua'; }) : [];
+    if (neu[f] || CMP_PERDON[f] || cub[f]) { run = []; continue; }
+    /* los pasos de antes del 21 no se piden, pero si los registró sí es un día con registro */
+    if (todas.some(function (t) { return t.estado !== 'falta'; })) { run = []; continue; }
     if (!ts.length) continue;
-    if (!ts.every(function (t) { return t.estado === 'falta'; })) { run = []; continue; }
     run.push(f); if (run.length === 3) { out.push({fecha: run[0], hasta: run[2], dias: run.slice()}); run = []; }
   }
   return out;
 }
-/* días que ya cuentan en una falta de racha del periodo (también las justificadas: no se vuelven a contar) */
-function cmpDiasRacha(cur) { var o = {}, F = (cur || {}).faltas || {}; Object.keys(F).forEach(function (k) { var x = F[k]; if (x && x.tipo === 'racha') (Array.isArray(x.dias) ? x.dias : []).forEach(function (f) { o[f] = 1; }); }); return o; }
+/* semanas cerradas con 30 % o más de sus tareas sin registrar. o: {desde, hasta, neutros, rachas: {primer día de racha: 1},
+   pinocho: function (lunes) → nariz de su Pinocho al empezar esa semana (sin ella no cuenta ninguna)} */
+function cmpSemanaCalc(dias, o) {
+  o = o || {}; var M = {}, out = [], neu = o.neutros || {}, rIni = o.rachas || {};
+  (dias || []).forEach(function (d) { if (d && d.fecha) M[d.fecha] = d; });
+  if (!o.desde || !o.hasta || o.desde > o.hasta) return out;
+  for (var l = cmpLunes(o.desde), g = 0; g < 60; l = cmpSumaDia(l, 7), g++) {
+    var dom = cmpSumaDia(l, 6); if (dom > o.hasta) break;
+    var nd = 0, t = 0, s = 0, hayR = false;
+    for (var i = 0; i < 7; i++) {
+      var f = cmpSumaDia(l, i); if (rIni[f]) hayR = true;
+      if (f < o.desde || neu[f] || CMP_PERDON[f]) continue;
+      var ts = cmpTsCuentan(M[f]); if (!ts.length) continue;
+      nd++; t += ts.length; s += ts.filter(function (x) { return x.estado === 'falta'; }).length;
+    }
+    if (hayR || nd < 3 || !t || s / t < 0.3 || l < CMP_SEMANA_DESDE || typeof o.pinocho !== 'function') continue;
+    var pin = null; try { pin = o.pinocho(l); } catch (e) { pin = null; }
+    if (pin == null || !(+pin > CMP_PIN_UMBRAL)) continue;   /* verde: su Pinocho le avisa primero */
+    out.push({fecha: l, hasta: dom, s: s, t: t, pct: Math.round(100 * s / t), nd: nd, pin: Math.round(+pin)});
+  }
+  return out;
+}
+/* días que ya cuentan en una falta de racha del periodo (también las que Noé justificó: no se vuelven a contar; las auto-justificadas por un día
+   neutro liberan sus días) */
+function cmpDiasRacha(cur) { var o = {}, F = (cur || {}).faltas || {}; Object.keys(F).forEach(function (k) { var x = F[k]; if (x && x.tipo === 'racha' && !(x.justificada && x.justificada.auto)) (Array.isArray(x.dias) ? x.dias : []).forEach(function (f) { o[f] = 1; }); }); return o; }
 var CMP_ENF = /enferm|gripa|gripe|covid|fiebre|hospital|incapacid|cirug|operaci[oó]n|infecci|urgencias|reposo|v[oó]mit|diarrea|migra[ñn]a|lesi[oó]n|me lastim|\bsick\b|\bill\b|\bflu\b|fever|生病|发烧|感冒/i;
 function cmpFechaDe(x) {
   var v = x && (x.dia || x.fecha || x.en || x.ts); if (typeof v === 'number') { try { v = new Date(v - 6 * 3600e3).toISOString(); } catch (e) { v = ''; } }
   v = String(v || '').slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(v) ? v : null;
 }
+/* días neutros → qué son ('pausa', 'casa', 'viaje', 'enf'); sols = [solicitudes de casa, solicitudes de viaje] */
 function cmpNeutrosDe(al, sols, bit) {
-  var o = {}, add = function (a, b) { if (!a) return; b = b || a; for (var f = a, g = 0; f <= b && g < 400; f = cmpSumaDia(f, 1), g++) o[f] = 1; };
-  var pz = (al || {}).pausa; if (pz && pz.desde) add(pz.desde, pz.hasta || pz.desde);
-  (sols || []).forEach(function (S) { Object.keys(S || {}).forEach(function (k) { var x = S[k]; if (x && /^(cargada|aprobada|autorizada)$/.test(String(x.estado || ''))) (Array.isArray(x.fechas) ? x.fechas : []).forEach(function (f) { if (/^\d{4}-\d\d-\d\d$/.test(f)) o[f] = 1; }); }); });
+  var o = {}, add = function (a, b, q) { if (!a) return; b = b || a; for (var f = a, g = 0; f <= b && g < 400; f = cmpSumaDia(f, 1), g++) if (!o[f]) o[f] = q; };
+  var pz = (al || {}).pausa; if (pz && pz.desde) add(pz.desde, pz.hasta || pz.desde, 'pausa');
+  (sols || []).forEach(function (S, i) { Object.keys(S || {}).forEach(function (k) { var x = S[k]; if (x && typeof x === 'object' && !/revert|rechaz|cancel/i.test(String(x.estado || ''))) (Array.isArray(x.fechas) ? x.fechas : []).forEach(function (f) { if (/^\d{4}-\d\d-\d\d$/.test(f) && !o[f]) o[f] = i === 1 ? 'viaje' : 'casa'; }); }); });
   Object.keys(bit || {}).forEach(function (k) {
     var x = bit[k]; if (!x || typeof x !== 'object' || (x.de && x.de !== 'alumno')) return;
     var t = String(x.txt || x.texto || x.msg || x.mensaje || ''); if (!CMP_ENF.test(t)) return;
-    var f = cmpFechaDe(x); if (f) add(cmpSumaDia(f, -2), cmpSumaDia(f, 2));
+    var f = cmpFechaDe(x); if (f) add(cmpSumaDia(f, -2), cmpSumaDia(f, 2), 'enf');
   });
   return o;
+}
+/* SEMANA-INCOMPLETA-1230 · revisión completa del periodo (la usan igual la app y el Coach): qué rachas guardadas se justifican solas y qué faltas
+   nuevas (racha y semana) hay. o: {desde, hasta, neutros, pinocho}. Devuelve {just: [{id, dias}], nuevas: [{id, tipo, fecha, hasta, ...}], fc, piso} */
+function cmpRevisaPeriodo(dias, cur, o) {
+  cur = cur || {}; o = o || {};
+  var F = cur.faltas || {}, neu = {}, out = {just: [], nuevas: [], fc: 0, piso: 0};
+  Object.keys(o.neutros || {}).forEach(function (f) { neu[f] = o.neutros[f]; }); Object.keys(CMP_PERDON).forEach(function (f) { neu[f] = CMP_PERDON[f]; });
+  var vivas = Object.keys(F).filter(function (k) { return F[k] && !F[k].justificada; });
+  var inval = vivas.filter(function (k) { var x = F[k]; return x.tipo === 'racha' && (Array.isArray(x.dias) ? x.dias : []).some(function (f) { return neu[f]; }); })
+    .sort(function (a, b) { return String(F[a].fecha || '').localeCompare(String(F[b].fecha || '')); });
+  /* nivel que ya le salió (el número de faltas de su último aviso): nadie baja de ahí */
+  var av = cur.avisos || {}; Object.keys(av).forEach(function (k) { var x = av[k]; if (k !== 'limpio' && x && +x.fc > out.piso) out.piso = +x.fc; });
+  /* días que Noé justificó a mano (rachas): no se vuelven a contar ni entran en la semana */
+  var manual = {}; Object.keys(F).forEach(function (k) { var x = F[k]; if (x && x.tipo === 'racha' && x.justificada && !x.justificada.auto) (x.dias || []).forEach(function (f) { manual[f] = 1; }); });
+  function calcula(quitar) {
+    var q = {}; quitar.forEach(function (k) { q[k] = 1; });
+    var cub = {}, rIni = {}, semYa = {};
+    Object.keys(F).forEach(function (k) {
+      var x = F[k]; if (!x) return;
+      if (x.tipo === 'semana') semYa[x.fecha] = 1;
+      if (x.tipo !== 'racha' || q[k] || (x.justificada && x.justificada.auto)) return;
+      (x.dias || []).forEach(function (f) { cub[f] = 1; });
+      if (!x.justificada) rIni[x.fecha] = 1;
+    });
+    var B = cmpRachaCalc(dias, {desde: o.desde, hasta: o.hasta, neutros: neu, cubiertos: cub})
+      .filter(function (b) { return !F['racha_' + b.fecha] && !semYa[cmpLunes(b.fecha)]; });   /* máximo 1 por semana */
+    B.forEach(function (b) { rIni[b.fecha] = 1; });
+    var n2 = {}; Object.keys(neu).forEach(function (f) { n2[f] = 1; }); Object.keys(manual).forEach(function (f) { n2[f] = 1; });
+    var Sm = cmpSemanaCalc(dias, {desde: o.desde, hasta: o.hasta, neutros: n2, rachas: rIni, pinocho: o.pinocho}).filter(function (s) { return !F['semana_' + s.fecha]; });
+    var nuevas = B.map(function (b) { return {id: 'racha_' + b.fecha, tipo: 'racha', fecha: b.fecha, hasta: b.hasta, dias: b.dias}; })
+      .concat(Sm.map(function (s) { return {id: 'semana_' + s.fecha, tipo: 'semana', fecha: s.fecha, hasta: s.hasta, s: s.s, t: s.t, pct: s.pct, pin: s.pin}; }));
+    return {nuevas: nuevas, fc: vivas.length - quitar.length + nuevas.length};
+  }
+  var quitar = inval.slice(), R = calcula(quitar);
+  while (quitar.length && R.fc < out.piso) { quitar.pop(); R = calcula(quitar); }   /* conserva el nivel que ya vio */
+  out.just = quitar.map(function (k) { return {id: k, dias: (F[k].dias || []).filter(function (f) { return neu[f]; })}; });
+  out.nuevas = R.nuevas.sort(function (a, b) { return a.fecha.localeCompare(b.fecha); }); out.fc = R.fc;
+  return out;
 }
 (function () {
   var FECHA = /^\d{4}-\d\d-\d\d$/;
@@ -14857,6 +14941,9 @@ function cmpNeutrosDe(al, sols, bit) {
     return {desde: desde, inicio: 0, reinc: prevF >= 3, racha: 0, prevF: prevF, hist: hist, fc: fl.length, faltas: fl, justificadas: todas.filter(function (x) { return x.justificada; }), cur: cur};
   }
   function nivel(E) { if (!E.fc) return null; return E.fc >= 3 ? 'n3' : E.fc === 2 ? 'n2' : 'n1'; }
+  /* CMP-N3-1230 (misma cuenta que la app): la propuesta de Autogestión llega después del 3.er aviso (reincidente: desde la 1.ª) */
+  function cmpN3Fc(cur) { var av = (cur || {}).avisos || {}, m = 0; Object.keys(av).forEach(function (k) { if (/^n3_/.test(k) && av[k] && +av[k].fc > m) m = +av[k].fc; }); return m; }
+  function cmpPropone(E) { if (!E || !E.fc) return false; if (E.reinc) return true; var m = cmpN3Fc(E.cur); return m > 0 && E.fc > m; }
   function esGI(a) { return !!a && (!a.mod || a.mod === 'gestion'); }
   /* periodo actual = el último periodo que escribió Mi plan (misma llave que usa la app: AFT.calc.periodo.desde) y que no haya terminado */
   function desdeDe(nip) {
@@ -14869,7 +14956,7 @@ function cmpNeutrosDe(al, sols, bit) {
     var a = S.A[nip] || {}, d = a.compromiso || {}, desde = desdeDe(nip);
     if (!desde) return {a: a, d: d, desde: null, E: estado(d, '9999-12-31'), nv: null, ag: d._ag || null};
     var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
-    var propuesta = esGI(a) && (E.fc > 3 || (E.reinc && E.fc >= 1)) && pr.estado !== 'confirmada';   /* AG-JUSTIFICA-1230 */
+    var propuesta = esGI(a) && cmpPropone(E) && pr.estado !== 'confirmada';   /* AG-JUSTIFICA-1230 + CMP-N3-1230 */
     var sol = esGI(a) && cur.solicitudAG && !cur.solicitudAG.atendidaEn ? cur.solicitudAG : null;
     return {a: a, d: d, desde: desde, E: E, nv: nv, propuesta: propuesta, sol: sol, ag: d._ag || null};
   }
@@ -14882,15 +14969,15 @@ function cmpNeutrosDe(al, sols, bit) {
       if (!desde) return {periodo: null, faltas: 0, detalle: [], avisos: [], reincidente: false, historial: [], limpio: false, ag: d._ag || null};
       var E = estado(d, desde), cur = E.cur, av = cur.avisos || {};
       return {periodo: desde, hasta: (cur.meta || {}).hasta || null, faltas: E.fc, nivel: nivel(E), reincidente: E.reinc, inicioUnNivelArriba: false,
-        ultimaLlamada: E.fc >= 3, propuestaAG: esGI((S.A || {})[nip]) && (E.fc > 3 || (E.reinc && E.fc >= 1)), periodoAnterior: E.prevF,
+        ultimaLlamada: E.fc >= 3, propuestaAG: esGI((S.A || {})[nip]) && cmpPropone(E), periodoAnterior: E.prevF,
         justificadas: (E.justificadas || []).map(function (x) { return {tipo: x.tipo, fecha: x.fecha, hasta: x.hasta || null}; }),
-        detalle: E.faltas.map(function (x) { return {tipo: x.tipo, fecha: x.fecha, hasta: x.hasta || null, n: x.n || null, dias: x.dias ? lista(x.dias).length : null}; }),
+        detalle: E.faltas.map(function (x) { return {tipo: x.tipo, fecha: x.fecha, hasta: x.hasta || null, n: x.n || null, dias: x.dias ? lista(x.dias).length : null, sinRegistrar: x.s != null ? x.s : null, tareas: x.t != null ? x.t : null, pct: x.pct != null ? x.pct : null, pinocho: x.pin != null ? x.pin : null}; }),
         avisos: Object.keys(av).map(function (k) { var v = av[k] || {}; return {clave: k, nivel: v.nivel, en: v.en || null, entendidoEn: v.entendidoEn || null}; }).sort(function (x, y) { return String(x.en).localeCompare(String(y.en)); }),
         historial: E.hist, limpio: !!(cur.cierre || {}).limpio, cierre: cur.cierre || null, solicitudAG: cur.solicitudAG || null, propuesta: cur.propuesta || null, ag: d._ag || null};
     });
   };
   var NV = {n1: ['📝', '1.ª falta del periodo', ''], n2: ['⚠️', '2.ª falta del periodo', 'p-am'], n3: ['🚨', '3.ª falta del periodo · última llamada', 'p-red'], reinc: ['🔴', 'Reincidente · última llamada', 'p-red']};
-  function txtFalta(x) { return x.tipo === 'racha' ? 'del ' + fc(x.fecha) + ' al ' + fc(x.hasta || x.fecha) + ' sin ningún registro' : x.tipo === 'repartido' ? 'semana repartida del ' + fc(x.fecha) + (x.dias ? ' (' + lista(x.dias).length + ' días)' : '') : 'registro masivo del ' + fc(x.fecha) + (x.n ? ' (' + x.n + ' de golpe)' : ''); }
+  function txtFalta(x) { if (x.tipo === 'semana') return 'semana del ' + fc(x.fecha) + ' al ' + fc(x.hasta || x.fecha) + ': ' + x.s + ' de ' + x.t + ' tareas sin registrar (' + x.pct + ' %)' + (x.pin != null ? ' · Pinocho en ' + x.pin + ' al empezar la semana' : ''); return x.tipo === 'racha' ? 'del ' + fc(x.fecha) + ' al ' + fc(x.hasta || x.fecha) + ' sin ningún registro' : x.tipo === 'repartido' ? 'semana repartida del ' + fc(x.fecha) + (x.dias ? ' (' + lista(x.dias).length + ' días)' : '') : 'registro masivo del ' + fc(x.fecha) + (x.n ? ' (' + x.n + ' de golpe)' : ''); }
   function txtAvisos(cur) {
     var av = cur.avisos || {};
     return Object.keys(av).sort(function (x, y) { return String(av[x].en || '').localeCompare(String(av[y].en || '')); }).map(function (k) {
@@ -15016,15 +15103,19 @@ function cmpNeutrosDe(al, sols, bit) {
     var desde = per.desde && per.desde <= hasta ? per.desde : sumaDias(h, -84), R = rango(desde, hasta), necesitaPlanes = !(S.planes && S.planes[nip]);
     return Promise.all([get('aft/agenda/' + nip, R), get('aft/registros/' + nip, R), get('aft/chequeos/' + nip).catch(function () { return null; }), necesitaPlanes ? get('aft/planes/' + nip) : Promise.resolve(null),
       get('fittrack_ingreso/' + nip + '/bienvenida').catch(function () { return null; }), get('aft/alumnos/' + nip + '/compromisosIngreso').catch(function () { return null; }),
-      get('aft/alumnos/' + nip + '/compromiso').catch(function () { return null; }), get('fittrack_chequeos/planAccion/' + nip).catch(function () { return null; })]).then(function (r) {
+      get('aft/alumnos/' + nip + '/compromiso').catch(function () { return null; }), get('fittrack_chequeos/planAccion/' + nip).catch(function () { return null; }),
+      get('fittrack_solicitudes_casa/' + nip).catch(function () { return null; }), get('fittrack_solicitudes_viaje/' + nip).catch(function () { return null; }), get('aft/bitacora/' + nip).catch(function () { return null; })]).then(function (r) {
       if (necesitaPlanes && r[3] && !S.planes[nip]) S.planes[nip] = r[3];
       if (r[6] && S.A[nip]) S.A[nip].compromiso = r[6];
       var sAg = S.ag[nip], sRg = S.rg[nip], hadChq = Object.prototype.hasOwnProperty.call(S.CHQ, nip), sChq = S.CHQ[nip], prev = CF_NIP;
-      var o = {ok: 0, par: 0, mal: 0, area: {}, dias: 0, sin: 0, rachas: [], ult: null};
+      var o = {ok: 0, par: 0, mal: 0, area: {}, dias: 0, sin: 0, rachas: [], ult: null}, cal = [], neuC = {};   /* CMP-N3-1230: calendario del periodo para el 3.er aviso y la tarjeta del cambio */
+      try { neuC = cmpNeutrosDe(a, [r[8], r[9]], r[10]) || {}; } catch (e) {}
       S.ag[nip] = r[0] || {}; S.rg[nip] = r[1] || {}; S.CHQ[nip] = r[2] || {}; CF_NIP = nip;
       try {   /* cumplimiento: la misma cuenta del calendario y del chequeo */
         for (var f = desde; f <= hasta; f = sumaDias(f, 1)) {
-          tareasDia(nip, f).forEach(function (t) { var e = tkEstado(nip, f, t); if (e !== 'ok' && e !== 'par' && e !== 'mal') return; o[e]++; var z = o.area[t.k] = o.area[t.k] || {ok: 0, par: 0, mal: 0}; z[e]++; });
+          var dia1 = {f: f, t: []}, nn = CMP_PERDON[f] || neuC[f]; if (nn) dia1.n = nn;
+          tareasDia(nip, f).forEach(function (t) { var e = tkEstado(nip, f, t); if (e !== 'ok' && e !== 'par' && e !== 'mal') return; o[e]++; var z = o.area[t.k] = o.area[t.k] || {ok: 0, par: 0, mal: 0}; z[e]++; dia1.t.push({k: t.k, e: e}); });
+          cal.push(dia1);
         }
       } finally { S.ag[nip] = sAg; S.rg[nip] = sRg; if (hadChq) S.CHQ[nip] = sChq; else delete S.CHQ[nip]; CF_NIP = prev; }
       /* días sin registro: la MISMA definición que las faltas (cmpRachaCalc): día con tareas y todas en 'falta' */
@@ -15056,7 +15147,7 @@ function cmpNeutrosDe(al, sols, bit) {
       var motivos = []; if ((pctReg != null && pctReg < 90) || faltas.length) motivos.push('registro'); if (pct != null && pct < 65) motivos.push('cumplimiento');
       return {nip: nip, nombre: String(a.nombre || '').trim().split(/\s+/)[0] || '', mujer: esMujer(a), L: langDe(a), fecha: h, desde: desde, hasta: hasta,
         cumpl: {pct: pct, ok: o.ok, par: o.par, mal: o.mal, n: n}, areas: areas, dias: o.dias, sinReg: o.sin, pctReg: pctReg, rachaLarga: larga && larga.n >= 3 ? {de: larga.de, a: larga.a, n: larga.n} : null,
-        ult: o.ult, ev: ev, faltas: faltas, reinc: !!I.E.reinc, comp: comp, planAccion: plan, motivos: motivos, calculadoEn: new Date().toISOString()};
+        ult: o.ult, ev: ev, faltas: faltas, reinc: !!I.E.reinc, comp: comp, planAccion: plan, motivos: motivos, cal: cal, calculadoEn: new Date().toISOString()};
     });
   };
   /* la tarjeta que ve el alumno (tú / usted / inglés) */
@@ -15192,28 +15283,58 @@ function cmpNeutrosDe(al, sols, bit) {
     var a = S.A[nip] || {}, per = (a.chequeo || {}).periodo || {}, P0 = per.desde; if (!P0) return Promise.resolve();
     var desde = P0 > CMP_RACHA_DESDE ? P0 : CMP_RACHA_DESDE, hasta = per.hasta && per.hasta < lim ? per.hasta : lim; if (desde > hasta) return Promise.resolve();
     res.revisados++;
-    return Promise.all([get('aft/agenda/' + nip, rango(desde, hasta)), get('aft/registros/' + nip, rango(desde, hasta)), (S.planes || {})[nip] ? Promise.resolve(null) : get('aft/planes/' + nip)]).then(function (r) {
+    return Promise.all([get('aft/agenda/' + nip, rango(desde, hasta)), get('aft/registros/' + nip, rango(desde, hasta)), (S.planes || {})[nip] ? Promise.resolve(null) : get('aft/planes/' + nip), get('aft/bitacora/' + nip).catch(function () { return null; })]).then(function (r) {
       if (r[2] && !(S.planes || {})[nip]) (S.planes = S.planes || {})[nip] = r[2];
       var X = AFTF.extraer(volcadoCoach(nip, r[0] || {}, r[1] || {}, null), {nip: nip, desde: desde, hasta: hasta, hoy: hoy()}) || {};
       var cur = (a.compromiso || {})[P0] || {}, sols = [(SS[0] || {})[nip], (SS[1] || {})[nip]];
-      var B = cmpRachaCalc(X.dias, {desde: desde, hasta: hasta, neutros: cmpNeutrosDe(a, sols, null), cubiertos: cmpDiasRacha(cur)}); if (!B.length) return;
-      return get('aft/bitacora/' + nip).catch(function () { return null; }).then(function (bit) {
-        B = cmpRachaCalc(X.dias, {desde: desde, hasta: hasta, neutros: cmpNeutrosDe(a, sols, bit), cubiertos: cmpDiasRacha(cur)}); if (!B.length) return;
-        var w = {meta: {desde: P0, hasta: per.hasta || ''}}, ts = new Date().toISOString();
-        B.forEach(function (b) { w['faltas/racha_' + b.fecha] = {tipo: 'racha', fecha: b.fecha, hasta: b.hasta, dias: b.dias, en: ts, origen: 'coach'}; });
-        return patch('aft/alumnos/' + nip + '/compromiso/' + P0, w).then(function () {
-          var c = a.compromiso = a.compromiso || {}, c2 = c[P0] = c[P0] || {}; c2.meta = w.meta; c2.faltas = c2.faltas || {};
-          B.forEach(function (b) { c2.faltas['racha_' + b.fecha] = w['faltas/racha_' + b.fecha]; res.nuevas.push((a.nombre || nip) + ': ' + b.fecha + ' al ' + b.hasta); });
-        });
+      /* SEMANA-INCOMPLETA-1230: misma revisión que la app (rachas, semanas incompletas y rachas que tocan días que no cuentan) */
+      var volc = volcadoCoach(nip, r[0] || {}, r[1] || {}, null), pinC = {};
+      var pinL = function (l) { if (l <= P0) return 0; if (pinC[l] != null) return pinC[l]; var Y = AFTF.extraer(volc, {nip: nip, desde: P0, hasta: cmpSumaDia(l, -1), hoy: l}) || {}; return (pinC[l] = Y.pinocho && Y.pinocho.total ? Math.round(+Y.pinocho.nariz || 0) : 0); };   /* PINOCHO-SEMANA-1230 */
+      var R = cmpRevisaPeriodo(X.dias, cur, {desde: desde, hasta: hasta, neutros: cmpNeutrosDe(a, sols, r[3]), pinocho: pinL});
+      if (!R.nuevas.length && !R.just.length) return;
+      var w = {meta: {desde: P0, hasta: per.hasta || ''}}, ts = new Date().toISOString();
+      R.just.forEach(function (j) { w['faltas/' + j.id + '/justificada'] = {en: ts, por: 'regla (día que no cuenta)', auto: true, dias: j.dias}; });
+      R.nuevas.forEach(function (x) { var o = {tipo: x.tipo, fecha: x.fecha, en: ts, origen: 'coach'}; if (x.hasta) o.hasta = x.hasta; if (x.dias) o.dias = x.dias; if (x.s != null) { o.s = x.s; o.t = x.t; o.pct = x.pct; } if (x.pin != null) o.pin = x.pin; w['faltas/' + x.id] = o; });
+      return patch('aft/alumnos/' + nip + '/compromiso/' + P0, w).then(function () {
+        var c = a.compromiso = a.compromiso || {}, c2 = c[P0] = c[P0] || {}; c2.meta = w.meta; c2.faltas = c2.faltas || {};
+        R.just.forEach(function (j) { if (c2.faltas[j.id]) c2.faltas[j.id].justificada = w['faltas/' + j.id + '/justificada']; res.justificadas.push((a.nombre || nip) + ': ' + j.id); });
+        R.nuevas.forEach(function (x) { c2.faltas[x.id] = w['faltas/' + x.id]; res.nuevas.push((a.nombre || nip) + ': ' + x.id); });
       });
     });
   }
+  /* CMP-N3-1230: el 3.er aviso lleva el calendario y los números del Coach (cmpNumeros). Los dejo en compromiso/<periodo>/n3datos para quien
+     tiene 3 o más; se renuevan una vez al día o cuando cambia su número de faltas (la app lo muestra hasta que toca «Entendido») */
+  function sinNulos(v) {
+    if (Array.isArray(v)) return v.map(sinNulos).filter(function (x) { return x !== undefined; });
+    if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { var x = sinNulos(v[k]); if (x !== undefined) o[k] = x; }); return o; }
+    return v === null || v === undefined || (typeof v === 'number' && !isFinite(v)) ? undefined : v;
+  }
+  function cmpN3Uno(nip) {
+    var I = info(nip); if (!I.desde) return Promise.resolve(false);
+    return window.cmpNumeros(nip).then(function (D) {
+      var I2 = info(nip); if (!D || !Array.isArray(D.cal) || !D.cal.length || !I2.desde) return false;
+      var nd = sinNulos({en: new Date().toISOString(), fc: I2.E.fc, desde: D.desde, hasta: D.hasta, cal: D.cal, num: {cumpl: D.cumpl, areas: D.areas, dias: D.dias, sinReg: D.sinReg, pctReg: D.pctReg, ult: D.ult, ev: D.ev}});
+      return fetch(DB + 'aft/alumnos/' + nip + '/compromiso/' + I2.desde + '/n3datos.json', {method: 'PUT', body: JSON.stringify(nd)}).then(function (rr) {
+        if (!rr.ok) throw new Error('n3datos ' + rr.status); var c = ((S.A[nip] || {}).compromiso || {})[I2.desde]; if (c) c.n3datos = nd; return true;
+      });
+    });
+  }
+  window.cmpN3Todos = function () {
+    if (!S.A || !window.AFTF) return Promise.resolve([]);
+    var h = hoy(), hechos = [];
+    var nips = Object.keys(S.A).filter(function (k) {
+      var a = S.A[k]; if (!a || a.estado !== 'activo' || !esGI(a) || cmpEsPrueba(k)) return false;
+      var I = info(k); if (!I.desde || I.E.fc < 3) return false;
+      var nd = (I.E.cur || {}).n3datos; return !nd || String(nd.en || '').slice(0, 10) < h || nd.fc !== I.E.fc;
+    });
+    return nips.reduce(function (p, nip) { return p.then(function () { return cmpN3Uno(nip).then(function (ok) { if (ok) hechos.push(nip); }).catch(function (e) { console.warn('n3datos', nip, e); }); }); }, Promise.resolve()).then(function () { return hechos; });
+  };
   window.cmpRachasTodos = function (forzar) {
     var h = hoy(); try { if (!forzar && localStorage.getItem('cmp_racha_ult') === h) return Promise.resolve({ya: true}); } catch (e) {}
     if (!window.AFTF || !S.A || !Object.keys(S.A).length) return Promise.resolve({error: 'sin datos todavía'});
     if (window.__cmpRachaVa) return window.__cmpRachaVa;
     var lim = sumaDias(h, -2), nips = Object.keys(S.A).filter(function (k) { var a = S.A[k]; return a && a.estado === 'activo' && (!a.mod || a.mod === 'gestion') && !(window.cmpEsPrueba && window.cmpEsPrueba(k)); });
-    var res = {revisados: 0, nuevas: [], errores: []};
+    var res = {revisados: 0, nuevas: [], justificadas: [], errores: []};
     window.__cmpRachaVa = Promise.all([get('fittrack_solicitudes_casa').catch(function () { return null; }), get('fittrack_solicitudes_viaje').catch(function () { return null; })]).then(function (SS) {
       var i = 0; function sigue() { if (i >= nips.length) return Promise.resolve(); var lote = nips.slice(i, i + 4); i += 4; return Promise.all(lote.map(function (nip) { return rachaUno(nip, SS, lim, res).catch(function (e) { res.errores.push(nip + ': ' + (e && e.message || e)); }); })).then(sigue); }
       return sigue();
@@ -15221,7 +15342,7 @@ function cmpNeutrosDe(al, sols, bit) {
       function (e) { window.__cmpRachaVa = null; throw e; });
     return window.__cmpRachaVa;
   };
-  (function arranca(n) { if (n > 60) return; setTimeout(function () { if (!window.AFTF || !S.A || Object.keys(S.A).length < 5 || !S.planes) return arranca(n + 1); window.cmpRachasTodos().catch(function (e) { console.warn('rachas', e); }); }, n ? 5000 : 15000); })(0);
+  (function arranca(n) { if (n > 60) return; setTimeout(function () { if (!window.AFTF || !S.A || Object.keys(S.A).length < 5 || !S.planes) return arranca(n + 1); window.cmpRachasTodos().then(function () { return window.cmpN3Todos(); }).catch(function (e) { console.warn('rachas', e); }); }, n ? 5000 : 15000); })(0);
   /* La tarjeta «🧭 Compromiso con el registro» de Inicio (COMPROMISO-REGISTRO-1228) no salía: otra parte del Coach reemplaza VIEWS.inicio
      después de que se envolvió. Se vuelve a envolver cada vez que haga falta (2.ª falta, última llamada, propuestas y solicitudes). */
   function envolverInicio() {
