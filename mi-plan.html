@@ -8151,8 +8151,16 @@ function cmpAvisosSis(Ls) {
 }
 function cmpPintar() {
   if (!cmpPer().desde && !((AFT.alumno || {}).mod === 'autogestion')) return;
-  try { var box = document.getElementById('cmp-box'); if (box) box.innerHTML = cmpTarjetaHTML(); } catch (e) {}
+  try { var box = document.getElementById('cmp-box'); if (box) { box.innerHTML = cmpTarjetaHTML(); cmpAgVisto(box); } } catch (e) {}
   try { avzPintarCampana(); } catch (e) {}
+}
+/* CMP-VISTO-1230: primera vez que la tarjeta del cambio a Autogestión se muestra en su Inicio → compromiso/_ag/vistoEn (una sola vez) */
+function cmpAgVisto(box) {
+  var d = CMP.d || {}, ag = d._ag, a = AFT.alumno || {};
+  if (!ag || !ag.en || ag.vistoEn || CMP._agV || a.mod !== 'autogestion' || !AFT.nip) return;
+  if (!box.querySelector('[data-cmpc="_ag"]')) return;
+  var ts = new Date().toISOString(); CMP._agV = 1; ag.vistoEn = ts;
+  aftPatch(cmpRuta() + '/_ag', {vistoEn: ts}).catch(function (e) { CMP._agV = 0; delete ag.vistoEn; console.warn('compromiso visto', e); });
 }
 function cmpOk(ruta) {
   var ts = new Date().toISOString(), d = CMP.d || {}, partes = ruta.split('/');
