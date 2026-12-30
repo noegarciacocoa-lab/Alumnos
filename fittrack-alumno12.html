@@ -14,6 +14,35 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FitTrack">
 <meta name="theme-color" content="#0A8FA8">
+<script id="version-1230">
+/* VERSION-1230 (Noé 30 dic 10:41 «Si»): si el celular abrió una copia guardada (vieja) de esta página, al abrirla o al volver a ella
+   se recarga sola con la versión publicada. Compara la fecha de publicación (Last-Modified) de la página cargada con la del servidor.
+   No recarga si la persona está escribiendo en un campo; como mucho una recarga cada 2 minutos por página. */
+(function () { try {
+  if (!/(^|\.)github\.io$/.test(location.hostname)) return;
+  var mia = Date.parse(document.lastModified) || 0, clave = 'aft_ver_' + location.pathname, ocupado = false, ocultoDesde = 0;
+  if (!mia) return;
+  function revisa() {
+    if (ocupado || navigator.onLine === false) return; ocupado = true;
+    fetch(location.pathname + '?ver=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      var srv = Date.parse(r.headers.get('last-modified') || '') || 0;
+      window.__aftVer = { pagina: mia, servidor: srv };
+      if (!srv || srv <= mia + 60000) return;
+      var t = 0; try { t = +sessionStorage.getItem(clave) || 0; } catch (e) {}
+      if (Date.now() - t < 120000) return;
+      var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      try { sessionStorage.setItem(clave, String(Date.now())); } catch (e) {}
+      location.reload();
+    }).catch(function () {}).then(function () { ocupado = false; });
+  }
+  setTimeout(revisa, 4000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { ocultoDesde = Date.now(); return; }
+    if (ocultoDesde && Date.now() - ocultoDesde > 30000) revisa();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) revisa(); });
+} catch (e) {} })();
+</script>
 
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
