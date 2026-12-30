@@ -14794,25 +14794,64 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
    · Ficha: renglón con las faltas del periodo + propuesta (Confirmar / Todavía no) + botón manual «Pasar a Autogestión…» (motivo: registro o
      cumplimiento muy bajo; origen: bajo desempeño sin regreso o lo pidió). El cambio NUNCA es automático: solo con el clic de Noé.
    · Al confirmar: respaldo en aft/coach/respaldos, aft/alumnos/<nip> {mod:'autogestion', gestionOrigen, sinRegreso (solo bajo desempeño),
-     gestionCambio:{en, fecha, origen, motivos, por, de}} y compromiso/_ag (la tarjeta que ve el alumno en Mi plan). */
+     gestionCambio:{en, fecha, origen, motivos, por, de}} y compromiso/_ag (la tarjeta que ve el alumno en Mi plan).
+   AG-JUSTIFICA-1230 (Noé 30 dic 01:16–01:55, «Si» 01:38): faltas por días seguidos sin registro (también aquí, una vez al día, para todos),
+   3.ª falta = última llamada (no se repite), propuesta en la 4.ª falta o en la 1.ª de un reincidente (cerró su periodo anterior en última
+   llamada), «Falta justificada» (no cuenta), sin «Todavía no»; la ventana calcula sola números y motivos y muestra la tarjeta del cambio. */
+/* CMP-RACHA-1230 (Noé 30 dic 00:17–01:38, «Si» 01:38) · faltas por días seguidos sin NINGÚN registro. LA MISMA FUENTE en la app y en el Coach
+   (cmp1230/fix/cmp_racha.js se inserta igual en mi-plan.html y en artfittrack-coach.html).
+   · Día sin registro = día con tareas (sin contar el agua) y TODAS en 'falta' (ni hecha ni «no la hice»). Días sin tareas: ni cuentan ni cortan.
+   · Cortan la racha y no cuentan (neutros): pausa, casa o viaje aprobados (fittrack_solicitudes_casa|viaje con estado cargada) y aviso de
+     enfermedad en su bitácora (de 2 días antes a 2 días después).
+   · Los días que ya cuentan en una falta de racha (cubiertos) cortan y no se vuelven a contar (aunque después los llene de golpe).
+   · Cada 3 días seguidos = 1 falta, id racha_<primer día>. Un día de gracia: un día cuenta cuando ya pasó completo el día siguiente
+     (hasta = hoy − 2). Solo Gestión Integral, dentro de su periodo actual (desde su inicio; lo decide quien llama). */
+var CMP_RACHA_DESDE = (typeof window !== 'undefined' && window.__CMP_RACHA_PRUEBA) || '2026-01-01';   /* Noé 30 dic 02:12: cuentan «desde el inicio de su periodo actual» (este piso no recorta ningún periodo vigente; el hueco __CMP_RACHA_PRUEBA solo lo usan las pruebas) */
+function cmpSumaDia(f, n) { var d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (n || 0)); return d.toISOString().slice(0, 10); }
+function cmpRachaCalc(dias, o) {
+  o = o || {}; var M = {}, out = [], run = [], neu = o.neutros || {}, cub = o.cubiertos || {};
+  (dias || []).forEach(function (d) { if (d && d.fecha) M[d.fecha] = d; });
+  if (!o.desde || !o.hasta || o.desde > o.hasta) return out;
+  for (var f = o.desde, g = 0; f <= o.hasta && g < 400; f = cmpSumaDia(f, 1), g++) {
+    var d = M[f], ts = d ? (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua'; }) : [];
+    if (neu[f] || cub[f]) { run = []; continue; }
+    if (!ts.length) continue;
+    if (!ts.every(function (t) { return t.estado === 'falta'; })) { run = []; continue; }
+    run.push(f); if (run.length === 3) { out.push({fecha: run[0], hasta: run[2], dias: run.slice()}); run = []; }
+  }
+  return out;
+}
+/* días que ya cuentan en una falta de racha del periodo (también las justificadas: no se vuelven a contar) */
+function cmpDiasRacha(cur) { var o = {}, F = (cur || {}).faltas || {}; Object.keys(F).forEach(function (k) { var x = F[k]; if (x && x.tipo === 'racha') (Array.isArray(x.dias) ? x.dias : []).forEach(function (f) { o[f] = 1; }); }); return o; }
+var CMP_ENF = /enferm|gripa|gripe|covid|fiebre|hospital|incapacid|cirug|operaci[oó]n|infecci|urgencias|reposo|v[oó]mit|diarrea|migra[ñn]a|lesi[oó]n|me lastim|\bsick\b|\bill\b|\bflu\b|fever|生病|发烧|感冒/i;
+function cmpFechaDe(x) {
+  var v = x && (x.dia || x.fecha || x.en || x.ts); if (typeof v === 'number') { try { v = new Date(v - 6 * 3600e3).toISOString(); } catch (e) { v = ''; } }
+  v = String(v || '').slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(v) ? v : null;
+}
+function cmpNeutrosDe(al, sols, bit) {
+  var o = {}, add = function (a, b) { if (!a) return; b = b || a; for (var f = a, g = 0; f <= b && g < 400; f = cmpSumaDia(f, 1), g++) o[f] = 1; };
+  var pz = (al || {}).pausa; if (pz && pz.desde) add(pz.desde, pz.hasta || pz.desde);
+  (sols || []).forEach(function (S) { Object.keys(S || {}).forEach(function (k) { var x = S[k]; if (x && /^(cargada|aprobada|autorizada)$/.test(String(x.estado || ''))) (Array.isArray(x.fechas) ? x.fechas : []).forEach(function (f) { if (/^\d{4}-\d\d-\d\d$/.test(f)) o[f] = 1; }); }); });
+  Object.keys(bit || {}).forEach(function (k) {
+    var x = bit[k]; if (!x || typeof x !== 'object' || (x.de && x.de !== 'alumno')) return;
+    var t = String(x.txt || x.texto || x.msg || x.mensaje || ''); if (!CMP_ENF.test(t)) return;
+    var f = cmpFechaDe(x); if (f) add(cmpSumaDia(f, -2), cmpSumaDia(f, 2));
+  });
+  return o;
+}
 (function () {
   var FECHA = /^\d{4}-\d\d-\d\d$/;
-  function nF(p) { return Object.keys((p || {}).faltas || {}).length; }
+  function nF(p) { var F = (p || {}).faltas || {}; return Object.keys(F).filter(function (k) { return F[k] && !F[k].justificada; }).length; }
+  /* misma cuenta que la app (cmpEstado): sin arrastre de nivel entre periodos; reincidencia = el periodo anterior cerró con 3 o más faltas */
   function estado(d, desde) {
     d = d || {}; var ks = Object.keys(d).filter(function (k) { return FECHA.test(k) && k < desde; }).sort();
-    var inicio = 0, reinc = false, racha = 0, prevF = 0, hist = [];
-    ks.forEach(function (k) {
-      var f = nF(d[k]); hist.push({desde: k, f: f});
-      if (f === 0) { racha = 0; inicio = 0; reinc = false; }
-      else if (f < prevF) { racha = 0; inicio = 0; reinc = false; }
-      else { racha++; reinc = f >= 3 || racha >= 2; inicio = reinc ? 0 : 1; }
-      prevF = f;
-    });
-    var cur = d[desde] || {}, fl = Object.keys(cur.faltas || {}).map(function (id) { return Object.assign({id: id}, cur.faltas[id]); })
-      .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')); });
-    return {desde: desde, inicio: inicio, reinc: reinc, racha: racha, prevF: prevF, hist: hist, fc: fl.length, faltas: fl, cur: cur};
+    var hist = ks.map(function (k) { return {desde: k, f: nF(d[k])}; }), prevF = hist.length ? hist[hist.length - 1].f : 0;
+    var cur = d[desde] || {}, todas = Object.keys(cur.faltas || {}).map(function (id) { return Object.assign({id: id}, cur.faltas[id]); })
+      .sort(function (a, b) { return String(a.en || '').localeCompare(String(b.en || '')) || String(a.fecha || '').localeCompare(String(b.fecha || '')); });
+    var fl = todas.filter(function (x) { return !x.justificada; });
+    return {desde: desde, inicio: 0, reinc: prevF >= 3, racha: 0, prevF: prevF, hist: hist, fc: fl.length, faltas: fl, justificadas: todas.filter(function (x) { return x.justificada; }), cur: cur};
   }
-  function nivel(E) { if (!E.fc) return null; if (E.reinc) return 'reinc'; var n = E.fc + E.inicio; return n >= 3 ? 'n3' : n === 2 ? 'n2' : 'n1'; }
+  function nivel(E) { if (!E.fc) return null; return E.fc >= 3 ? 'n3' : E.fc === 2 ? 'n2' : 'n1'; }
   function esGI(a) { return !!a && (!a.mod || a.mod === 'gestion'); }
   /* periodo actual = el último periodo que escribió Mi plan (misma llave que usa la app: AFT.calc.periodo.desde) y que no haya terminado */
   function desdeDe(nip) {
@@ -14825,7 +14864,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     var a = S.A[nip] || {}, d = a.compromiso || {}, desde = desdeDe(nip);
     if (!desde) return {a: a, d: d, desde: null, E: estado(d, '9999-12-31'), nv: null, ag: d._ag || null};
     var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
-    var propuesta = esGI(a) && E.reinc && E.fc >= 2 && pr.estado !== 'confirmada' && !(pr.estado === 'pospuesta' && (pr.fc || 0) >= E.fc);
+    var propuesta = esGI(a) && (E.fc > 3 || (E.reinc && E.fc >= 1)) && pr.estado !== 'confirmada';   /* AG-JUSTIFICA-1230 */
     var sol = esGI(a) && cur.solicitudAG && !cur.solicitudAG.atendidaEn ? cur.solicitudAG : null;
     return {a: a, d: d, desde: desde, E: E, nv: nv, propuesta: propuesta, sol: sol, ag: d._ag || null};
   }
@@ -14837,14 +14876,16 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var ks = Object.keys(d).filter(function (k) { return FECHA.test(k); }).sort(); desde = desde || ks[ks.length - 1] || null;
       if (!desde) return {periodo: null, faltas: 0, detalle: [], avisos: [], reincidente: false, historial: [], limpio: false, ag: d._ag || null};
       var E = estado(d, desde), cur = E.cur, av = cur.avisos || {};
-      return {periodo: desde, hasta: (cur.meta || {}).hasta || null, faltas: E.fc, nivel: nivel(E), reincidente: E.reinc, inicioUnNivelArriba: !!E.inicio,
-        detalle: E.faltas.map(function (x) { return {tipo: x.tipo, fecha: x.fecha, n: x.n || null, dias: x.dias ? lista(x.dias).length : null}; }),
+      return {periodo: desde, hasta: (cur.meta || {}).hasta || null, faltas: E.fc, nivel: nivel(E), reincidente: E.reinc, inicioUnNivelArriba: false,
+        ultimaLlamada: E.fc >= 3, propuestaAG: esGI((S.A || {})[nip]) && (E.fc > 3 || (E.reinc && E.fc >= 1)), periodoAnterior: E.prevF,
+        justificadas: (E.justificadas || []).map(function (x) { return {tipo: x.tipo, fecha: x.fecha, hasta: x.hasta || null}; }),
+        detalle: E.faltas.map(function (x) { return {tipo: x.tipo, fecha: x.fecha, hasta: x.hasta || null, n: x.n || null, dias: x.dias ? lista(x.dias).length : null}; }),
         avisos: Object.keys(av).map(function (k) { var v = av[k] || {}; return {clave: k, nivel: v.nivel, en: v.en || null, entendidoEn: v.entendidoEn || null}; }).sort(function (x, y) { return String(x.en).localeCompare(String(y.en)); }),
         historial: E.hist, limpio: !!(cur.cierre || {}).limpio, cierre: cur.cierre || null, solicitudAG: cur.solicitudAG || null, propuesta: cur.propuesta || null, ag: d._ag || null};
     });
   };
-  var NV = {n1: ['📝', '1.ª falta del periodo', ''], n2: ['⚠️', '2.ª falta del periodo', 'p-am'], n3: ['🔴', '3.ª falta o más del periodo', 'p-red'], reinc: ['🔴', 'Reincidente · última llamada', 'p-red']};
-  function txtFalta(x) { return x.tipo === 'repartido' ? 'semana repartida del ' + fc(x.fecha) + (x.dias ? ' (' + lista(x.dias).length + ' días)' : '') : 'registro masivo del ' + fc(x.fecha) + (x.n ? ' (' + x.n + ' de golpe)' : ''); }
+  var NV = {n1: ['📝', '1.ª falta del periodo', ''], n2: ['⚠️', '2.ª falta del periodo', 'p-am'], n3: ['🚨', '3.ª falta del periodo · última llamada', 'p-red'], reinc: ['🔴', 'Reincidente · última llamada', 'p-red']};
+  function txtFalta(x) { return x.tipo === 'racha' ? 'del ' + fc(x.fecha) + ' al ' + fc(x.hasta || x.fecha) + ' sin ningún registro' : x.tipo === 'repartido' ? 'semana repartida del ' + fc(x.fecha) + (x.dias ? ' (' + lista(x.dias).length + ' días)' : '') : 'registro masivo del ' + fc(x.fecha) + (x.n ? ' (' + x.n + ' de golpe)' : ''); }
   function txtAvisos(cur) {
     var av = cur.avisos || {};
     return Object.keys(av).sort(function (x, y) { return String(av[x].en || '').localeCompare(String(av[y].en || '')); }).map(function (k) {
@@ -14861,7 +14902,7 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       var a = S.A[nip]; if (!a || a.estado !== 'activo' || !esGI(a) || !a.compromiso) return;
       var I = info(nip); if (!I.desde) return;
       var ult = I.E.faltas[I.E.faltas.length - 1];
-      if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: 'Reincidente y ' + I.E.fc + ' faltas este periodo, después de la última llamada', cls: 'p-red'});
+      if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y ya tiene ' + I.E.fc + ' en este' : I.E.fc + ' faltas en este periodo, después de su última llamada', cls: 'p-red'});
       if (I.sol) out.push({nip: nip, o: 1, ic: '🙋', t: 'Pidió cambiarse a Autogestión', s: 'Desde su aviso de registro, el ' + fc(String(I.sol.en).slice(0, 10)), cls: 'p-am'});
       if (I.nv && I.nv !== 'n1' && !I.propuesta) out.push({nip: nip, o: I.nv === 'n2' ? 3 : 2, ic: NV[I.nv][0], t: NV[I.nv][1], s: (ult ? txtFalta(ult) : '') + ' · ' + I.E.fc + ' en este periodo', cls: NV[I.nv][2]});
     });
@@ -14884,8 +14925,9 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     if (a.mod === 'autogestion' && I.ag) return '<div class="card" style="padding:10px 14px;margin-bottom:10px;background:#EEF1F2"><b>🧭 En Autogestión ' + (I.ag.origen === 'eleccion' ? 'porque lo pidió' : 'por bajo desempeño (sin regreso)') + '</b> desde el ' + esc(fc(I.ag.fecha)) + ' · motivo: ' + esc(lista(I.ag.motivos).map(function (m) { return m === 'registro' ? 'falta de compromiso con el registro' : m === 'cumplimiento' ? 'cumplimiento muy bajo' : m; }).join(' y ') || '—') + (I.ag.entendidoEn ? ' · vio su aviso el ' + esc(fc(String(I.ag.entendidoEn).slice(0, 10))) : ' · aún no ve su aviso') + '</div>';
     if (!esGI(a)) return '';
     if (I.propuesta) h += '<div class="card" style="border:1.5px solid #F0A39C;background:#FCECEA;margin-bottom:10px"><h3 style="margin:0 0 6px">🧭 Propuesta: pasar a Autogestión por bajo desempeño</h3><span class="p p-red">Falta de compromiso con el registro</span>' +
-      '<ul class="small" style="margin:8px 0 8px 18px;padding:0;line-height:1.5">' + histTxt(I).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + I.E.faltas.map(function (x) { return '<li>' + esc(txtFalta(x)) + '</li>'; }).join('') + txtAvisos(I.E.cur).map(function (x) { return '<li>Aviso: ' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpModal" data-nip="' + esc(nip) + '" data-m="registro">Confirmar paso a Autogestión</button><button class="btn gh" data-act="cmpPosponer" data-nip="' + esc(nip) + '">Todavía no</button></div></div>';
+      '<div class="small" style="margin-top:6px">' + esc(I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y en este ya volvió a pasar. Ya no le sale otro aviso: solo tú decides.' : 'Ya tuvo su última llamada (3.ª falta) y volvió a pasar. Ya no le sale otro aviso: solo tú decides.') + '</div>' +
+      '<ul class="small" style="margin:8px 0 8px 18px;padding:0;line-height:1.6">' + histTxt(I).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + I.E.faltas.map(function (x) { return '<li>' + esc(txtFalta(x)) + ' <button class="btn sm gh" style="padding:2px 8px;margin-left:4px" data-act="cmpJustificar" data-nip="' + esc(nip) + '" data-id="' + esc(x.id) + '">Falta justificada</button></li>'; }).join('') + txtAvisos(I.E.cur).map(function (x) { return '<li>Aviso: ' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpModal" data-nip="' + esc(nip) + '">Ver sus números y confirmar el cambio</button></div></div>';
     if (I.sol) h += '<div class="card" style="border:1.5px solid #F3C46F;background:#FEF3DC;margin-bottom:10px"><h3 style="margin:0 0 6px">🙋 Pidió cambiarse a Autogestión</h3><div class="small">Lo pidió desde su aviso de registro el ' + esc(fc(String(I.sol.en).slice(0, 10))) + '.</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn pri" data-act="cmpModal" data-nip="' + esc(nip) + '" data-o="eleccion">Pasar a Autogestión (lo pidió)</button><button class="btn gh" data-act="cmpPlaticar" data-nip="' + esc(nip) + '">Lo platico primero</button></div></div>';
     var nv = I.nv, lbl = I.desde ? (I.E.fc ? I.E.fc + (I.E.fc === 1 ? ' falta' : ' faltas') + ' de registro en este periodo' + (nv ? ' · ' + NV[nv][1].replace(' del periodo', '') : '') : 'Sin faltas de registro en este periodo') : 'Sin faltas de registro registradas';
     var hs = I.E.hist.filter(function (x) { return x.f > 0; }).map(function (x) { return 'periodo del ' + fc(x.desde) + ': ' + x.f; });
@@ -14898,33 +14940,178 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
     ficha.__cmp = 1; window.ficha = ficha;
   }
 
-  /* ---------- ventana para confirmar ---------- */
-  ACT.cmpModal = function (el) {
-    var nip = el.dataset.nip, I = info(nip), a = I.a, r = (S.res || {})[nip] || {}, ori = el.dataset.o === 'eleccion' ? 'eleccion' : 'liberado', mreg = el.dataset.m === 'registro' || (!el.dataset.m && (I.E.fc > 0 || I.E.hist.some(function (x) { return x.f > 0; })));
-    var li = histTxt(I).concat(I.E.faltas.map(txtFalta)).concat(txtAvisos(I.E.cur).map(function (x) { return 'Aviso: ' + x; }));
-    var h = '<h3 style="margin-top:0">🧭 Pasar a Autogestión · ' + esc(a.nombre || nip) + '</h3>' +
-      '<div class="small" style="margin-bottom:8px">Cumplimiento de la semana: <b>' + (r.s == null ? '—' : r.s + ' %') + '</b> · últimos 30 días: <b>' + (r.m == null ? '—' : r.m + ' %') + '</b></div>' +
-      (li.length ? '<div class="small"><b>Compromiso con el registro</b><ul style="margin:4px 0 10px 18px;padding:0;line-height:1.5">' + li.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '<div class="small muted" style="margin-bottom:10px">Sin faltas de registro registradas.</div>') +
-      '<div class="small"><b>Cómo pasa</b></div><label class="small" style="display:block;margin:4px 0"><input type="radio" name="cmpO" value="liberado"' + (ori === 'liberado' ? ' checked' : '') + '> Por bajo desempeño (definitivo: ya no puede regresar a Gestión Integral)</label>' +
-      '<label class="small" style="display:block;margin:4px 0 10px"><input type="radio" name="cmpO" value="eleccion"' + (ori === 'eleccion' ? ' checked' : '') + '> Lo pidió (puede pedir regresar en su siguiente chequeo)</label>' +
-      '<div class="small"><b>Motivo (bajo desempeño)</b></div><label class="small" style="display:block;margin:4px 0"><input type="checkbox" id="cmpMr"' + (mreg ? ' checked' : '') + '> Falta de compromiso con el registro</label>' +
-      '<label class="small" style="display:block;margin:4px 0 10px"><input type="checkbox" id="cmpMc"> Cumplimiento muy bajo</label>' +
-      '<div class="tiny" style="margin-bottom:10px">Queda en Autogestión desde hoy (' + esc(fc(hoy())) + '). Le sale su aviso en su app con lo que pierde, y en su chequeo cierro su cumplimiento de Gestión Integral hasta hoy y le explico el cambio.</div>' +
-      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpAplicar" data-nip="' + esc(nip) + '">Pasar a Autogestión desde hoy</button><button class="btn gh" data-act="cmpCerrar">Cancelar</button></div>';
-    modal(h, '560px');
-  };
+  /* ---------- ventana para confirmar (AG-JUSTIFICA-1230: ver más abajo) ---------- */
   ACT.cmpCerrar = function () { try { cerrarModal(); } catch (e) {} };
+  /* ===== AG-JUSTIFICA-1230 (Noé 30 dic 00:41–01:55) · paso a Autogestión por bajo desempeño CON SUS NÚMEROS =====
+     · La ventana calcula sola los números del periodo (cumplimiento general y por área, días sin registro, constancia, faltas con fecha,
+       compromisos del test y de su introducción) y los MOTIVOS (Noé ya no elige motivos: solo confirma).
+     · Vista previa de la tarjeta «Tu modalidad cambió a Autogestión» (textos aprobados 01:16–01:55). Al confirmar se guarda en
+       compromiso/_ag.tarjeta (lo que ve el alumno en su app, en su idioma) y compromiso/_ag.datos (la foto de los números): la MISMA
+       fuente para la app, el Panel (paso 5) y el feedback del chequeo.
+     · «Falta justificada»: la falta no cuenta (enfermedad, viaje, una falla de la app); al alumno no le sale nada. */
+  var AG_EXTRA = {es: 'la revisión de tu técnica, las propuestas de progresión, la agenda y el seguimiento diario, tu batería y tu Pinocho, Mis extras, el ranking y Mis logros, tu reporte de rendimiento, y el monitoreo de tu cumplimiento y tu evaluación conductual',
+    u: 'la revisión de su técnica, las propuestas de progresión, la agenda y el seguimiento diario, su batería y su Pinocho, Mis extras, el ranking y Mis logros, su reporte de rendimiento, y el monitoreo de su cumplimiento y su evaluación conductual',
+    en: 'the review of your technique, progression proposals, the daily schedule and follow-up, your battery and your Pinocchio, My extras, the ranking and My achievements, your performance report, and the monitoring of your compliance and your behavioral evaluation'};
+  function langDe(a) { a = a || {}; return a.idioma === 'en' ? 'en' : a.trato === 'usted' ? 'u' : 'es'; }
+  function esMujer(a) { return /^(f|mujer)/i.test(String((a || {}).sexo || '')); }
+  function fl(f, L) { try { return new Date(f + 'T12:00:00').toLocaleDateString(L === 'en' ? 'en-US' : 'es-MX', {day: 'numeric', month: 'long'}); } catch (e) { return f; } }
+  function rg(a, b, L) { if (!b || a === b) return fl(a, L); if (a.slice(0, 7) === b.slice(0, 7)) return L === 'en' ? fl(a, L) + '–' + (+b.slice(8)) : (+a.slice(8)) + ' al ' + fl(b, L); return L === 'en' ? fl(a, L) + ' – ' + fl(b, L) : fl(a, L) + ' al ' + fl(b, L); }
+  function dd(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }
+  function nivelEsc(v, b, r) { return v == null ? null : v >= b ? 'buena' : v >= r ? 'regular' : 'baja'; }
+  /* números del periodo para la tarjeta (misma fórmula del chequeo: cumplidas + parciales como media ÷ tareas vencidas) */
+  window.cmpNumeros = function (nip) {
+    nip = String(nip); var a = S.A[nip] || {}, per = (a.chequeo || {}).periodo || {}, h = hoy(), hasta = sumaDias(h, -1);
+    var desde = per.desde && per.desde <= hasta ? per.desde : sumaDias(h, -84), R = rango(desde, hasta), necesitaPlanes = !(S.planes && S.planes[nip]);
+    return Promise.all([get('aft/agenda/' + nip, R), get('aft/registros/' + nip, R), get('aft/chequeos/' + nip).catch(function () { return null; }), necesitaPlanes ? get('aft/planes/' + nip) : Promise.resolve(null),
+      get('fittrack_ingreso/' + nip + '/bienvenida').catch(function () { return null; }), get('aft/alumnos/' + nip + '/compromisosIngreso').catch(function () { return null; }),
+      get('aft/alumnos/' + nip + '/compromiso').catch(function () { return null; }), get('fittrack_chequeos/planAccion/' + nip).catch(function () { return null; })]).then(function (r) {
+      if (necesitaPlanes && r[3] && !S.planes[nip]) S.planes[nip] = r[3];
+      if (r[6] && S.A[nip]) S.A[nip].compromiso = r[6];
+      var sAg = S.ag[nip], sRg = S.rg[nip], hadChq = Object.prototype.hasOwnProperty.call(S.CHQ, nip), sChq = S.CHQ[nip], prev = CF_NIP;
+      var o = {ok: 0, par: 0, mal: 0, area: {}, dias: 0, sin: 0, rachas: [], ult: null};
+      S.ag[nip] = r[0] || {}; S.rg[nip] = r[1] || {}; S.CHQ[nip] = r[2] || {}; CF_NIP = nip;
+      try {   /* cumplimiento: la misma cuenta del calendario y del chequeo */
+        for (var f = desde; f <= hasta; f = sumaDias(f, 1)) {
+          tareasDia(nip, f).forEach(function (t) { var e = tkEstado(nip, f, t); if (e !== 'ok' && e !== 'par' && e !== 'mal') return; o[e]++; var z = o.area[t.k] = o.area[t.k] || {ok: 0, par: 0, mal: 0}; z[e]++; });
+        }
+      } finally { S.ag[nip] = sAg; S.rg[nip] = sRg; if (hadChq) S.CHQ[nip] = sChq; else delete S.CHQ[nip]; CF_NIP = prev; }
+      /* días sin registro: la MISMA definición que las faltas (cmpRachaCalc): día con tareas y todas en 'falta' */
+      var X = {}; try { X = AFTF.extraer(volcadoCoach(nip, r[0] || {}, r[1] || {}, r[2] || {}), {nip: nip, desde: desde, hasta: hasta, hoy: h}) || {}; } catch (e) { console.warn('AFTF números', e); }
+      var M = {}, cur = null; (X.dias || []).forEach(function (d) { if (d && d.fecha) M[d.fecha] = d; });
+      for (var f2 = desde; f2 <= hasta; f2 = sumaDias(f2, 1)) {
+        var d2 = M[f2], ts = d2 ? (d2.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua'; }) : [];
+        if (!ts.length) continue;
+        o.dias++;
+        if (ts.every(function (t) { return t.estado === 'falta'; })) { o.sin++; if (!cur) cur = {de: f2, a: f2, n: 0}; cur.a = f2; cur.n++; } else { o.ult = f2; if (cur) { o.rachas.push(cur); cur = null; } }
+      }
+      if (cur) o.rachas.push(cur);
+      var n = o.ok + o.par + o.mal, pct = n ? Math.round((o.ok + o.par * 0.5) * 100 / n) : null, pctReg = o.dias ? Math.round(1000 * (o.dias - o.sin) / o.dias) / 10 : null;
+      var areas = {}; ['pesas', 'cardio', 'dieta', 'pasos'].forEach(function (k) { var z = o.area[k]; if (!z) return; var t = z.ok + z.par + z.mal; if (t) areas[k] = Math.round((z.ok + z.par * 0.5) * 100 / t); });
+      var larga = o.rachas.slice().sort(function (x, y) { return y.n - x.n; })[0] || null;
+      var dU = o.ult ? dd(o.ult, h) : 999;
+      var ev = {reg: nivelEsc(pctReg, 95, 90) || 'baja', cum: nivelEsc(pct, 85, 65) || 'regular', con: dU <= 2 ? 'buena' : dU <= 6 ? 'regular' : 'baja'};
+      ev.comp = ev.reg === 'buena' && ev.cum === 'buena' ? 'buena' : ev.reg === 'baja' && ev.cum === 'baja' ? 'baja' : 'regular';
+      var nb = ['reg', 'cum', 'con', 'comp'].filter(function (k) { return ev[k] === 'baja'; }).length, nbu = ['reg', 'cum', 'con', 'comp'].filter(function (k) { return ev[k] === 'buena'; }).length;
+      ev.gen = nb >= 2 ? 'baja' : (!nb && nbu >= 3) ? 'buena' : 'regular';
+      /* faltas del periodo (llamadas de atención) con fecha */
+      var I = info(nip), faltas = (I.E.faltas || []).map(function (x) { return {tipo: x.tipo, fecha: x.fecha, hasta: x.hasta || null, n: x.n || null}; });
+      /* compromisos: test de ingreso (compromisosIngreso.test) y su introducción (fittrack_ingreso/<nip>/bienvenida o compromisosIngreso.intro) */
+      var ci = r[5] || {}, bv = r[4] || {}, comp = {};
+      if (ci.test && (ci.test.gestion === 'integral' || ci.test.eligio === 'integral')) comp.test = {fecha: ci.test.fecha || null, entiende: !!ci.test.entiende};
+      var lis = (bv && !bv.noAplica && Array.isArray(bv.compromisos) && bv.compromisos.length) ? bv.compromisos : (ci.intro && Array.isArray(ci.intro.compromisos) ? ci.intro.compromisos : null);
+      if (lis) { var tx = lis.join(' | '); comp.intro = {fecha: (bv && !bv.noAplica && bv.compromisos) ? String(bv.en || '').slice(0, 10) || null : ((ci.intro || {}).fecha || null), registrar: /todas mis tareas/i.test(tx), honesto: /honest/i.test(tx), n: lis.length}; }
+      var pa = r[7] || null, plan = (I.E.reinc && pa && pa.estado === 'recibido' && pa.recibidoEn) ? {fecha: String(pa.recibidoEn).slice(0, 10), reporte: pa.reporte || null} : null;
+      var motivos = []; if ((pctReg != null && pctReg < 90) || faltas.length) motivos.push('registro'); if (pct != null && pct < 65) motivos.push('cumplimiento');
+      return {nip: nip, nombre: String(a.nombre || '').trim().split(/\s+/)[0] || '', mujer: esMujer(a), L: langDe(a), fecha: h, desde: desde, hasta: hasta,
+        cumpl: {pct: pct, ok: o.ok, par: o.par, mal: o.mal, n: n}, areas: areas, dias: o.dias, sinReg: o.sin, pctReg: pctReg, rachaLarga: larga && larga.n >= 3 ? {de: larga.de, a: larga.a, n: larga.n} : null,
+        ult: o.ult, ev: ev, faltas: faltas, reinc: !!I.E.reinc, comp: comp, planAccion: plan, motivos: motivos, calculadoEn: new Date().toISOString()};
+    });
+  };
+  /* la tarjeta que ve el alumno (tú / usted / inglés) */
+  window.cmpTarjetaAG = function (D, L) {
+    L = L || D.L || 'es'; var g = D.mujer ? 'a' : 'o', N = esc(D.nombre || ''), F = fl(D.fecha, L), C = D.cumpl || {}, A = D.areas || {}, E = D.ev || {};
+    var IC = {buena: '🟢', regular: '🟡', baja: '🔴'}, NV3 = L === 'en' ? {buena: 'Good', regular: 'Fair', baja: 'Low'} : {buena: 'Buena', regular: 'Regular', baja: 'Baja'};
+    var AR = [['pesas', '🏋️', 'Pesas', 'Weights'], ['cardio', '❤️', 'Cardio', 'Cardio'], ['dieta', '🥗', 'Dieta', 'Diet'], ['pasos', '👣', 'Pasos', 'Steps']].filter(function (x) { return A[x[0]] != null; }).map(function (x) { return x[1] + ' ' + (L === 'en' ? x[3] : x[2]) + ' ' + A[x[0]] + ' %'; }).join(' · ');
+    var QUE = function (x) { return x.tipo === 'racha' ? (L === 'en' ? rg(x.fecha, x.hasta, L) + ' (no logs)' : rg(x.fecha, x.hasta, L) + ' (sin registro)') : x.tipo === 'repartido' ? (L === 'en' ? 'week of ' + fl(x.fecha, L) + ' (late logs)' : 'semana del ' + fl(x.fecha, L) + ' (registros atrasados)') : (L === 'en' ? fl(x.fecha, L) + ' (logged all at once)' : fl(x.fecha, L) + ' (registro de golpe)'); };
+    var co = D.comp || {}, te = co.test, it = co.intro, sC;
+    if (L === 'en') {
+      var tI = te ? 'In your entry test' + (te.fecha ? ' on ' + fl(te.fecha, L) : '') + ' you chose Full Management' + (te.entiende ? ' and answered that you understood what it implies' : '') : '';
+      var iI = it ? (it.fecha ? 'on ' + fl(it.fecha, L) + ' ' : '') + 'you agreed to ' + ([it.registrar ? 'log ALL your tasks' : '', it.honesto ? 'be honest with your logs' : ''].filter(Boolean).join(' and ') || 'your Full Management commitments') : '';
+      sC = te && it ? tI + ', and ' + iI + '.' : it ? iI.charAt(0).toUpperCase() + iI.slice(1) + '.' : te ? tI + '.' : 'When you chose Full Management you agreed to log all your tasks and to be honest with your logs.';
+    } else {
+      var su = L === 'u';
+      var tE = te ? 'En ' + (su ? 'su' : 'tu') + ' test de ingreso' + (te.fecha ? ' del ' + fl(te.fecha, L) : '') + (su ? ' eligió' : ' elegiste') + ' Gestión Integral' + (te.entiende ? (su ? ' y respondió que entendía' : ' y respondiste que entendías') + ' lo que implica' : '') : '';
+      var iE = it ? (it.fecha ? 'el ' + fl(it.fecha, L) + ' ' : '') + (su ? 'aceptó ' : 'aceptaste ') + ([it.registrar ? 'registrar TODAS ' + (su ? 'sus' : 'tus') + ' tareas' : '', it.honesto ? 'ser honest' + g + ' con ' + (su ? 'sus' : 'tus') + ' registros' : ''].filter(Boolean).join(' y ') || (su ? 'sus' : 'tus') + ' compromisos de Gestión Integral') : '';
+      sC = te && it ? tE + ', y ' + iE + '.' : it ? iE.charAt(0).toUpperCase() + iE.slice(1) + '.' : te ? tE + '.' : 'Al elegir Gestión Integral ' + (su ? 'aceptó registrar todas sus tareas y ser honest' + g + ' con sus registros.' : 'aceptaste registrar todas tus tareas y ser honest' + g + ' con tus registros.');
+    }
+    var V = {es: {baja: 'No lo sostuviste con hechos.', regular: 'Lo sostuviste solo a medias.', buena: 'Se ve en tus hechos.'}, u: {baja: 'No lo sostuvo con hechos.', regular: 'Lo sostuvo solo a medias.', buena: 'Se ve en sus hechos.'}, en: {baja: 'You did not sustain it with actions.', regular: 'You sustained it only halfway.', buena: 'It shows in your actions.'}}[L][E.comp || 'baja'];
+    var dReg = D.dias - D.sinReg, ult = D.ult ? fl(D.ult, L) : null;
+    var T = {};
+    T.es = {t: 'Tu modalidad cambió a Autogestión', p: [
+      N + ', a partir del ' + F + ' tu modalidad cambia a Autogestión. El cambio se debe a tu bajo desempeño y a que no sostuviste los compromisos que aceptaste. Sin ellos, las herramientas especiales de la Gestión Integral, el monitoreo preciso y mi alto nivel de atención a tu proceso, no pueden cumplir su objetivo, que es optimizar tu proceso. Tu proceso no es monitoreable, ya sea por falta de disponibilidad, de compromiso, de interés o de todo a la vez.',
+      '<b>Tus números en Gestión Integral (del ' + rg(D.desde, D.hasta, L) + ')</b>',
+      '📊 Cumplimiento general de tus tareas: <b>' + (C.pct == null ? '—' : C.pct + ' %') + '</b>. Fueron ' + C.ok + ' cumplidas, ' + C.par + ' parciales y ' + C.mal + ' no cumplidas, de ' + C.n + '.'].concat(AR ? [AR] : [],
+      ['📝 Registro: ' + D.sinReg + ' de ' + D.dias + ' días sin ningún registro.' + (D.rachaLarga ? ' Del ' + rg(D.rachaLarga.de, D.rachaLarga.a, L) + ' no registraste nada.' : '')],
+      D.faltas && D.faltas.length ? ['⚠️ Llamadas de atención por tu registro: ' + D.faltas.map(QUE).join('; ') + '.'] : [],
+      D.planAccion ? ['📋 El ' + fl(D.planAccion.fecha, L) + ' me presentaste tu plan de acción para corregirlo.'] : [],
+      ['🧠 <b>Evaluación conductual: ' + NV3[E.gen] + '</b> ' + IC[E.gen],
+        IC[E.reg] + ' Compromiso con el registro: <b>' + NV3[E.reg] + '</b>. Registraste ' + dReg + ' de ' + D.dias + ' días (' + Math.round(D.pctReg || 0) + ' %).',
+        IC[E.con] + ' Constancia: <b>' + NV3[E.con] + '</b>. ' + (ult ? 'Tu último registro fue el ' + ult + '.' : 'No tienes registros en este periodo.'),
+        IC[E.comp] + ' Cumplimiento de tus compromisos: <b>' + NV3[E.comp] + '</b>. ' + sC + ' ' + V,
+        'No pasa nada. Sigue echándole muchas ganas y trabaja en lo que aquí quedó en evidencia. Llévate este aprendizaje: estos números, con métricas reales, te muestran qué es lo que más tienes que trabajar. Pero espero que entiendas que no puedes aferrarte a una modalidad para la que hoy no estás list' + g + ' y que tu proceso por ahora no requiere. El acompañamiento sigue, ahora de la forma en que realmente puedes llevarlo.',
+        'Lo que hoy te conviene es la <b>Autogestión</b>: sigues en el Team con tu entrenamiento, tu nutrición, tus chequeos con su feedback y tus ajustes cada ciclo, a tu ritmo y a tu criterio, sin el compromiso del registro.',
+        '<b>Qué cambia</b>', 'Pierdes todas las herramientas extra que conformaban mi alto nivel de atención y monitoreo: ' + AG_EXTRA.es + '.', 'Cambia mi nivel de exigencia contigo: el proceso queda a tu criterio. Registrar ya no es obligatorio y ya no voy a estar detrás de ti llamándote la atención.', 'Este cambio es definitivo: ya no podrás regresar a Gestión Integral.',
+        '<b>Qué no cambia</b>', 'Sigues en el Team, con tu programación de entrenamiento y nutrición, tus chequeos con su feedback y tus ajustes cada ciclo.', 'Esto no es un castigo ni una expulsión: esas herramientas y ese nivel de exigencia son para quien los aprovecha.'])};
+    T.u = {t: 'Su modalidad cambió a Autogestión', p: [
+      N + ', a partir del ' + F + ' su modalidad cambia a Autogestión. El cambio se debe a su bajo desempeño y a que no sostuvo los compromisos que aceptó. Sin ellos, las herramientas especiales de la Gestión Integral, el monitoreo preciso y mi alto nivel de atención a su proceso, no pueden cumplir su objetivo, que es optimizar su proceso. Su proceso no es monitoreable, ya sea por falta de disponibilidad, de compromiso, de interés o de todo a la vez.',
+      '<b>Sus números en Gestión Integral (del ' + rg(D.desde, D.hasta, L) + ')</b>',
+      '📊 Cumplimiento general de sus tareas: <b>' + (C.pct == null ? '—' : C.pct + ' %') + '</b>. Fueron ' + C.ok + ' cumplidas, ' + C.par + ' parciales y ' + C.mal + ' no cumplidas, de ' + C.n + '.'].concat(AR ? [AR] : [],
+      ['📝 Registro: ' + D.sinReg + ' de ' + D.dias + ' días sin ningún registro.' + (D.rachaLarga ? ' Del ' + rg(D.rachaLarga.de, D.rachaLarga.a, L) + ' no registró nada.' : '')],
+      D.faltas && D.faltas.length ? ['⚠️ Llamadas de atención por su registro: ' + D.faltas.map(QUE).join('; ') + '.'] : [],
+      D.planAccion ? ['📋 El ' + fl(D.planAccion.fecha, L) + ' me presentó su plan de acción para corregirlo.'] : [],
+      ['🧠 <b>Evaluación conductual: ' + NV3[E.gen] + '</b> ' + IC[E.gen],
+        IC[E.reg] + ' Compromiso con el registro: <b>' + NV3[E.reg] + '</b>. Registró ' + dReg + ' de ' + D.dias + ' días (' + Math.round(D.pctReg || 0) + ' %).',
+        IC[E.con] + ' Constancia: <b>' + NV3[E.con] + '</b>. ' + (ult ? 'Su último registro fue el ' + ult + '.' : 'No tiene registros en este periodo.'),
+        IC[E.comp] + ' Cumplimiento de sus compromisos: <b>' + NV3[E.comp] + '</b>. ' + sC + ' ' + V,
+        'No pasa nada. Siga echándole muchas ganas y trabaje en lo que aquí quedó en evidencia. Llévese este aprendizaje: estos números, con métricas reales, le muestran qué es lo que más tiene que trabajar. Pero espero que entienda que no puede aferrarse a una modalidad para la que hoy no está list' + g + ' y que su proceso por ahora no requiere. El acompañamiento sigue, ahora de la forma en que realmente puede llevarlo.',
+        'Lo que hoy le conviene es la <b>Autogestión</b>: sigue en el Team con su entrenamiento, su nutrición, sus chequeos con su feedback y sus ajustes cada ciclo, a su ritmo y a su criterio, sin el compromiso del registro.',
+        '<b>Qué cambia</b>', 'Pierde todas las herramientas extra que conformaban mi alto nivel de atención y monitoreo: ' + AG_EXTRA.u + '.', 'Cambia mi nivel de exigencia con usted: el proceso queda a su criterio. Registrar ya no es obligatorio y ya no voy a estar detrás de usted llamándole la atención.', 'Este cambio es definitivo: ya no podrá regresar a Gestión Integral.',
+        '<b>Qué no cambia</b>', 'Sigue en el Team, con su programación de entrenamiento y nutrición, sus chequeos con su feedback y sus ajustes cada ciclo.', 'Esto no es un castigo ni una expulsión: esas herramientas y ese nivel de exigencia son para quien los aprovecha.'])};
+    T.en = {t: 'Your modality changed to Self-Management', p: [
+      N + ', starting ' + F + ' your modality changes to Self-Management. The change is due to your low performance and to not sustaining the commitments you accepted. Without them, the special tools of Full Management, precise monitoring and my high level of attention to your process, cannot fulfill their goal, which is to optimize your process. Your process cannot be monitored, whether due to a lack of availability, commitment, interest or all of them at once.',
+      '<b>Your numbers in Full Management (' + rg(D.desde, D.hasta, L) + ')</b>',
+      '📊 Overall compliance with your tasks: <b>' + (C.pct == null ? '—' : C.pct + ' %') + '</b>. ' + C.ok + ' completed, ' + C.par + ' partial and ' + C.mal + ' not completed, out of ' + C.n + '.'].concat(AR ? [AR] : [],
+      ['📝 Logging: ' + D.sinReg + ' of ' + D.dias + ' days without any log.' + (D.rachaLarga ? ' From ' + rg(D.rachaLarga.de, D.rachaLarga.a, L) + ' you did not log anything.' : '')],
+      D.faltas && D.faltas.length ? ['⚠️ Warnings about your logs: ' + D.faltas.map(QUE).join('; ') + '.'] : [],
+      D.planAccion ? ['📋 On ' + fl(D.planAccion.fecha, L) + ' you sent me your action plan to correct it.'] : [],
+      ['🧠 <b>Behavioral evaluation: ' + NV3[E.gen] + '</b> ' + IC[E.gen],
+        IC[E.reg] + ' Commitment to logging: <b>' + NV3[E.reg] + '</b>. You logged ' + dReg + ' of ' + D.dias + ' days (' + Math.round(D.pctReg || 0) + ' %).',
+        IC[E.con] + ' Consistency: <b>' + NV3[E.con] + '</b>. ' + (ult ? 'Your last log was on ' + ult + '.' : 'You have no logs this period.'),
+        IC[E.comp] + ' Keeping your commitments: <b>' + NV3[E.comp] + '</b>. ' + sC + ' ' + V,
+        'It is okay. Keep putting in a lot of effort and work on what became evident here. Take this lesson with you: these numbers, with real metrics, show you what you need to work on the most. But I hope you understand that you cannot hold on to a modality you are not ready for today and that your process does not require for now. The support continues, now in the way you can really sustain it.',
+        'What suits you today is <b>Self-Management</b>: you stay in the Team with your training, your nutrition, your check-ins with their feedback and your adjustments every cycle, at your own pace and judgment, without the commitment of logging.',
+        '<b>What changes</b>', 'You lose all the extra tools that made up my high level of attention and monitoring: ' + AG_EXTRA.en + '.', 'My level of demand with you changes: the process is up to you. Logging is no longer mandatory and I will no longer be after you with warnings.', 'This change is final: you will no longer be able to return to Full Management.',
+        '<b>What does not change</b>', 'You stay in the Team, with your training and nutrition programming, your check-ins with their feedback and your adjustments every cycle.', 'This is not a punishment or an expulsion: those tools and that level of demand are for those who make use of them.'])};
+    return T[L] || T.es;
+  };
+  function motivosTxt(D) {
+    var m = []; if (D.motivos.indexOf('registro') >= 0) m.push('falta de compromiso con el registro (' + D.sinReg + ' de ' + D.dias + ' días sin ningún registro' + (D.faltas.length ? ', ' + D.faltas.length + (D.faltas.length === 1 ? ' falta' : ' faltas') + ' en el periodo' : '') + ')');
+    if (D.motivos.indexOf('cumplimiento') >= 0) m.push('cumplimiento muy bajo (' + D.cumpl.pct + ' %)');
+    return m.length ? m.join(' y ') : '⚠️ con sus datos no hay un motivo claro de bajo desempeño (registro ' + (D.pctReg == null ? '—' : D.pctReg + ' %') + ', cumplimiento ' + (D.cumpl.pct == null ? '—' : D.cumpl.pct + ' %') + ')';
+  }
+  function pintaModal(nip) {
+    var b = document.getElementById('cmpMBody'), D = (S.cmpPrev || {})[nip]; if (!b || !D) return;
+    var oi = document.querySelector('input[name="cmpO"]:checked'), ori = oi ? oi.value : (b.dataset.ori || 'liberado'), I = info(nip), a = I.a;
+    var li = histTxt(I).concat(I.E.faltas.map(txtFalta)).concat(txtAvisos(I.E.cur).map(function (x) { return 'Aviso: ' + x; }));
+    var T = ori === 'liberado' ? cmpTarjetaAG(D, D.L) : null;
+    b.innerHTML = '<div style="margin-bottom:8px"><b>Motivos (los saco de sus datos):</b> ' + esc(motivosTxt(D)) + '</div>' +
+      (li.length ? '<div style="margin-bottom:8px"><b>Llamadas de atención</b><ul style="margin:4px 0 0 18px;padding:0;line-height:1.5">' + li.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
+      '<div><b>Cómo pasa</b></div><label style="display:block;margin:4px 0"><input type="radio" name="cmpO" value="liberado"' + (ori === 'liberado' ? ' checked' : '') + '> Por bajo desempeño (definitivo: ya no puede regresar a Gestión Integral)</label>' +
+      '<label style="display:block;margin:4px 0 10px"><input type="radio" name="cmpO" value="eleccion"' + (ori === 'eleccion' ? ' checked' : '') + '> Lo pidió (puede pedir regresar en su siguiente chequeo)</label>' +
+      (T ? '<div class="tiny" style="margin-bottom:4px">Así le va a salir en su app (y es la misma que va en su chequeo):</div><div style="border:1.5px solid #C9D3D6;background:#EEF1F2;border-radius:14px;padding:12px 14px;max-height:48vh;overflow:auto;text-align:left"><h3 style="margin:0 0 6px;color:#2B4048">🧭 ' + esc(T.t) + '</h3>' + T.p.map(function (p) { return '<p style="margin:0 0 7px;font-size:13.5px;line-height:1.42">' + p + '</p>'; }).join('') + '</div>'
+        : '<div class="tiny">Lo pidió: en su app le sale «Tu modalidad cambió a Autogestión» porque lo pidió, con lo que deja de tener y que puede pedir regresar en su siguiente chequeo.</div>') +
+      '<div class="tiny" style="margin:10px 0">Queda en Autogestión desde hoy (' + esc(fc(hoy())) + '): su app cambia completa a Autogestión y la tarjeta le sale al abrirla. En su chequeo cierro su cumplimiento de Gestión Integral hasta hoy y va esta misma tarjeta.</div>' +
+      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpAplicar" data-nip="' + esc(nip) + '">Confirmar: pasar a Autogestión desde hoy</button><button class="btn gh" data-act="cmpCerrar">Cancelar</button></div>';
+  }
+  if (!window.__cmpO1230) { window.__cmpO1230 = 1; document.addEventListener('change', function (e) { var t = e.target; if (t && t.name === 'cmpO') { var b = document.getElementById('cmpMBody'); if (b && b.dataset.nip) pintaModal(b.dataset.nip); } }); }
+  ACT.cmpModal = function (el) {
+    var nip = el.dataset.nip, I = info(nip), a = I.a, ori = el.dataset.o === 'eleccion' ? 'eleccion' : 'liberado';
+    modal('<h3 style="margin-top:0">🧭 Pasar a Autogestión · ' + esc(a.nombre || nip) + '</h3><div id="cmpMBody" class="small" data-nip="' + esc(nip) + '" data-ori="' + ori + '">Calculando sus números del periodo…</div>', '640px');
+    cmpNumeros(nip).then(function (D) { (S.cmpPrev = S.cmpPrev || {})[nip] = D; pintaModal(nip); })
+      .catch(function (e) { var b = document.getElementById('cmpMBody'); if (b) b.innerHTML = 'No pude calcular sus números: ' + esc(e.message || e) + ' <button class="btn sm gh" data-act="cmpCerrar">Cerrar</button>'; });
+  };
   ACT.cmpAplicar = function (el) {
-    var nip = el.dataset.nip, I = info(nip), a = S.A[nip] || {};
+    var nip = el.dataset.nip, I = info(nip), a = S.A[nip] || {}, D = (S.cmpPrev || {})[nip];
+    if (!D) { aviso('Abre otra vez la ventana para calcular sus números', 1); return; }
     var oi = document.querySelector('input[name="cmpO"]:checked'), ori = oi ? oi.value : 'liberado';
-    var mot = []; if ((document.getElementById('cmpMr') || {}).checked) mot.push('registro'); if ((document.getElementById('cmpMc') || {}).checked) mot.push('cumplimiento');
-    if (ori === 'liberado' && !mot.length) { aviso('Marca al menos un motivo', 1); return; }
-    if (ori === 'eleccion') mot = ['eleccion'];
+    var mot = ori === 'eleccion' ? ['eleccion'] : (D.motivos.length ? D.motivos.slice() : ['decision']);
     el.disabled = true;
     var ts = new Date().toISOString(), f = hoy(), per = I.E.hist.filter(function (x) { return x.f > 0; }).length + (I.E.fc > 0 ? 1 : 0);
+    var T = ori === 'liberado' ? cmpTarjetaAG(D, D.L) : null;
     var resp = {en: ts, nip: nip, antes: {mod: a.mod || null, gestionOrigen: a.gestionOrigen || null, sinRegreso: a.sinRegreso || null, gestionCambio: a.gestionCambio || null, _ag: (a.compromiso || {})._ag || null}};
-    var gc = {en: ts, fecha: f, origen: ori, motivos: mot, por: 'Noé (Coach)', de: a.mod || 'gestion', periodoDesde: I.desde || ''};
-    var ag = {en: ts, fecha: f, origen: ori, motivos: mot, periodos: Math.max(1, per), desde: I.desde || '', faltasPeriodo: I.E.fc};
+    var gc = {en: ts, fecha: f, origen: ori, motivos: mot, por: 'Noé (Coach)', de: a.mod || 'gestion', periodoDesde: I.desde || D.desde || ''};
+    var ag = {en: ts, fecha: f, origen: ori, motivos: mot, periodos: Math.max(1, per), desde: I.desde || D.desde || '', faltasPeriodo: I.E.fc, datos: D};
+    if (T) ag.tarjeta = {t: T.t, p: T.p, L: D.L};
     var al = {mod: 'autogestion', gestionOrigen: ori, gestionCambio: gc}; if (ori === 'liberado') al.sinRegreso = true;
     var w = [function () { return fetch(DB + 'aft/coach/respaldos/ag_' + nip + '_' + ts.replace(/[-:T.Z]/g, '').slice(0, 12) + '.json', {method: 'PUT', body: JSON.stringify(resp)}).then(function (r) { if (!r.ok) throw new Error('respaldo ' + r.status); }); },
       function () { return patch('aft/alumnos/' + nip, al); }, function () { return patch('aft/alumnos/' + nip + '/compromiso/_ag', ag); }];
@@ -14938,6 +15125,63 @@ window.cumplTareasPeriodo = function (nip, desde, hasta) {
       });
     }).catch(function (e) { el.disabled = false; aviso('No se pudo aplicar: ' + e.message, 1); });
   };
+  ACT.cmpJustificar = function (el) {
+    var nip = el.dataset.nip, id = el.dataset.id, I = info(nip); if (!I.desde || !id) return;
+    var o = {en: new Date().toISOString(), por: 'Noé (Coach)'};
+    patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/faltas/' + id, {justificada: o}).then(function () {
+      var c = (((S.A[nip] || {}).compromiso || {})[I.desde] || {}).faltas || {}; if (c[id]) c[id].justificada = o; aviso('Listo: esa falta ya no cuenta'); pintar();
+    }).catch(function (e) { aviso('No se pudo guardar: ' + e.message, 1); });
+  };
+
+  /* ===== CMP-RACHA-1230 · el Coach revisa UNA VEZ AL DÍA a todos los de Gestión Integral (no depende de que abran su app) =====
+     Deja las faltas en aft/alumnos/<nip>/compromiso/<chequeo.periodo.desde>/faltas/racha_<día> (la misma llave de periodo que la app).
+     El aviso al alumno lo pone su app cuando la abre; la propuesta (4.ª falta o reincidencia) sale aquí aunque no la abra. */
+  function rachaUno(nip, SS, lim, res) {
+    var a = S.A[nip] || {}, per = (a.chequeo || {}).periodo || {}, P0 = per.desde; if (!P0) return Promise.resolve();
+    var desde = P0 > CMP_RACHA_DESDE ? P0 : CMP_RACHA_DESDE, hasta = per.hasta && per.hasta < lim ? per.hasta : lim; if (desde > hasta) return Promise.resolve();
+    res.revisados++;
+    return Promise.all([get('aft/agenda/' + nip, rango(desde, hasta)), get('aft/registros/' + nip, rango(desde, hasta)), (S.planes || {})[nip] ? Promise.resolve(null) : get('aft/planes/' + nip)]).then(function (r) {
+      if (r[2] && !(S.planes || {})[nip]) (S.planes = S.planes || {})[nip] = r[2];
+      var X = AFTF.extraer(volcadoCoach(nip, r[0] || {}, r[1] || {}, null), {nip: nip, desde: desde, hasta: hasta, hoy: hoy()}) || {};
+      var cur = (a.compromiso || {})[P0] || {}, sols = [(SS[0] || {})[nip], (SS[1] || {})[nip]];
+      var B = cmpRachaCalc(X.dias, {desde: desde, hasta: hasta, neutros: cmpNeutrosDe(a, sols, null), cubiertos: cmpDiasRacha(cur)}); if (!B.length) return;
+      return get('aft/bitacora/' + nip).catch(function () { return null; }).then(function (bit) {
+        B = cmpRachaCalc(X.dias, {desde: desde, hasta: hasta, neutros: cmpNeutrosDe(a, sols, bit), cubiertos: cmpDiasRacha(cur)}); if (!B.length) return;
+        var w = {meta: {desde: P0, hasta: per.hasta || ''}}, ts = new Date().toISOString();
+        B.forEach(function (b) { w['faltas/racha_' + b.fecha] = {tipo: 'racha', fecha: b.fecha, hasta: b.hasta, dias: b.dias, en: ts, origen: 'coach'}; });
+        return patch('aft/alumnos/' + nip + '/compromiso/' + P0, w).then(function () {
+          var c = a.compromiso = a.compromiso || {}, c2 = c[P0] = c[P0] || {}; c2.meta = w.meta; c2.faltas = c2.faltas || {};
+          B.forEach(function (b) { c2.faltas['racha_' + b.fecha] = w['faltas/racha_' + b.fecha]; res.nuevas.push((a.nombre || nip) + ': ' + b.fecha + ' al ' + b.hasta); });
+        });
+      });
+    });
+  }
+  window.cmpRachasTodos = function (forzar) {
+    var h = hoy(); try { if (!forzar && localStorage.getItem('cmp_racha_ult') === h) return Promise.resolve({ya: true}); } catch (e) {}
+    if (!window.AFTF || !S.A || !Object.keys(S.A).length) return Promise.resolve({error: 'sin datos todavía'});
+    if (window.__cmpRachaVa) return window.__cmpRachaVa;
+    var lim = sumaDias(h, -2), nips = Object.keys(S.A).filter(function (k) { var a = S.A[k]; return a && a.estado === 'activo' && (!a.mod || a.mod === 'gestion'); });
+    var res = {revisados: 0, nuevas: [], errores: []};
+    window.__cmpRachaVa = Promise.all([get('fittrack_solicitudes_casa').catch(function () { return null; }), get('fittrack_solicitudes_viaje').catch(function () { return null; })]).then(function (SS) {
+      var i = 0; function sigue() { if (i >= nips.length) return Promise.resolve(); var lote = nips.slice(i, i + 4); i += 4; return Promise.all(lote.map(function (nip) { return rachaUno(nip, SS, lim, res).catch(function (e) { res.errores.push(nip + ': ' + (e && e.message || e)); }); })).then(sigue); }
+      return sigue();
+    }).then(function () { try { localStorage.setItem('cmp_racha_ult', h); } catch (e) {} if (res.nuevas.length) try { pintar(); } catch (e) {} window.__cmpRachaVa = null; return res; },
+      function (e) { window.__cmpRachaVa = null; throw e; });
+    return window.__cmpRachaVa;
+  };
+  (function arranca(n) { if (n > 60) return; setTimeout(function () { if (!window.AFTF || !S.A || Object.keys(S.A).length < 5 || !S.planes) return arranca(n + 1); window.cmpRachasTodos().catch(function (e) { console.warn('rachas', e); }); }, n ? 5000 : 15000); })(0);
+  /* La tarjeta «🧭 Compromiso con el registro» de Inicio (COMPROMISO-REGISTRO-1228) no salía: otra parte del Coach reemplaza VIEWS.inicio
+     después de que se envolvió. Se vuelve a envolver cada vez que haga falta (2.ª falta, última llamada, propuestas y solicitudes). */
+  function envolverInicio() {
+    try {
+      if (!window.VIEWS || !VIEWS.inicio || VIEWS.inicio.__cmp) return;
+      var _v = VIEWS.inicio;
+      VIEWS.inicio = function () { var h = _v.apply(this, arguments); try { var c = cardInicio(); if (c && typeof h === 'string' && h.indexOf('id="cmp-ini"') < 0) { var i = h.indexOf('<div class="g21">'); h = i >= 0 ? h.slice(0, i) + c + h.slice(i) : c + h; } } catch (e) { console.warn('compromiso inicio', e); } return h; };
+      VIEWS.inicio.__cmp = 1; if (S.v === 'inicio') try { pintar(); } catch (e) {}
+    } catch (e) {}
+  }
+  setInterval(envolverInicio, 3000); envolverInicio();
+
   ACT.cmpPosponer = function (el) {
     var nip = el.dataset.nip, I = info(nip); if (!I.desde) return;
     var o = {estado: 'pospuesta', en: new Date().toISOString(), fc: I.E.fc};
