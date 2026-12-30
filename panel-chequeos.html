@@ -95,7 +95,8 @@
   'use strict';
 
   var VERSION = 'FX-1221';            // misma versión de fórmula que el extractor (la salida de extraer() es idéntica)
-  var VERSION_JS = 'FX-1221-js.4';   // js.4: RECUPERA-1229 (recuperar pesas con sesión real no se castiga; no suma al masivo)
+  var VERSION_JS = 'FX-1221-js.5';   // js.5: PROTOCOLOS-VOLUMEN-1229 + SEMANA-COMPLETA-1229 (rest pause/dropset cuentan; progSem)
+     // js.4: RECUPERA-1229 (recuperar pesas con sesión real no se castiga; no suma al masivo)
      // js.2: EXTRAS-1219 (entrenos extra suman) · js.3: DIETA-REGLAS-1221 (pre/intra en descanso, post = snack 2, comida libre)
 
   // ─────────────────────────────── constantes de las reglas de Noé (idénticas a aft_extraer_chequeo.py) ───────────────────
@@ -593,6 +594,40 @@
   }
   function esIso(n) { var s = norm(n); return ISO_RE.test(s) && !ISO_NO.test(s); }
 
+  /* PROTOCOLOS-VOLUMEN-1229 (Noé 29 dic 18:35): en rest pause y dropset el alumno solo registra el peso; las repeticiones las dice el
+     protocolo. Cada serie palomeada = 1 serie hecha y efectiva. Tonelaje: rest pause = peso × TODAS las reps del protocolo (mismo peso);
+     dropset = peso alto × reps del peso alto (los bajones no cuentan). «sin dropset» / «no rest pause» NO es protocolo. */
+  function protoK1229(x) {
+    var s = (pyStr(or(g(x, 'n'), '')) + ' ' + pyStr(or(g(x, 't'), '')) + ' ' + pyStr(or(g(x, 'o'), ''))).toLowerCase().replace(/\b(sin|no)\s+(el\s+|un\s+)?(drop ?set|rest ?pause)/g, ' ');
+    return /drop ?set/.test(s) ? 'dropset' : /rest ?pause/.test(s) ? 'restpause' : null;
+  }
+  function rpReps1229(x) {   // suma de las repeticiones de los bloques del rest pause (12-10-8-6-4 = 40)
+    function de(txt) {
+      var ls = pyStr(txt || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && !/aproxima/i.test(l); }), a, m;
+      for (a = 0; a < ls.length; a++) {
+        var l = ls[a].replace(/(\d+)\s*(?:segundos|seg|s)\b\.?/gi, ' '), re = /(\d+(?:\s*(?:[-–,+]|\by\b)[\s\-–,+]*\d+)+)\s*(repeticiones|reps?\b)?/gi;
+        while ((m = re.exec(l))) {
+          if (!m[2] && !/rest ?pause|protocolo/i.test(l.slice(0, m.index))) continue;
+          var q = m[1].split(/[\s\-–,+]+|\by\b/).map(Number).filter(function (n) { return n > 0; });
+          if (q.length > 1) return q;
+        }
+      }
+      var nn = [];
+      ls.forEach(function (l) { var re = /(\d+)\s*(?:repeticiones|reps?\b)/gi, m2; while ((m2 = re.exec(l))) nn.push(+m2[1]); });
+      return nn;
+    }
+    var q = de(g(x, 'o')); if (!q.length) q = de(g(x, 't'));
+    return q.reduce(function (a, b) { return a + b; }, 0);
+  }
+  function dsReps1229(x) {   // repeticiones del peso alto del dropset
+    var o = pyStr(or(g(x, 'o'), '')), t = pyStr(or(g(x, 't'), '')), tx = [o, t], m, a;
+    for (a = 0; a < 2; a++) { m = /(\d+)\s*(?:a\s*\d+\s*)?(?:repeticiones|reps?)?\s*(?:con\s*|de\s*|en\s*)?(?:el\s*)?(?:peso\s*)?(?:m[aá]s\s*)?alto/i.exec(tx[a].replace(/\n/g, ' ')); if (m) return +m[1]; }
+    for (a = 0; a < 2; a++) { m = /drop ?set\D{0,12}?(\d+)/i.exec(tx[a].replace(/\n/g, ' ')); if (m) return +m[1]; }
+    var segs = o.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return /\d|fallo/.test(l) && !/drop/i.test(l) && !/aproxima|carga objetivo/i.test(l); });
+    for (a = 0; a < segs.length; a++) { m = /(\d+)\s*(?:repeticiones|reps?)/i.exec(segs[a]); if (m) return +m[1]; }
+    m = /(\d+)\s*(?:-|a)\s*(\d+)/.exec(t) || /(\d+)/.exec(t);
+    return m ? +m[1] : 0;
+  }
   function pesasDia(rut, r, ui) {
     var ejs = [], ej = or(g(r || {}, 'ej'), {});
     var i = 0, ton = 0.0, sef = 0, sreg = 0;
@@ -606,20 +641,39 @@
       var lh = rangoReps(g(x, 't')), lo = lh[0];
       var excl = EXCLUIR_TON.test(norm(g(x, 'n')));
       var iso = esIso(g(x, 'n'));
-      var sets = [], tE = 0.0, sefE = 0;
-      lista(g(rr, 'sets')).forEach(function (s) {
+      var sets = [], tE = 0.0, sefE = 0, pk = protoK1229(x), subs = {}, subO = [], hechS = {};   // PROTOCOLOS-VOLUMEN-1229
+      lista(g(rr, 'sets')).forEach(function (s, ix) {
+        var srK = g(s, 'serie'), srS = (srK !== undefined && srK !== null && srK !== '') ? pyStr(srK) : '';
         if (g(s, 'tipo') === 'tiempo' || g(s, 'u') === 'seg') {
           sets.push({ seg: num(gd(s, 'seg', g(s, 'reps'))), tipo: 'tiempo', desc: g(s, 'desc') });
+          if (num(gd(s, 'seg', g(s, 'reps'))) > 0) hechS[srS ? srS.split('_')[0] : 'i' + ix] = 1;
           return;
         }
         var reps = num(g(s, 'reps')), kg = num(gd(s, 'peso_kg', g(s, 'peso')));
         sets.push({ reps: reps, kg: kg, u: or(g(s, 'u'), 'kg'), pesoCapturado: num(g(s, 'peso')), esfuerzo: g(s, 'rir'),
           escala: g(s, 'escala'), desc: g(s, 'desc') });
-        if (reps > 0) sreg += 1;
+        if (srS.indexOf('_') >= 0) {   // tramo «0_1» de una serie de protocolo (palomeada con su peso): la serie se cuenta completa abajo
+          var bS = srS.split('_')[0]; if (!subs[bS]) { subs[bS] = []; subO.push(bS); }
+          subs[bS].push({ j: srS.split('_')[1], reps: reps, kg: kg }); hechS[bS] = 1;
+          return;
+        }
+        if (reps > 0) { sreg += 1; hechS[srS || 'i' + ix] = 1; }
         if (reps <= 0 || excl || iso) return;
         if (lo !== null && reps < lo) return;
         sefE += 1;
         tE += kg > 0 ? reps * kg : 0;
+      });
+      var rpR = pk === 'restpause' ? rpReps1229(x) : 0, dsR = pk === 'dropset' ? dsReps1229(x) : 0;
+      subO.forEach(function (bS) {   // una serie de protocolo = 1 serie hecha y efectiva
+        var L = subs[bS], t0 = L.filter(function (z) { return String(z.j) === '0'; })[0] || L[0];
+        var kgS = t0.kg > 0 ? t0.kg : Math.max.apply(null, L.map(function (z) { return z.kg; }));
+        var R = pk === 'restpause' ? (rpR > 0 ? rpR : pySum(L.map(function (z) { return z.reps; })))   // rest pause: todas las reps del protocolo × el mismo peso
+          : pk === 'dropset' ? (t0.reps > 0 ? t0.reps : dsR)                                            // dropset: solo el peso alto × sus reps
+          : (t0.reps > 0 ? t0.reps : (lo !== null ? lo : 0));                                             // serie normal que quedó registrada por tramos: mínimo del rango
+        sreg += 1;
+        if (excl || iso) return;
+        sefE += 1;
+        tE += kgS > 0 ? R * kgS : 0;
       });
       var cuentaC = !/calenta|activaci/.test(norm(blkC)) && !NOSER.test(norm(g(x, 'n')));
       var nProgC = cuentaC ? Math.max(1, parseInt(pyStr(or(g(x, 's'), '')), 10) || 1) : 0, vistosC = {};
@@ -630,7 +684,7 @@
       if (!T(mol)) mol = T(ui) ? g(or(g(or(g(ui || {}, 'D_' + i), {}), 'c'), {}), 'm') : null;
       ejs.push({ i: i, n: g(x, 'n'), serProg: nProgC, serReg: nRegC, prog: { series: g(x, 's'), objetivo: g(x, 't'), descanso: g(x, 'r') },
         status: N(or(g(rr, 'status'), T(sets) ? 'completed' : null)), sets: sets, tonelaje: pyRound(tE, 1),
-        seriesEf: sefE, excluido: excl ? 'calentamiento/movilidad/cardio' : (iso ? 'isometrico' : null),
+        seriesEf: sefE, serHechas: Object.keys(hechS).length, proto: pk, excluido: excl ? 'calentamiento/movilidad/cardio' : (iso ? 'isometrico' : null),
         comentario: or(g(rr, 'comentario'), ''), molestia: (esObj(mol) && T(g(mol, 'zona'))) ? mol : null,
         grupos: clasifica(g(x, 'n')) });
       ton += tE;
@@ -1242,23 +1296,31 @@
   }
 
   function mapaVolumen(dias, hoy) {
-    var S = {};
+    /* SEMANA-COMPLETA-1229 (Noé 29 dic 18:35): además de lo que tocaba hasta hoy (prog, contra lo que se colorea), cada grupo trae
+       progSem = las series de su planeación en TODA la semana (los días que faltan de esta semana incluidos); lo hecho se va sumando. */
+    var S = {}, semHoy = lunes(hoy);
     dias.forEach(function (d) {
       var SP = sesionesPesas(d);   // EXTRAS-1219
-      if (!SP.length || d.fecha > hoy) return;
+      if (!SP.length) return;
+      var fut = d.fecha > hoy;
+      if (fut && d.semana !== semHoy) return;
       var s = S[d.semana] || (S[d.semana] = {});
       [].concat.apply([], SP.map(function (p) { return p.ejercicios; })).forEach(function (e) {
         var gr = or(e.grupos, {});
         var ds = pyStr(T(e.prog.series) ? e.prog.series : '').match(/\d+/g);
         var prog = ds ? num((pyStr(T(e.prog.series) ? e.prog.series : '0').match(/\d+/g) || ['0'])[0]) : num(0);
-        var hech = cuenta(e.sets, function (x) { return (hop.call(x, 'reps') && x.reps > 0) || T(x.seg); });
-        if (d.fecha === hoy) prog = Math.min(prog, hech);   // MAPA-HOY-1223: hoy no ha terminado; de hoy solo cuenta lo que ya hizo (no lo marca como faltante)
+        var hech = (e.serHechas !== undefined && e.serHechas !== null) ? num(e.serHechas)   // PROTOCOLOS-VOLUMEN-1229: series palomeadas (1 serie de rest pause/dropset = 1)
+          : cuenta(e.sets, function (x) { return (hop.call(x, 'reps') && x.reps > 0) || T(x.seg); });
+        var progT = prog;
+        if (fut) { prog = 0; hech = 0; }
+        else if (d.fecha === hoy) prog = Math.min(prog, hech);   // MAPA-HOY-1223: hoy no ha terminado; de hoy solo cuenta lo que ya hizo (no lo marca como faltante)
         Object.keys(gr).forEach(function (k) {
-          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0, p1: 0.0 });
-          if (gr[k] >= 1) z.p1 += prog;   // MAPA-HOY-1223: series donde ese músculo es el principal
+          var z = s[k] || (s[k] = { prog: 0.0, hechas: 0.0, ton: 0.0, sef: 0.0, p1: 0.0, progSem: 0.0, p1s: 0.0 });
+          if (gr[k] >= 1) { z.p1 += prog; z.p1s += progT; }   // MAPA-HOY-1223: series donde ese músculo es el principal
           z.prog += prog * gr[k];
+          z.progSem += progT * gr[k];
           z.hechas += hech * gr[k];
-          z.ton += (+e.tonelaje || 0) * gr[k]; z.sef += (+e.seriesEf || 0) * gr[k];   // TON-GRUPO-1221
+          if (!fut) { z.ton += (+e.tonelaje || 0) * gr[k]; z.sef += (+e.seriesEf || 0) * gr[k]; }   // TON-GRUPO-1221
         });
       });
     });
@@ -1267,7 +1329,7 @@
       var s = S[lu], o = {};
       ordenadas(s).forEach(function (k) {
         var v = s[k];
-        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog), solo2: !(v.p1 > 0),   // solo2: solo trabajó como secundario
+        o[k] = { prog: pyRound(v.prog, 2), hechas: pyRound(v.hechas, 2), progSem: pyRound(Math.max(v.progSem, v.prog), 2), ton: pyRound(v.ton || 0, 1), sef: pyRound(v.sef || 0, 2), pct: pct(v.hechas, v.prog), solo2: !(v.p1 > 0 || v.p1s > 0),   // solo2: solo trabajó (o trabajará) como secundario
           color: !T(v.prog) ? null : v.hechas / v.prog >= 0.9 ? 'verde' : v.hechas / v.prog >= 0.7 ? 'amarillo' : v.hechas / v.prog >= 0.4 ? 'naranja' : 'rojo' };
       });
       out[lu] = o;
