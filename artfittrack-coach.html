@@ -13502,7 +13502,8 @@ function chqvSeccion(nip) {
         var EJ = E.ej || {}; Object.keys(EJ).forEach(function (i) { var x = EJ[i]; if (!x || typeof x !== 'object') return;
           var nom = String(x.n || '').split('|')[0].trim();
           if (typeof x.comentario === 'string' && x.comentario.trim()) o['reg_' + f + '_' + k0 + '_' + i] = { ts: ts, de: 'alumno', tipo: '💬 Comentario · ' + (nom || et), texto: x.comentario.trim(), reg: 1 };
-          var m = x.molestia; if (m && typeof m === 'object' && (m.zona || m.txt || m.nota)) o['reg_' + f + '_' + k0 + '_' + i + '_m'] = { ts: ts, de: 'alumno', tipo: '🩹 Molestia · ' + (nom || et), texto: [m.zona, m.nivel || m.intensidad, m.txt || m.nota].filter(Boolean).join(' · '), reg: 1 };
+          var m = x.molestia; var eb = !!(m && typeof m === 'object' && typeof ebEsperada === 'function' && ebEsperada(m, x.n)), rg = !eb && !!(m && typeof m === 'object' && typeof ebRigidez === 'function' && ebRigidez(m)); /* ESPALDA-BAJA-1230 */
+          if (m && typeof m === 'object' && (m.zona || m.txt || m.nota)) o['reg_' + f + '_' + k0 + '_' + i + '_m'] = { ts: ts, de: 'alumno', tipo: (eb ? '😌 Molestia esperada · ' : rg ? '🧘 Rigidez en espalda baja · ' : '🩹 Molestia · ') + (nom || et), texto: [m.zona, m.nivel || m.intensidad, m.txt || m.nota].filter(Boolean).join(' · ') + (eb ? ' · cansancio o ardor · normal en bisagra (trabajan los erectores): no es alerta y la app ya se lo explicó' : rg ? ' · rigidez · falta de estiramiento: no es alerta; la app le recomendó estirar' : ''), reg: 1 };
         });
       }
       ent(R.entreno, 'entreno', 'e');
@@ -15731,6 +15732,20 @@ function cmpRevisaPeriodo(dias, cur, o) {
   };
   if (typeof VIEWS === 'object' && VIEWS && VIEWS.inicio) { /* el Inicio vuelve a leer atencion/alertas en cada pintado */ }
 })();
+</script>
+<script id="espalda-baja-1230">
+/* ESPALDA-BAJA-1230 (Noé 30 dic 16:27, 16:34 «Si» y 17:10): la molestia de espalda baja en un ejercicio de bisagra de cadera o sentadilla
+   (peso muerto y sus variantes, rumano, buenos días, sentadilla, hack, swing, hiperextensiones) marcada como «Cansancio o ardor»,
+   con nivel de 8 o menos y sin ninguna señal es ESPERADA: son ejercicios compuestos que trabajan a la vez glúteos, cuádriceps,
+   isquiotibiales, aductores, abductores y los erectores de la columna. No es alerta para Noé y no cambia la propuesta; a la persona
+   se le explica. Nivel 9 o 10 (puede ser lumbalgia), dolor que baja hacia el glúteo o la pierna (puede ser el ciático), punzada,
+   hormigueo o cualquier señal NO es esperada.
+   RIGIDEZ en la espalda baja (Noé 17:10: «La rigidez más bien es falta de estiramiento»), nivel de 8 o menos y sin señales: tampoco es
+   alerta; a la persona se le recomienda estirar (ebRigidez).
+   Misma regla en la app, el Coach, el Panel y la progresión diaria (PROGP). */
+function ebBisagra(n){var s=String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return /peso muerto|deadlift|rumano|\brdl\b|\bsdl\b|buenos dias|good ?morning|sentadilla|squat|\bhack\b|swing|hiperextension|extension lumbar|back extension|jefferson|zercher/.test(s)}
+function ebEsperada(m,n){if(!m||m.zona!=='Espalda baja'||!ebBisagra(n))return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(String(m.tipo||'')!=='cansancio')return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
+function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigidez')return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 </script>
 </body>
 </html>

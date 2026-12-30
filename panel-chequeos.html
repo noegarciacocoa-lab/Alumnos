@@ -2667,7 +2667,7 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
         return { hz: k, nip: k, nombre: a.nombre, semanas: s, tipo: c.estado === 'embarazo' ? (c.fechaRef ? 'aprox' : 'sin fecha') : c.estado, fechaParto: c.fechaParto || null, confirmado: c.confirmado !== false, nota: c.nota || ('Condición en ArtFitTrack: ' + c.estado) }; });
       /* Salud: dolor por zona (eventos de la app) */
       var desde8 = sumaD(hoy, -56), act = {};
-      Object.keys(EVD).forEach(function (id) { var e = EVD[id] || {}, rf = e.ref || {}, f = rf.fecha || String(e.en || '').slice(0, 10), n = e.nip; if (!n || f < desde8) return; var z = String(rf.zona || 'sin zona').toLowerCase(), a = A[n] || {};
+      Object.keys(EVD).forEach(function (id) { var e = EVD[id] || {}, rf = e.ref || {}, f = rf.fecha || String(e.en || '').slice(0, 10), n = e.nip; if (!n || f < desde8) return; if (typeof ebEsperada === 'function' && (ebEsperada(rf, rf.ejercicio) || ebRigidez(rf))) return; /* ESPALDA-BAJA-1230: la esperada y la rigidez (falta de estiramiento) no son dolor para revisar */ var z = String(rf.zona || 'sin zona').toLowerCase(), a = A[n] || {};
         var x = act[n] = act[n] || { nombre: a.nombre || ('NIP ' + n), nip: n, zonas: {} }, zz = x.zonas[z] = x.zonas[z] || { desde: f, ultimo: f, n: 0, evidencia: [] };
         zz.n++; if (f < zz.desde) zz.desde = f; if (f > zz.ultimo) zz.ultimo = f; zz.evidencia.push({ fecha: f, ejercicio: rf.ejercicio || '', texto: ['nivel ' + (rf.nivel || '?'), rf.tipo, (rf.senales || []).join ? (rf.senales || []).join(', ') : rf.senales, rf.alarma ? '⚠️ señal de alarma' : ''].filter(Boolean).join(' · ') }); });
       D.dolorZonas = { activas: act, cerradas: {}, generado: new Date().toISOString(), hoy: hoy, fuente: 'aft/eventos (tipo dolor, desde la app) · últimas 8 semanas' };
@@ -11027,5 +11027,19 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   revisa(); setInterval(revisa, 2000);
   window.__noSalto1229 = { captura: captura, restaura: restaura };
 })();
+</script>
+<script id="espalda-baja-1230">
+/* ESPALDA-BAJA-1230 (Noé 30 dic 16:27, 16:34 «Si» y 17:10): la molestia de espalda baja en un ejercicio de bisagra de cadera o sentadilla
+   (peso muerto y sus variantes, rumano, buenos días, sentadilla, hack, swing, hiperextensiones) marcada como «Cansancio o ardor»,
+   con nivel de 8 o menos y sin ninguna señal es ESPERADA: son ejercicios compuestos que trabajan a la vez glúteos, cuádriceps,
+   isquiotibiales, aductores, abductores y los erectores de la columna. No es alerta para Noé y no cambia la propuesta; a la persona
+   se le explica. Nivel 9 o 10 (puede ser lumbalgia), dolor que baja hacia el glúteo o la pierna (puede ser el ciático), punzada,
+   hormigueo o cualquier señal NO es esperada.
+   RIGIDEZ en la espalda baja (Noé 17:10: «La rigidez más bien es falta de estiramiento»), nivel de 8 o menos y sin señales: tampoco es
+   alerta; a la persona se le recomienda estirar (ebRigidez).
+   Misma regla en la app, el Coach, el Panel y la progresión diaria (PROGP). */
+function ebBisagra(n){var s=String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return /peso muerto|deadlift|rumano|\brdl\b|\bsdl\b|buenos dias|good ?morning|sentadilla|squat|\bhack\b|swing|hiperextension|extension lumbar|back extension|jefferson|zercher/.test(s)}
+function ebEsperada(m,n){if(!m||m.zona!=='Espalda baja'||!ebBisagra(n))return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(String(m.tipo||'')!=='cansancio')return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
+function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigidez')return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 </script>
 </body></html>

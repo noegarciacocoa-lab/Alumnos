@@ -5211,7 +5211,21 @@ function aftSalir() {
   location.replace(location.pathname); return 'entrada';
 }
 document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('#btn-salir, .logout-btn'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); aftSalir(); }, true);
-</script><script>function aftArrancar(){
+</script><script id="espalda-baja-1230">
+/* ESPALDA-BAJA-1230 (Noé 30 dic 16:27, 16:34 «Si» y 17:10): la molestia de espalda baja en un ejercicio de bisagra de cadera o sentadilla
+   (peso muerto y sus variantes, rumano, buenos días, sentadilla, hack, swing, hiperextensiones) marcada como «Cansancio o ardor»,
+   con nivel de 8 o menos y sin ninguna señal es ESPERADA: son ejercicios compuestos que trabajan a la vez glúteos, cuádriceps,
+   isquiotibiales, aductores, abductores y los erectores de la columna. No es alerta para Noé y no cambia la propuesta; a la persona
+   se le explica. Nivel 9 o 10 (puede ser lumbalgia), dolor que baja hacia el glúteo o la pierna (puede ser el ciático), punzada,
+   hormigueo o cualquier señal NO es esperada.
+   RIGIDEZ en la espalda baja (Noé 17:10: «La rigidez más bien es falta de estiramiento»), nivel de 8 o menos y sin señales: tampoco es
+   alerta; a la persona se le recomienda estirar (ebRigidez).
+   Misma regla en la app, el Coach, el Panel y la progresión diaria (PROGP). */
+function ebBisagra(n){var s=String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return /peso muerto|deadlift|rumano|\brdl\b|\bsdl\b|buenos dias|good ?morning|sentadilla|squat|\bhack\b|swing|hiperextension|extension lumbar|back extension|jefferson|zercher/.test(s)}
+function ebEsperada(m,n){if(!m||m.zona!=='Espalda baja'||!ebBisagra(n))return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(String(m.tipo||'')!=='cansancio')return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
+function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigidez')return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
+</script>
+<script>function aftArrancar(){
 const RUT=(window.AFT&&AFT.listo&&AFT.RUT.length)?AFT.RUT:[{"n":"#3 Tren inferior | gym | mujer | booty power 1.1","e":[{"b":"calentamiento"},{"n":"calentamiento tren inferior","y":"zTzm1hlfI1M","s":"1","t":"realiza el calentamiento del video","r":"0","o":""},{"b":"rutina"},{"n":"sentadilla en smith con isometría y banda","y":"t7pcuaDOhN8","s":"2","t":"8 a 10reps","r":"120","o":"pausa 3seg abajo"},{"n":"Buenos días Unilateral","y":"wy070yjUIvw","s":"2","t":"8-10reps","r":"120","o":""},{"n":"desplante con déficit","y":"rYFOtptg6Ik","s":"2","t":"12-15reps","r":"120","o":"pausa 1seg abajo"},{"n":"Sentadilla unilateral con rotación externa de cadera (enfoque a glúteos)","y":"3FdN4dm2PQY","s":"2","t":"12-15reps","r":"30","o":""},{"n":"sentadilla invertida en polea baja","y":"PMXiWe_6Boo","s":"2","t":"10-12reps PESADAS","r":"120","o":""},{"n":"hip thrust","y":"WUDVZPTHUhU","s":"2","t":"protocolo","r":"120","o":"protocolo:\n5reps en cada una pausa 5seg arriba, seguido de repeticiones continuas a fallo\n\nrealiza las series de aproximación necesarias para llegar al peso efectivo"},{"n":"curl femoral sentado en rest pause","y":"FJELZZxu3sE","s":"2","t":"protocolo de rest pause","r":"120","o":"Mismo peso en los 3 bloques, pausa de 15 s entre bloques. (Agregado a la maqueta para mostrar el rest pause)"},{"n":"hiperextension para gluteos","y":"1RywPI4Av6o","s":"1","t":"protocolo de dropset","r":"120","o":"realiza las series de aproximación necesarias para llegar al peso alto\ndrop set:\n4-6reps peso alto\n8-12reps peso medio\na fallo peso bajo"},{"n":"elevacion de talones sin flexion de rodillas","y":"CWS7hbXOE6w","s":"2","t":"protocolo","r":"90","o":"protocolo:\n1rep y pausa 1seg ABAJO\n2reps continuas y a la 2da pausa 2seg ARRIBA\n3reps continuas y a la 3ra pausa 3seg ABAJO\n...así hasta llegar a 8 alternando pausas arriba y abajo"},{"n":"monster walk","y":"kCasoVBEsPM","s":"1","t":"hasta el fallo muscular","r":"90","o":""}]},{"n":"#2 tren superior | series lineales | gym | mujer","e":[{"b":"Calentamiento"},{"n":"calentamiento tren superior","y":"idM-SRw55SA","s":"1","t":"realizar lo indicado en el video","r":"0","o":""},{"b":"series lineales"},{"n":"dominadas con banda elástica","y":"IEMJw-x5Ptk","s":"2","t":"8-12reps","r":"60","o":"también se puede en máquina asistida"},{"n":"remo con barra prono","y":"b8FgtZlyEd4","s":"4","t":"8-12reps","r":"90","o":"realiza las series de aproximación necesarias para llegar al peso efectivo"},{"n":"press militar con mancuernas","y":"CpvyRFjbgow","s":"4","t":"8-12reps","r":"60","o":"realiza las series de aproximación necesarias para llegar al peso efectivo"},{"n":"elevaciones laterales con mancuernas","y":"zhcmTcprcuA","s":"3","t":"12-15reps","r":"60","o":""},{"n":"remo al cuello","y":"GQA9hWPWRBQ","s":"3","t":"12-15reps","r":"60","o":""},{"n":"push ups en smith","y":"gUe4ezqYhz8","s":"3","t":"12-15reps","r":"60","o":""},{"n":"pec deck","y":"-PNgCrCPcPM","s":"3","t":"12-15reps","r":"60","o":""},{"n":"curl de bíceps con barra","y":"jW1_bOJEw1E","s":"3","t":"12-15reps","r":"30","o":""},{"n":"push down con cuerda en polea alta","y":"83yB44XtGQI","s":"3","t":"12-15reps","r":"30","o":""}]}];
 const LB=0.45359237;
 const BARRAS=[{id:'olimp',n:'Barra olímpica normal',kg:20.4,t:'45 lb',d:'La más común y larga (2.20 m).'},{id:'delg',n:'Barra olímpica delgada',kg:15,t:'33 lb',d:'Más delgada y un poco más corta.'},{id:'recta',n:'Barra recta corta o barra Z',kg:8,t:'≈17.6 lb',d:'Barras cortas para curl o tríceps; la Z es la curva.'},{id:'smith',n:'Smith SIN contrapeso',kg:20.4,t:'45 lb',d:'No tiene cables a los lados: la barra pesa completa.'},{id:'smithc',n:'Smith CON contrapeso',kg:10,t:'≈22 lb',d:'Tiene cables que suben de la barra a unas poleas arriba y bajan a un contrapeso: aligeran la barra.'},{id:'prensa',n:'Prensa de pierna (plataforma)',kg:50,t:'≈110 lb',d:'La plataforma donde pones los pies también cuenta.'},{id:'hack',n:'Hack squat (estructura)',kg:50,t:'≈110 lb',d:'La estructura donde recargas la espalda también cuenta.'},{id:'nada',n:'Otra máquina (solo cuentan los discos)',kg:0,t:'',d:'Para máquinas donde el peso de la estructura no se puede estandarizar: solo sumas los discos.'}];
@@ -9857,6 +9871,61 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
   /* EXT-AUTO-1227: al abrir la app, si ya pagó una extensión que no se ha aplicado, se aplica */
   setTimeout(function () { try { if (window.AFT && AFT.listo) cargar().then(extAuto).catch(function () {}); } catch (e) {} }, 4000);
   window.__cp1227 = {X: X, cargar: cargar, extHTML: extHTML, bancoHTML: bancoHTML, esSus: esSus, extAuto: extAuto, aftExtCore: aftExtCore};
+})();
+
+/* ESPALDA-BAJA-1230 · app: en el formulario de molestia del ejercicio.
+   - Espalda baja tiene la sensación nueva «Cansancio o ardor (se siente trabajada)».
+   - Esperada (ebEsperada: cansancio o ardor, nivel 0–8, sin señales) → aviso verde con la explicación, también en 8; no se le manda alerta a Noé (molDispara = false).
+   - Espalda baja en bisagra con punzada, dolor que baja a la pierna u hormigueo (sin llegar a «grave») → aviso rojo: detén la serie,
+     no sigas con este ejercicio hoy; sí llega el aviso a Noé.
+   - Rigidez en espalda baja (nivel 0–8, sin señales) = falta de estiramiento → aviso verde que recomienda estirar; sin alerta a Noé.
+   - Lo grave (nivel 9–10, señales…) sigue igual que antes. */
+(function () {
+  try {
+    if (typeof TIPOS === 'undefined' || typeof evalua !== 'function' || typeof coment !== 'function') return;
+    if (!TIPOS.esp.some(function (x) { return x[0] === 'cansancio'; })) TIPOS.esp.unshift(['cansancio', 'Cansancio o ardor (se siente trabajada)']);
+    var TX = {
+      'Cansancio o ardor (se siente trabajada)': ['Fatigue or burning (feels worked)', 'Cansancio o ardor (se siente trabajada)'],
+      '💡 Sentir la espalda baja en este ejercicio es normal. Es un ejercicio compuesto: trabajan a la vez glúteos, cuádriceps, isquiotibiales, aductores, abductores y los erectores de la columna, que son los músculos que mantienen firme tu espalda baja durante todo el movimiento. Por eso se pueden sentir cansados o adoloridos, incluso uno o dos días después, y no quiere decir que algo esté mal. Para que trabajen bien: espalda neutra (sin redondearla), aprieta el abdomen antes de bajar y lleva la cadera hacia atrás. Detén la serie y avísame si el dolor llega a 9 o 10, si sientes una punzada, si el dolor baja hacia el glúteo o la pierna, si sientes hormigueo o si va empeorando en vez de mejorar.': [
+        '💡 Feeling your lower back in this exercise is normal. It is a compound exercise: it works your glutes, quads, hamstrings, adductors, abductors and the spinal erectors at the same time, the muscles that keep your lower back firm through the whole movement. That is why they can feel tired or sore, even a day or two later, and it does not mean something is wrong. To make them work well: keep a neutral spine (do not round it), brace your abs before going down and push your hips back. Stop the set and let me know if the pain reaches 9 or 10, if you feel a sharp pain, if the pain travels down to your glute or leg, if you feel tingling, or if it gets worse instead of better.',
+        '💡 Sentir la espalda baja en este ejercicio es normal. Es un ejercicio compuesto: trabajan a la vez glúteos, cuádriceps, isquiotibiales, aductores, abductores y los erectores de la columna, que son los músculos que mantienen firme su espalda baja durante todo el movimiento. Por eso se pueden sentir cansados o adoloridos, incluso uno o dos días después, y no quiere decir que algo esté mal. Para que trabajen bien: espalda neutra (sin redondearla), apriete el abdomen antes de bajar y lleve la cadera hacia atrás. Detenga la serie y avíseme si el dolor llega a 9 o 10, si siente una punzada, si el dolor baja hacia el glúteo o la pierna, si siente hormigueo o si va empeorando en vez de mejorar.'],
+      '🧘 La rigidez en la espalda baja casi siempre es falta de estiramiento. Antes de entrenar haz tu calentamiento y movilidad completos, y al terminar estira de 5 a 10 minutos: rodillas al pecho, gato-camello, estiramiento de isquiotibiales y de flexores de cadera. Si la rigidez sube a 9 o 10, si sientes una punzada o si el dolor baja hacia el glúteo o la pierna, detén la serie y avísame.': ['🧘 Lower back stiffness is almost always a lack of stretching. Before training do your full warm-up and mobility, and after training stretch for 5 to 10 minutes: knees to chest, cat-camel, hamstring and hip flexor stretches. If the stiffness reaches 9 or 10, if you feel a sharp pain or if the pain travels down to your glute or leg, stop the set and let me know.', '🧘 La rigidez en la espalda baja casi siempre es falta de estiramiento. Antes de entrenar haga su calentamiento y movilidad completos, y al terminar estire de 5 a 10 minutos: rodillas al pecho, gato-camello, estiramiento de isquiotibiales y de flexores de cadera. Si la rigidez sube a 9 o 10, si siente una punzada o si el dolor baja hacia el glúteo o la pierna, detenga la serie y avíseme.'],
+      'Una punzada, un dolor que baja hacia la pierna o un hormigueo no es la molestia normal de este ejercicio. Detén la serie y no sigas con este ejercicio hoy. Me llega tu aviso para revisarlo contigo.': [
+        'A sharp pain, pain that travels down your leg or tingling is not the normal discomfort of this exercise. Stop the set and do not continue with this exercise today. I will get your alert and review it with you.',
+        'Una punzada, un dolor que baja hacia la pierna o un hormigueo no es la molestia normal de este ejercicio. Detenga la serie y no siga con este ejercicio hoy. Me llega su aviso para revisarlo con usted.']
+    };
+    if (typeof AFT_TX !== 'undefined') { AFT_TX.en = AFT_TX.en || {}; AFT_TX.es_usted = AFT_TX.es_usted || {};
+      Object.keys(TX).forEach(function (k) { AFT_TX.en[k] = TX[k][0]; AFT_TX.es_usted[k] = TX[k][1]; }); }
+    var t = function (s) { try { return typeof aT === 'function' ? aT(s) : s; } catch (e) { return s; } };
+    var EJ = null;
+    window.ebEjDe = function () { return EJ; };
+    function ebAgudo(m, n) { return !!m && m.zona === 'Espalda baja' && ebBisagra(n) && /^(punzada|baja|hormigueo)$/.test(String(m.tipo || '')); }
+    var _ev = evalua;
+    evalua = function (m) {
+      var r = _ev.apply(this, arguments); if (!r || !EJ) return r;
+      try {
+        if (ebEsperada(m, EJ.n)) return { n: 0, ps: '', eb: 1, txt: t('💡 Sentir la espalda baja en este ejercicio es normal. Es un ejercicio compuesto: trabajan a la vez glúteos, cuádriceps, isquiotibiales, aductores, abductores y los erectores de la columna, que son los músculos que mantienen firme tu espalda baja durante todo el movimiento. Por eso se pueden sentir cansados o adoloridos, incluso uno o dos días después, y no quiere decir que algo esté mal. Para que trabajen bien: espalda neutra (sin redondearla), aprieta el abdomen antes de bajar y lleva la cadera hacia atrás. Detén la serie y avísame si el dolor llega a 9 o 10, si sientes una punzada, si el dolor baja hacia el glúteo o la pierna, si sientes hormigueo o si va empeorando en vez de mejorar.') };
+        if (ebRigidez(m)) return { n: 0, ps: '', eb: 3, txt: t('🧘 La rigidez en la espalda baja casi siempre es falta de estiramiento. Antes de entrenar haz tu calentamiento y movilidad completos, y al terminar estira de 5 a 10 minutos: rodillas al pecho, gato-camello, estiramiento de isquiotibiales y de flexores de cadera. Si la rigidez sube a 9 o 10, si sientes una punzada o si el dolor baja hacia el glúteo o la pierna, detén la serie y avísame.') };
+        if (r.n !== 2 && ebAgudo(m, EJ.n)) return { n: 2, ps: '', eb: 2, txt: t('Una punzada, un dolor que baja hacia la pierna o un hormigueo no es la molestia normal de este ejercicio. Detén la serie y no sigas con este ejercicio hoy. Me llega tu aviso para revisarlo contigo.') };
+      } catch (e) {}
+      return r;
+    };
+    var _co = coment;
+    coment = function (id, e) { var prev = EJ; EJ = e || null; try { return _co.apply(this, arguments); } finally { EJ = prev; } };
+    /* el aviso a Noé (molEvento → molDispara) se decide con el ejercicio del registro */
+    if (typeof molDispara === 'function' && typeof molEvento === 'function') {
+      var _md = molDispara, _me = molEvento, EJM = null;
+      molDispara = function (m) { try { var nm = EJM || (EJ && EJ.n) || null; if (ebRigidez(m)) return false; if (nm && ebEsperada(m, nm)) return false; if (nm && ebAgudo(m, nm) && m.int != null && m.int !== '') return true; } catch (e) {} return _md.apply(this, arguments); };
+      molEvento = function (id) {
+        try { var k = +String(id).split('_')[0], ex = ((typeof DIAS !== 'undefined' && DIAS[k] ? rutDe(k) : {}) || {}).e || [], x = ex.filter(function (y) { return !y.b; })[+String(id).split('_')[1]] || {}; EJM = x.n || null; } catch (e) { EJM = null; }
+        try { return _me.apply(this, arguments); } finally { EJM = null; }
+      };
+    }
+    /* para revisar la regla sin tocar registros: pinta el formulario de un caso y lo borra del estado */
+    window.__ebPrueba = function (id, e, m) { var prev = st[id]; st[id] = { c: { abre: true, m: m } }; try { return { html: coment(id, e), dispara: (function () { var p = EJ; EJ = e; try { return molDispara(m); } finally { EJ = p; } })(), chips: TIPOS.esp.map(function (x) { return x[0]; }) }; } finally { if (prev === undefined) delete st[id]; else st[id] = prev; } };
+    /* PROT-LINK-1230: la proteína ahora se llama con nombre genérico; conserva su liga de la tienda */
+    try { if (typeof SUPLINK !== 'undefined' && SUPLINK['proteina en polvo'] && !SUPLINK['Proteína en polvo (cualquier marca, de preferencia hidrolizada)']) SUPLINK['Proteína en polvo (cualquier marca, de preferencia hidrolizada)'] = SUPLINK['proteina en polvo']; } catch (e) {}
+  } catch (e) { try { console.warn('ESPALDA-BAJA-1230', e); } catch (_) {} }
 })();
 
 render();
