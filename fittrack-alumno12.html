@@ -14953,5 +14953,39 @@ function cmpfPinta(d, cb) {
   });
 })();
 </script>
+<script id="cuerpo-aft-1231">
+/* CUERPO-AFT-1231 (Noé 31 dic 14:45–14:58 «Sí se actualiza en cada chequeo verdad? Y se muestra desde el inicio a los nuevos…»; «Si»):
+   «Tu cuerpo y tu objetivo» (tipo de cuerpo, grasa, estructura, su objetivo con sus palabras, AFINIDAD de 0 a 10, a favor / qué trabajar / qué sí se
+   puede y su silueta) ahora vive en ArtFitTrack: aft/alumnos/<nip>/cuerpo (lo armo yo en la propuesta inicial y en cada chequeo, validado con
+   tools/mapa_cuerpo.py). Si existe, manda sobre el viejo de fittrack_mapa; si el alumno aún no tiene mapa de la semana, igual se le muestra. */
+(function () {
+  var C = {nip: null, cuerpo: null, mujer: null};
+  function esMujer(v) { v = String(v == null ? '' : v).trim().toLowerCase(); if (!v) return null; if (/mujer|femen|female|woman|^f$/.test(v)) return true; if (/hombre|mascul|male|^man$|^h$/.test(v)) return false; return null; }
+  function cur() { try { return (typeof currentAlumno !== 'undefined' && currentAlumno) ? String(currentAlumno) : ''; } catch (e) { return ''; } }
+  function aplica() {
+    try {
+      var n = cur(); if (!n || C.nip !== n || !C.cuerpo) return false;
+      if (typeof _mapa === 'undefined') return false;
+      if (!_mapa) _mapa = {};
+      var ch = false;
+      if (_mapa.cuerpo !== C.cuerpo) { _mapa.cuerpo = C.cuerpo; ch = true; }
+      if (_mapa.mujer == null && C.mujer != null) { _mapa.mujer = C.mujer; ch = true; }
+      return ch;
+    } catch (e) { return false; }
+  }
+  if (typeof renderMapaVol === 'function') { var _r = renderMapaVol; renderMapaVol = function () { aplica(); return _r.apply(this, arguments); }; }
+  function cargar(n, k) {
+    if (typeof db === 'undefined' || !db || cur() !== n) return;
+    Promise.all([db.ref('aft/alumnos/' + n + '/cuerpo').once('value'), db.ref('aft/alumnos/' + n + '/sexo').once('value'), db.ref('aft/alumnos/' + n + '/perfil/genero').once('value')]).then(function (r) {
+      if (cur() !== n) return;
+      var c = r[0] && r[0].val ? r[0].val() : null, m = esMujer(r[1] && r[1].val ? r[1].val() : null); if (m == null) m = esMujer(r[2] && r[2].val ? r[2].val() : null);
+      C = {nip: n, cuerpo: (c && typeof c === 'object' && (c.tipo || c.afinidad)) ? c : null, mujer: m};
+      if (aplica()) { try { renderMapaVol(); } catch (e) {} }
+    }).catch(function () { if ((k || 0) < 3) setTimeout(function () { cargar(n, (k || 0) + 1); }, 4000); });
+  }
+  var visto = null;
+  setInterval(function () { var n = cur(); if (n === visto) return; visto = n; C = {nip: null, cuerpo: null, mujer: null}; if (n) setTimeout(function () { cargar(n, 0); }, 2500); }, 700);
+})();
+</script>
 </body>
 </html>
