@@ -14589,6 +14589,7 @@ function cmpfPinta(d, cb) {
 @keyframes avChip{0%,100%{box-shadow:0 3px 0 rgba(3,40,48,.45),0 6px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.85)}50%{box-shadow:0 3px 0 rgba(3,40,48,.45),0 0 0 3px rgba(255,255,255,.95),0 0 16px 5px rgba(255,214,102,.95)}}
 /* la manita (Noé 19:28): al entrar, después del último aviso, toca rápido los 4 botones de izquierda a derecha y se queda a la derecha; se quita cuando el alumno toca uno */
 #f1-mini .av-mano{position:absolute;right:0;top:4px;bottom:10px;width:32px;display:grid;place-items:center;pointer-events:none;z-index:3;transition:opacity .4s}
+#f1-mini .av-mano.chica{bottom:auto;width:22px;height:22px}#f1-mini .av-mano.chica .mano{transform:scale(.78);transform-origin:50% 50%}
 #f1-mini .av-mano.espera,#f1-mini .av-mano.fuera{opacity:0}
 #f1-mini .av-mano .mano{position:relative;width:26px;height:26px}
 #f1-mini .av-mano svg{width:26px;height:26px;display:block;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));transform-origin:50% 80%}
@@ -14609,8 +14610,9 @@ function cmpfPinta(d, cb) {
    - sin textos extra (Noé 18:46);
    - el chip que cambió desde la última vez brilla 3 veces;
    - la manita (Noé 19:28): al entrar, medio segundo después de que se cierra el último aviso (nada tapa los botones), toca rápido los 4 de izquierda
-     a derecha (se hunden, no se abre nada) y se queda a la derecha con un toquecito cada 9 s; si no hay espacio, se desvanece. Se repite en cada
-     entrada hasta que el alumno toque uno (localStorage av_mano_ok_<nip>). Con «reducir movimiento» no hay pasada. */
+     a derecha (se hunden, no se abre nada) y se queda a la derecha con un toquecito cada 9 s; si no hay espacio, se queda pequeñita sobre la
+     esquina del último botón. MANITA-PERMANENTE-1230 (Noé 31 dic 00:17): sale en CADA entrada y se queda siempre; tocar un botón ya no la quita.
+     Con «reducir movimiento» no hay pasada. */
 (function () {
   try {
     var ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -14628,7 +14630,7 @@ function cmpfPinta(d, cb) {
     };
     var MANO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"/></svg>';
     var E = { pasada: false, pasando: false, ultPinta: 0, mano: null, vigila: false, t0: Date.now(), listo: 0 };
-    var manoOk = function () { return ls('av_mano_ok_' + nipAct()) === '1'; };
+    var manoOk = function () { return false; };   /* MANITA-PERMANENTE-1230 (Noé 31 dic 00:17 «Si»): sale en cada entrada y se queda siempre; tocar un botón ya no la quita */
     var quieto = function () { try { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
     var lugar = function (el) { var bs = el.querySelectorAll('button'); if (!bs.length) return 0; var r = el.getBoundingClientRect(), pr = parseFloat(getComputedStyle(el).paddingRight) || 0; return r.right - pr - bs[bs.length - 1].getBoundingClientRect().right - 4; };
     var ponMano = function () {
@@ -14637,8 +14639,15 @@ function cmpfPinta(d, cb) {
       if (!E.mano) { var d = document.createElement('div'); d.className = 'av-mano espera'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<div class="mano">' + MANO + '<span class="ola"></span></div>'; E.mano = d; }
       if (E.mano.parentNode !== el) el.appendChild(E.mano);
       if (E.pasando) return;
-      if (E.pasada) { E.mano.classList.remove('espera'); E.mano.classList.add('yapaso'); E.mano.style.display = lugar(el) >= 32 ? '' : 'none'; }
+      if (E.pasada) { E.mano.classList.remove('espera'); E.mano.classList.add('yapaso'); E.mano.style.display = ''; chica(el); }
       else { E.mano.classList.add('espera'); E.mano.style.display = ''; }
+    };
+    /* sin espacio a la derecha: pequeñita sobre la esquina de abajo del último botón, en lugar de desaparecer */
+    var chica = function (el) {
+      var m = E.mano; if (!m) return; var bs = el.querySelectorAll('button'); if (!bs.length) return;
+      if (lugar(el) >= 32) { m.classList.remove('chica'); m.style.right = ''; m.style.top = ''; return; }
+      var r = el.getBoundingClientRect(), b = bs[bs.length - 1].getBoundingClientRect();
+      m.classList.add('chica'); m.style.right = Math.round(r.right - b.right - 6) + 'px'; m.style.top = Math.round(b.bottom - r.top - 15) + 'px';
     };
     var pasa = function () {
       var el = document.getElementById('f1-mini'); if (!el || !E.mano || E.pasando || E.pasada || manoOk()) return;
@@ -14693,8 +14702,7 @@ function cmpfPinta(d, cb) {
     document.addEventListener('pointerup', suelta, true); document.addEventListener('pointercancel', suelta, true);
     document.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('#f1-mini button') : null; if (!b) return;
-      ls('av_mano_ok_' + nipAct(), '1');
-      if (E.mano) { var m = E.mano; m.classList.add('fuera'); setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 450); }
+      /* MANITA-PERMANENTE-1230: la manita se queda como señal de que se pueden tocar */
     }, true);
     window.__avMano = { E: E, pasa: pasa, ponMano: ponMano, lugar: function () { return lugar(document.getElementById('f1-mini')); } };
     window.__avChips = avChips;
