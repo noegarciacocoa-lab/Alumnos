@@ -14929,5 +14929,29 @@ function cmpfPinta(d, cb) {
   };
 })();
 </script>
+<script id="monito-resumen-1231">
+/* MONITO-RESUMEN-1231 (Noé 31 dic 12:45 y 12:53 «Si»): cada vez que se pinta «Tu mapa de la semana», tomo sus dos figuras chiquitas (frente y espalda,
+   hombre o mujer, ya coloreadas) y se las mando a «Mi plan y registros» para su tarjeta de series del Resumen semanal. Misma fuente que el mapa. */
+(function () {
+  var ult = null, tm = null;
+  function enviar() { var f = document.getElementById('mp-frame'); if (ult && f && f.contentWindow) { try { f.contentWindow.postMessage(ult, '*'); } catch (e) {} } }
+  function capturar(n) {
+    clearTimeout(tm);
+    var cs = [].slice.call(document.querySelectorAll('#mapa-vol .mv-mini canvas.mvp-c'));
+    if (cs.length < 2) { if ((n || 0) < 12) tm = setTimeout(function () { capturar((n || 0) + 1); }, 400); return; }
+    if (cs.some(function (c) { return c.hasAttribute('data-pend') || !c.width || !c.height; })) { if ((n || 0) < 25) tm = setTimeout(function () { capturar((n || 0) + 1); }, 250); return; }
+    try {
+      var out = cs.slice(0, 2).map(function (c) { var h = 150, w = Math.max(1, Math.round(c.width * h / c.height)), k = document.createElement('canvas'); k.width = w; k.height = h; var x = k.getContext('2d'); x.imageSmoothingEnabled = true; try { x.imageSmoothingQuality = 'high'; } catch (e) {} x.drawImage(c, 0, 0, w, h); return k.toDataURL('image/png'); });
+      ult = {ft: 'mvMini', f: out[0], b: out[1]}; enviar();
+    } catch (e) { try { console.warn('MONITO-RESUMEN-1231', e); } catch (_) {} }
+  }
+  if (typeof renderMapaVol === 'function') { var _r = renderMapaVol; renderMapaVol = function () { var x = _r.apply(this, arguments); clearTimeout(tm); tm = setTimeout(function () { capturar(0); }, 80); return x; }; }
+  window.addEventListener('message', function (e) {
+    var d = e.data || {}; if (d.ft !== 'mvMiniPide') return;
+    var f = document.getElementById('mp-frame'); if (!f || e.source !== f.contentWindow) return;
+    if (ult) enviar(); else capturar(0);
+  });
+})();
+</script>
 </body>
 </html>

@@ -2119,6 +2119,7 @@ button.chq-cal-d.on.sel{background:#0E8C99;color:#fff}
 .day-tabs button.day-tab{font:inherit;border:0;cursor:pointer}
 #rs .modo{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text2)}#rs .modo button{border:1px solid #D6E4E8;background:var(--surface);color:var(--text);border-radius:20px;padding:6px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:36px}#rs .modo button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 #rs .demo{font-size:12px;color:var(--text3)}#sw-plan span:last-child{white-space:normal;font-size:10.5px;line-height:1.1}#rs .com textarea{width:100%;font:15px DM Sans,sans-serif}.mini.sinvid{background:#eef3f5;display:flex;align-items:center;justify-content:center;font-size:20px}.fx-mapabtn{display:block;width:100%;margin:6px 0 10px;padding:11px 14px;border:0;border-radius:12px;background:linear-gradient(120deg,#0A8FA8,#14B8D4);color:#fff;font:inherit;font-weight:600;text-align:left;cursor:pointer}/* MAPA-VENTANA-1231 */
+.fx-mono{display:flex;justify-content:center;align-items:flex-end;gap:3px;margin:0 auto 4px;pointer-events:none}.fx-mono img{height:60px;width:auto;display:block}/* MONITO-RESUMEN-1231 */
 </style><style id="btxt-1220">/* BTXT-1220 (Noé 15:52): el recuadro de la nota de bitácora era muy chico */#bTxt{display:block;width:100%;box-sizing:border-box;min-height:34vh;font:inherit;font-size:17px;line-height:1.45;padding:12px 14px;border:1.5px solid #9fc9cf;border-radius:12px;resize:vertical;margin:6px 0 12px}</style>
 <style id="exdel-1223">#rs .res .exdel{flex:none;border:0;background:none;font-size:16px;line-height:1;padding:0 2px 0 6px;cursor:pointer;opacity:.75}#rs .res .exdel.exdel-esp{opacity:.3}#rs .res .exq{flex:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;white-space:nowrap}#rs .res .exq button{border:1px solid #D93025;background:#fff;color:#D93025;border-radius:8px;font:700 12.5px 'DM Sans',sans-serif;padding:4px 8px;cursor:pointer}#rs .res .exq .exq-si{background:#D93025;color:#fff}#rs .res .exq .exq-no{border-color:#9AB0B5;color:#48636A}</style>
 </head><body>
@@ -9303,7 +9304,7 @@ function fxResumenHTML(){
   if(!fxReal())return'';const c=fxC(),s=fxSemana(),ag=fxAG();
   if(!c||!s)return`<div class="card fx-res"${aDir()}><div class="sect">${aT('Resumen semanal')}</div><p class="tiny">${aT('Aún no hay registros para calcular tu semana.')}</p></div>`;
   const se=fxSeries(s.lunes),bat=s.bateria||{},fc=c.fechasChequeo||{};
-  const t3=[`<button type="button" data-fxsem="vol"><b>${se?fxPct(se.pct):'—'}</b><small>${aT('series')}</small><i>${aT('ver mapa ›')}</i></button>`,
+  const t3=[`<button type="button" data-fxsem="vol">${fxMonoHTML()}<b>${se?fxPct(se.pct):'—'}</b><small>${aT('series')}</small><i>${aT('ver mapa ›')}</i></button>`,
     `<button type="button" data-fxsem="ton"><b>${typeof aftTonPri==='function'?aftTonPri(s.pesas.tonelaje,fxTon):fxTon(s.pesas.tonelaje)}</b><small>${typeof aftTonSec==='function'&&aftTonSec(s.pesas.tonelaje,fxTon)?aftTonSec(s.pesas.tonelaje,fxTon)+' · ':''}${aT('tonelaje')}</small><i>${aT('ver ›')}</i></button>`,
     ag?'':`<button type="button" data-fxsem="bat"><b>🔋 ${(()=>{const br=fxBatReal();return br&&br.v!=null?br.v+' %':'—'})()}</b><small>${aT('batería')}</small><i>${aT('ver ›')}</i></button>`];
   return`<div class="card fx-res"${aDir()}><div class="sect">${aT('Resumen semanal')}</div><div class="sem3">${t3.join('')}</div>
@@ -9366,6 +9367,13 @@ if(fxReal()){Promise.all([aftGet('fittrack_bateria/'+AFT.nip).catch(()=>null),af
 /* MAPA-VENTANA-1231 (Noé 31 dic 12:32 «En ver mapa desde mi plan de hoy solo salen los grupos musculares escritos pero no sale la representación gráfica como en la pestaña entreno»; 12:45 «Si»):
    dentro de la app completa, «ver mapa ›» (y «🗺️ ver mapa ›» en «Mi semana») le pide a la app que abra a pantalla completa su MISMO «Tu mapa de la semana» (músculos coloreados).
    Si la app no contesta (versión anterior) o no tiene mapa, se abre la hoja de siempre. */
+/* MONITO-RESUMEN-1231 (Noé 31 dic 12:45 «que en mi resumen semanal no solo sea el porcentaje sino la representación gráfica del monito o monita»; 12:53 «Si»):
+   la app completa me manda el monito o monita chiquito de frente y espalda, coloreado con SU mismo «Tu mapa de la semana» ({ft:'mvMini', f, b}), y lo pongo
+   arriba del % en la tarjeta de series. Al tocar la tarjeta se abre el mapa completo (MAPA-VENTANA-1231). */
+let fxMono=null;
+function fxMonoHTML(){return fxMono&&fxMono.f&&fxMono.b?`<span class="fx-mono" aria-hidden="true"><img src="${fxMono.f}" alt=""><img src="${fxMono.b}" alt=""></span>`:''}
+window.addEventListener('message',e=>{const d=e.data||{};if(d.ft!=='mvMini'||e.source!==window.parent)return;const ok=x=>/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(String(x||''));if(!ok(d.f)||!ok(d.b))return;fxMono={f:d.f,b:d.b};document.querySelectorAll('[data-fxsem="vol"]').forEach(b=>{const o=b.querySelector('.fx-mono');if(o)o.outerHTML=fxMonoHTML();else b.insertAdjacentHTML('afterbegin',fxMonoHTML())})});
+if(window.parent!==window){try{parent.postMessage({ft:'mvMiniPide'},'*')}catch(e){}}
 function fxMapaAbrir(){if(window.parent===window)return false;let r=null;const h=e=>{if(e.data&&e.data.ft==='mapaVolOk')r=!!e.data.abierto};window.addEventListener('message',h);try{parent.postMessage({ft:'mapaVol',origen:'mi-plan'},'*')}catch(e){window.removeEventListener('message',h);return false}setTimeout(()=>{window.removeEventListener('message',h);if(r!==true&&!document.querySelector('.fx-hoja'))fxHoja('vol')},700);return true}
 document.addEventListener('click',ev=>{const m=ev.target.closest&&ev.target.closest('[data-fxmapa]');if(!m)return;ev.preventDefault();ev.stopImmediatePropagation();fxMapaAbrir()},true);
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-fxsem]');if(!b||!fxReal())return;ev.preventDefault();ev.stopImmediatePropagation();if(b.dataset.fxsem==='bat'&&fxBatAbrir())return;if(b.dataset.fxsem==='vol'&&fxMapaAbrir())return;fxHoja(b.dataset.fxsem)},true);
