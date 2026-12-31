@@ -15838,11 +15838,14 @@ function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigi
 (function () {
   /* La semana se contaba desde el «desde» del plan vigente de HOY, y ese puede ser una variante de un día (p. ej. la cena de Nochevieja
      20261221_71d9_cena1231 de Alejo 2763: daba «semana 1» cuando va en la 2). Ahora: fechaRevision manda; si no hay, el plan BASE (sin
-     variante) de su plan vigente; en el reto, si su plan del reto aún no empieza, el inicio del reto (lun 11 ene 2027). */
+     variante) de su plan vigente; en el reto, su plan del reto o, si aún no está cargado, el inicio del reto (lun 11 ene 2027). */
   fechaRevDe = function (nip) {
-    var a = S.A[nip] || {}; if (a.fechaRevision) return a.fechaRevision;
-    var P = (S.planes && S.planes[nip]) || {}, p = (S.planes && S.planes[nip]) ? planDe(nip, hoy()) : null, id = null;
-    if (a.mod === 'reto') { var rk = Object.keys(P).filter(function (k) { return /_reto$/.test(k) && P[k] && P[k].desde; })[0]; if (rk) return P[rk].desde; if (!p || !p.desde || p.desde < '2026-12-01') return '2027-01-11'; }
+    var a = S.A[nip] || {}, P = (S.planes && S.planes[nip]) || {};
+    /* Reto: todos cuentan desde el inicio del reto. Su plan del reto (<inicio>_reto) manda; si aún no está cargado, el lun 11 ene 2027
+       (los planes reto<fecha> del alta y una fechaRevision vieja no cuentan; una fechaRevision del 11 ene en adelante sí). */
+    if (a.mod === 'reto') { var rk = Object.keys(P).filter(function (k) { return /_reto$/.test(k) && P[k] && P[k].desde; }).sort().pop(); if (rk) return P[rk].desde; return (a.fechaRevision && a.fechaRevision >= '2027-01-11') ? a.fechaRevision : '2027-01-11'; }
+    if (a.fechaRevision) return a.fechaRevision;
+    var p = (S.planes && S.planes[nip]) ? planDe(nip, hoy()) : null, id = null;
     if (p) { id = p.id || p._id || null; if (!id) Object.keys(P).forEach(function (k) { if (P[k] === p) id = k; }); if (p.variante && id) { var b = id.split('_').slice(0, 2).join('_'); if (P[b] && P[b].desde && !P[b].variante) return P[b].desde; } if (p.desde) return p.desde; }
     return a.desde || a.alta || null;
   };
