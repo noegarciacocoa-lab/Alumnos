@@ -15831,5 +15831,42 @@ function ebBisagra(n){var s=String(n||'').toLowerCase().normalize('NFD').replace
 function ebEsperada(m,n){if(!m||m.zona!=='Espalda baja'||!ebBisagra(n))return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(String(m.tipo||'')!=='cansancio')return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigidez')return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 </script>
+<script id="semana-grande-1231">
+/* SEMANA-GRANDE-1231 (Noé 31 dic 09:49 «me gustaría que apareciera en grande la semana actual en la que vamos»): en la ficha, arriba de
+   «Aprobación de ejercicios», la semana actual del alumno en grande. Misma cuenta que «semana N de la revisión» (fechaRevDe + calcSemanaAt):
+   semanas desde que empezó su revisión, o desde el inicio de su plan si no hay fecha de revisión. Al lado, el último feedback de WhatsApp. */
+(function () {
+  /* La semana se contaba desde el «desde» del plan vigente de HOY, y ese puede ser una variante de un día (p. ej. la cena de Nochevieja
+     20261221_71d9_cena1231 de Alejo 2763: daba «semana 1» cuando va en la 2). Ahora: fechaRevision manda; si no hay, el plan BASE (sin
+     variante) de su plan vigente; en el reto, si su plan del reto aún no empieza, el inicio del reto (lun 11 ene 2027). */
+  fechaRevDe = function (nip) {
+    var a = S.A[nip] || {}; if (a.fechaRevision) return a.fechaRevision;
+    var P = (S.planes && S.planes[nip]) || {}, p = (S.planes && S.planes[nip]) ? planDe(nip, hoy()) : null, id = null;
+    if (a.mod === 'reto') { var rk = Object.keys(P).filter(function (k) { return /_reto$/.test(k) && P[k] && P[k].desde; })[0]; if (rk) return P[rk].desde; if (!p || !p.desde || p.desde < '2026-12-01') return '2027-01-11'; }
+    if (p) { id = p.id || p._id || null; if (!id) Object.keys(P).forEach(function (k) { if (P[k] === p) id = k; }); if (p.variante && id) { var b = id.split('_').slice(0, 2).join('_'); if (P[b] && P[b].desde && !P[b].variante) return P[b].desde; } if (p.desde) return p.desde; }
+    return a.desde || a.alta || null;
+  };
+  var st = document.createElement('style');
+  st.textContent = '.semg{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#065666,#0A8FA8);color:#fff;border-radius:14px;padding:12px 14px;margin:6px 0 10px}' +
+    '.semg .semgn{font:800 30px/1.05 "Space Grotesk",system-ui,sans-serif;white-space:nowrap}.semg .semgt{min-width:0;flex:1}.semg small{display:block;font-size:12.5px;opacity:.95;margin-top:3px;line-height:1.35}' +
+    '.semg .semgw{flex:0 0 auto;background:rgba(255,255,255,.16);border-radius:10px;padding:6px 9px;font-size:11.5px;text-align:center;line-height:1.25}.semg .semgw b{display:block;font-size:16px}.semg .semgw.atr{background:#FFF3D6;color:#7a4b00}';
+  document.head.appendChild(st);
+  function f10(x) { return String(x || '').slice(0, 10) }
+  function suma(f, d) { var t = new Date(f10(f) + 'T12:00:00'); t.setDate(t.getDate() + d); var m = t.getMonth() + 1, dd = t.getDate(); return t.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd }
+  window.semgHTML = function (nip) {
+    var f = fechaRevDe(nip), r = calcSemanaAt(f, hoy()); if (!r) return '';
+    var fmt = function (x) { return esc(typeof fc === 'function' ? fc(f10(x)) : f10(x)) };
+    if (r.futuro) return '<div class="semg"><div class="semgt"><div class="semgn">Empieza en ' + r.dias + ' día' + (r.dias === 1 ? '' : 's') + '</div><small>Su revisión inicia el ' + fmt(f) + '</small></div></div>';
+    var ini = suma(f, (r.sem - 1) * 7), fin = suma(ini, 6), W = typeof fbWaDe === 'function' ? fbWaDe(nip) : null, u = W && W.ultimo, us = u ? (u.sem != null ? u.sem : u.semana) : null, wa = '';
+    if (us != null && us !== '') wa = '<div class="semgw' + (+us < r.sem ? ' atr' : '') + '" title="Último feedback de WhatsApp">Último feedback<b>sem. ' + esc(us) + '</b></div>';
+    return '<div class="semg" role="note" aria-label="Semana actual del alumno"><div class="semgt"><div class="semgn">Semana ' + r.sem + '</div><small>de su revisión · del ' + fmt(ini) + ' al ' + fmt(fin) + '<br>empezó el ' + fmt(f) + '</small></div>' + wa + '</div>';
+  };
+  var _semgCard = apCard; apCard = function (nip, a) {
+    var h = _semgCard.apply(this, arguments);
+    try { var b = semgHTML(nip), m = '<div class="cap">Aprobación de ejercicios</div>'; if (b && h.indexOf(m) >= 0) h = h.replace(m, m + b) } catch (e) { console.warn('SEMANA-GRANDE-1231', e) }
+    return h;
+  };
+})();
+</script>
 </body>
 </html>
