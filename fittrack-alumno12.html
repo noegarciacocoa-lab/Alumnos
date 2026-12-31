@@ -14868,5 +14868,66 @@ function cmpfPinta(d, cb) {
   setInterval(aplica, 700);
 })();
 </script>
+<script id="mapa-ventana-1231">
+/* MAPA-VENTANA-1231 (Noé 31 dic 12:32 y 12:45 «Si»): «ver mapa ›» de «Mi plan y registros» abre a pantalla completa el MISMO «Tu mapa de la semana»
+   de Entreno (#mapa-vol: músculos coloreados de frente y espalda, colores y atrasados), ya desplegado, con «✕ Cerrar» siempre visible. Muevo el
+   elemento real a la ventana y al cerrar lo regreso a su lugar (no es una copia). Mi plan me lo pide con {ft:'mapaVol'} y le contesto {ft:'mapaVolOk', abierto}. */
+(function () {
+  var ov = null, lugar = null;
+  function txt(k, d) { try { var v = (typeof r321cT === 'function') ? r321cT(k) : t(k); return v && v !== k ? v : d; } catch (e) { return d; } }
+  function abierto() { return !!(ov && ov.classList.contains('on')); }
+  function abrir() {
+    var el = document.getElementById('mapa-vol'); if (!el) return false;
+    if (!abierto()) { try { if (typeof renderMapaVol === 'function') renderMapaVol(); } catch (e) {} }
+    if (!el.querySelector('.mv-card,svg,canvas')) return false;
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'mv-ventana'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      ov.innerHTML = '<div class="mvv-top"><b class="mvv-t"></b><button type="button" class="mvv-x"></button></div><div class="mvv-cuerpo"></div>';
+      document.body.appendChild(ov); ov.querySelector('.mvv-x').addEventListener('click', cerrar);
+    }
+    ov.querySelector('.mvv-t').textContent = txt('mv_tt', '🗺️ Tu mapa de la semana');
+    ov.querySelector('.mvv-x').textContent = '✕ ' + txt('cerrar', 'Cerrar');
+    if (!abierto()) { lugar = {p: el.parentNode, n: el.nextSibling, disp: el.style.display}; ov.querySelector('.mvv-cuerpo').appendChild(el); }
+    el.style.display = 'block';
+    var d = document.getElementById('mv-det'); if (d) { if (lugar && lugar.open == null) lugar.open = d.open; d.open = true; }
+    ov.classList.add('on'); document.documentElement.classList.add('mvv-abierta'); ov.querySelector('.mvv-cuerpo').scrollTop = 0;
+    return true;
+  }
+  function cerrar() {
+    if (!abierto()) return; var el = document.getElementById('mapa-vol');
+    if (el && lugar && lugar.p) { try { lugar.p.insertBefore(el, (lugar.n && lugar.n.parentNode === lugar.p) ? lugar.n : null); } catch (e) { lugar.p.appendChild(el); } el.style.display = lugar.disp; var d = document.getElementById('mv-det'); if (d && lugar.open != null) d.open = lugar.open; }
+    lugar = null; ov.classList.remove('on'); document.documentElement.classList.remove('mvv-abierta');
+  }
+  if (typeof renderMapaVol === 'function') { var _r = renderMapaVol; renderMapaVol = function () { var x = _r.apply(this, arguments); try { if (abierto()) { var el = document.getElementById('mapa-vol'), d = document.getElementById('mv-det'); if (el) el.style.display = 'block'; if (d) d.open = true; } } catch (e) {} return x; }; }
+  window.mvVentanaAbrir = abrir; window.mvVentanaCerrar = cerrar;
+  window.addEventListener('message', function (e) {
+    var dd = e.data || {}; if (dd.ft !== 'mapaVol') return;
+    var f = document.getElementById('mp-frame'); if (!f || e.source !== f.contentWindow) return;
+    var ok = false; try { ok = abrir(); } catch (er) {}
+    try { e.source.postMessage({ft: 'mapaVolOk', abierto: ok}, '*'); } catch (er) {}
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && abierto()) cerrar(); });
+  var css = document.createElement('style');
+  css.textContent = '#mv-ventana{position:fixed;inset:0;z-index:2147483000;background:var(--bg,#F4F8FA);display:none;flex-direction:column}#mv-ventana.on{display:flex}' +
+    '#mv-ventana .mvv-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:linear-gradient(120deg,#0A8FA8,#14B8D4);color:#fff}' +
+    '#mv-ventana .mvv-t{font-size:17px;font-weight:700}#mv-ventana .mvv-x{flex:0 0 auto;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:999px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}' +
+    '#mv-ventana .mvv-cuerpo{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 14px calc(30px + env(safe-area-inset-bottom,0px))}#mv-ventana #mapa-vol{margin-top:0!important}' +
+    'html.mvv-abierta,html.mvv-abierta body{overflow:hidden}';
+  document.head.appendChild(css);
+})();
+</script>
+<script id="plan-accion-dia-1231">
+/* PLAN-ACCION-DIA-1231 (Noé 31 dic 12:45 «Si»): el aviso ⏳ «plan de acción pendiente» (regla 174) no tiene un «Entendido» que se guarde; con la entrada
+   nueva al regresar después de 30 min (ENTRA-SIEMPRE-1231) saldría muchas veces al día. Ahora sale como mucho una vez al día por alumno en este teléfono. */
+(function () {
+  if (typeof r174Mostrar !== 'function') return;
+  var _m = r174Mostrar;
+  r174Mostrar = function () {
+    try { var n = String((typeof currentAlumno !== 'undefined' && currentAlumno) || ''), h = (typeof _r174HoyMx === 'function') ? _r174HoyMx() : new Date().toISOString().slice(0, 10), k = 'r174_dia_' + n;
+      if (n && localStorage.getItem(k) === h) return; if (n) localStorage.setItem(k, h); } catch (e) {}
+    return _m.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
