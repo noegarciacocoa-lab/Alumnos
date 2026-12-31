@@ -945,7 +945,7 @@ function cargar(){var nada=function(){return null};
     return Promise.all(Object.keys(S.A).filter(function(k){return S.A[k].estado!=='ingreso'&&S.A[k].estado!=='baja'}).map(function(nip){   /* TABLA-CACHE-1228: sin bajas */
       return Promise.all([get('aft/agenda/'+nip,rango(d30,hoy())),get('aft/registros/'+nip,rango(d30,hoy())),S.planes[nip]?Promise.resolve(S.planes[nip]):get('aft/planes/'+nip)]).then(function(x){
         var ag=x[0]||{},rg=x[1]||{};S.r30[nip]={ag:ag,rg:rg};S.planes[nip]=x[2]||{};S.res[nip]={s:cumpl(ag,rg,d7,hoy()),m:cumpl(ag,rg,d30,hoy()),ult:Object.keys(rg).sort().pop()||null}})}))
-  }).then(function(){if(!document.querySelector('.modal.on'))pintar()}).catch(function(e){document.getElementById('app').innerHTML='<div class="card">No pude leer la base: '+esc(e.message)+'</div>'})}
+  }).then(function(){try{kcbTodos()}catch(e){console.warn('KCAL-BIT',e)}/* KCAL-BIT-1231 */if(!document.querySelector('.modal.on'))pintar()}).catch(function(e){document.getElementById('app').innerHTML='<div class="card">No pude leer la base: '+esc(e.message)+'</div>'})}
 function filtra(o,nips){var r={};Object.keys(o||{}).forEach(function(k){if(nips.indexOf(k)>=0)r[k]=o[k]});return r}
 function lib(){if(S.L)return S.L;if(!S.cargandoL){S.cargandoL=1;get('aft/libreria').then(function(l){S.L=l||{};pintar()}).catch(function(){S.L={};pintar()})}return null}
 function cargandoLib(v){return migas(v)+ph(nomDe(v))+'<div class="card muted">Cargando tu librería…</div>'}
@@ -13488,6 +13488,63 @@ function chqvSeccion(nip) {
    - Se vuelve a leer al abrir su ficha y cada minuto mientras está abierta (antes solo al abrir el Coach).
    - Incluye los comentarios y molestias que dejó en sus ejercicios, entrenos y cardio (aft/registros, últimos 60 días), que en su app
      salen en «Mi bitácora» pero aquí no aparecían. */
+/* KCAL-BIT-1231 (Noé 31 dic 00:37 «Si»): la línea de la bitácora «… · kcal por calcular» (🍽️ Comí otra cosa / ➕ Extra) se corrige sola
+   con las kcal de su registro en cuanto existen, y se guarda en aft/bitacora (texto nuevo + textoAntes + kcalReg) para que la vean igual
+   la app, el Coach y los reportes. Las notas nuevas traen kc:{f, c|x}; las de antes se buscan en su registro por su texto (el extra,
+   además, por su id x<ms> = la hora en que se anotó), en el día de la nota, el siguiente y los 6 anteriores.
+   MISMA REGLA en mi-plan.html (app) y artfittrack-coach.html (Coach). */
+var KCB_SUF = ' · kcal por calcular';
+function kcbPend(t, tipo) { return typeof t === 'string' && t.length > KCB_SUF.length && t.slice(-KCB_SUF.length) === KCB_SUF && /Extra|Comí otra cosa/.test(tipo || ''); }
+function kcbNuevo(t, o) {
+  if (!o || typeof o !== 'object' || !kcbPend(t, 'Extra')) return null; var base = t.slice(0, -KCB_SUF.length), k = o.kcal;
+  if (k != null && k !== '' && !isNaN(+k) && +k > 0) return base + ' · ≈' + Math.round(+k) + ' kcal';
+  if (o.estado === 'no_estimable') return base + ' · no se pudo calcular';
+  if (o.quitado) return base + ' · lo quitó';
+  return null;
+}
+function kcbN(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
+function kcbVals(L) { return L && typeof L === 'object' ? Object.keys(L).map(function (i) { return L[i]; }).filter(function (x) { return x && typeof x === 'object'; }) : []; }
+function kcbBusca(b, rg) {   // b: nota {ts, tipo, texto, kc?}; rg: {AAAA-MM-DD: registro} → {o, f} o null
+  if (!b || !rg || typeof rg !== 'object' || !kcbPend(b.texto, b.tipo)) return null;
+  var ts = Date.parse(b.ts || ''), base = kcbN(b.texto.slice(0, -KCB_SUF.length)), esX = /Extra/.test(b.tipo || ''), kc = b.kc && typeof b.kc === 'object' ? b.kc : null, dias = [];
+  if (kc && kc.f) dias.push(String(kc.f));
+  if (!isNaN(ts)) [0, 1, -1, -2, -3, -4, -5, -6].forEach(function (k) { var f = new Date(ts - 6 * 3600e3 + k * 864e5).toISOString().slice(0, 10); if (dias.indexOf(f) < 0) dias.push(f); });
+  for (var j = 0; j < dias.length; j++) {
+    var f = dias[j], R = rg[f], D = R && typeof R === 'object' ? (R.dieta || {}) : null; if (!D) continue;
+    if (esX) {
+      var bt = base.replace(/ · con foto$/, ''), X = kcbVals(D.extras), m = null;
+      if (kc && kc.x) m = X.filter(function (x) { return x.id === kc.x; })[0] || null;
+      else {
+        var C = X.filter(function (x) { return (kcbN(x.t) || '(foto)') === bt; });
+        var cerca = C.map(function (x) { var ms = /^x\d{12,}$/.test(String(x.id || '')) ? +String(x.id).slice(1) : NaN; return { x: x, d: isNaN(ms) || isNaN(ts) ? NaN : Math.abs(ms - ts) }; });
+        var conId = cerca.filter(function (c) { return !isNaN(c.d); });
+        if (conId.length) { conId.sort(function (a, b2) { return a.d - b2.d; }); if (conId[0].d <= 15 * 60e3) m = conId[0].x; }
+        else if (C.length) m = C[0];
+      }
+      if (m) return { o: m, f: f };
+      /* el extra que el alumno quitó (registros/<f>/quitados/extras/<id>): su nota ya no espera kcal */
+      var Q = (R.quitados && R.quitados.extras) || {}, qid = Object.keys(Q).filter(function (id) { var ms = /^x\d{12,}$/.test(id) ? +id.slice(1) : NaN; return kc && kc.x ? id === kc.x : (!isNaN(ms) && !isNaN(ts) && Math.abs(ms - ts) <= 15 * 60e3); })[0];
+      if (qid) return { o: { quitado: true }, f: f };
+    } else {
+      var CM = D.comidas || {}, o = null;
+      if (kc && kc.c != null) o = ((CM[kc.c] || {}).otra) || null;
+      else Object.keys(CM).some(function (i) { var c = CM[i], ot = c && c.otra, tt = ot && typeof ot === 'object' ? ' · ' + (kcbN(ot.t) || '(foto)') : null; if (tt && base.length > tt.length && base.slice(-tt.length) === tt) { o = ot; return true; } return false; });
+      if (o && typeof o === 'object') return { o: o, f: f };
+    }
+  }
+  return null;
+}
+/* El Coach corrige las notas pendientes de cada alumno con sus registros: al abrir (últimos 30 días, S.r30) y cada vez que refresca la bitácora del alumno (últimos 60 días). Guarda en aft/bitacora/<nip>/<id>. */
+function kcbArregla(nip, X, rg) {
+  if (!nip || !X || typeof X !== 'object' || Array.isArray(X) || !rg || typeof patch !== 'function') return 0; var n = 0;
+  Object.keys(X).forEach(function (id) { var b = X[id]; if (!b || typeof b !== 'object' || b.de === 'coach' || b.reg || /^reg_/.test(id) || !kcbPend(b.texto, b.tipo)) return;
+    var r = kcbBusca(b, rg); if (!r) return; var nt = kcbNuevo(b.texto, r.o); if (!nt) return;
+    var c = {texto: nt, textoAntes: b.texto, kcalEn: new Date().toISOString(), kcalPor: 'coach'}; if (r.o.kcal != null && !isNaN(+r.o.kcal) && +r.o.kcal > 0) c.kcalReg = Math.round(+r.o.kcal);
+    Object.assign(b, c); n++;
+    patch('aft/bitacora/' + nip + '/' + id, c).catch(function (e) { console.warn('KCAL-BIT', nip, id, e); }); });
+  return n;
+}
+function kcbTodos() { var n = 0; Object.keys(S.B || {}).forEach(function (nip) { var rg = (S.r30 && S.r30[nip] || {}).rg; if (rg) try { n += kcbArregla(nip, S.B[nip], rg); } catch (e) { console.warn('KCAL-BIT', nip, e); } }); return n; }
 (function () {
   if (typeof fNotas2 !== 'function') return;
   S._bitT = S._bitT || {};
@@ -13519,6 +13576,7 @@ function chqvSeccion(nip) {
     Promise.all([get('aft/bitacora/' + nip), get('aft/registros/' + nip, rango(sumaDias(hoy(), -60), hoy())).catch(function () { return null; })]).then(function (r) {
       var X = r[0] && typeof r[0] === 'object' ? r[0] : {}, N = {}, H = {};
       Object.keys(X).forEach(function (id) { var x = X[id]; if (!x) return; if (x.hist) H[id] = x; else N[id] = x; });
+      try { kcbArregla(nip, N, r[1] || {}); } catch (e) { console.warn('KCAL-BIT', e); }   /* KCAL-BIT-1231 */
       var RG = deRegistros(nip, r[1]); Object.keys(RG).forEach(function (k) { N[k] = RG[k]; });
       S.B = S.B || {}; var antes = firma(S.B[nip]);
       S.B[nip] = N; if (Object.keys(H).length) { S.BH = S.BH || {}; S.BH[nip] = H; }
