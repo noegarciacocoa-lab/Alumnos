@@ -14559,5 +14559,147 @@ function cmpfPinta(d, cb) {
   setInterval(function () { var f = document.getElementById('mp-frame'); if (document.getElementById('cmpf-ov') && (!f || !f.getAttribute('src'))) cmpfPinta(null); }, 3000);
 })();
 </script>
+<style id="av1230-css">
+/* AVISO-VISUAL-1230 · MISMA-FUENTE en mi-plan.html y fittrack-alumno12.html: avisos del registro y de molestia que se notan */
+.cmp-nar{background:#FFEBDD;border-color:#F59E5B}.cmp-nar h3{color:#9A3D00}.cmp-nar .cmp-chip{color:#9A3D00;border:1px solid #F59E5B}.cmp-nar .cmp-b1{background:#E8590C}.cmp-nar .cmp-b2{color:#9A3D00}
+.cmp-amb{--g:232,146,10}.cmp-nar{--g:232,89,12}.cmp-roj{--g:217,48,37}
+.cmp-av.cmp-amb,.cmp-av.cmp-nar,.cmp-av.cmp-roj{border-width:2px;animation:avGlow 1.4s ease-in-out 3}
+.cmp-av.cmp-amb h3,.cmp-av.cmp-nar h3,.cmp-av.cmp-roj h3{font-size:16.5px;line-height:1.3;font-weight:800}
+.cmpf-caja.cmp-amb,.cmpf-caja.cmp-nar,.cmpf-caja.cmp-roj{border-width:2.5px;animation:avGlowM 1.4s ease-in-out 3}
+.cmpf-caja.cmp-nar{background:#FFEBDD;border-color:#F59E5B}
+.cmpf-cuerpo .cmp-av{animation:none!important}
+.cmp-av .av-sub{font-size:13px;color:#4A5F64}
+.cmp-av .av-corto{font-size:13.5px}
+.av-por details{margin:2px 0 0}.av-por summary{cursor:pointer;font-weight:700;font-size:13px;color:#4A5F64;list-style:none;padding:4px 0}.av-por summary::-webkit-details-marker{display:none}
+.av-por details[open] summary{margin-bottom:4px}.av-por p{font-size:13px;line-height:1.42;margin:0 0 6px;color:#0C2630}
+@keyframes avGlow{0%,100%{box-shadow:0 0 0 0 rgba(var(--g),0)}50%{box-shadow:0 0 0 5px rgba(var(--g),.45),0 0 22px 4px rgba(var(--g),.55)}}
+@keyframes avGlowM{0%,100%{box-shadow:0 12px 40px rgba(0,0,0,.35),0 0 0 0 rgba(var(--g),0)}50%{box-shadow:0 12px 40px rgba(0,0,0,.35),0 0 0 6px rgba(var(--g),.6),0 0 30px 8px rgba(var(--g),.6)}}
+.mol-av{display:grid;gap:4px}.mol-av .mol-tit{font-size:16px;font-weight:800;line-height:1.25}.mol-av .mol-txt{font-size:13.5px;line-height:1.45}
+.mol-av .mol-por summary{cursor:pointer;font-weight:700;font-size:12.5px;opacity:.85;list-style:none;padding:2px 0}.mol-av .mol-por summary::-webkit-details-marker{display:none}.mol-av .mol-por div{font-size:12.5px;line-height:1.45;margin-top:4px}
+.mol-av.roja{--g:217,48,37;animation:avGlow 1.4s ease-in-out 3}.mol-av.w{--g:232,146,10;animation:avGlow 1.4s ease-in-out 3}
+/* botones de arriba · versión D (Noé 30 dic 19:17 y 19:28): la cara de la C (brillo arriba y orilla biselada) con la sombra corta de la A; se hunden al tocarlos. Sin textos extra (Noé 18:46). */
+#f1-mini{position:relative;padding:4px 3px 10px;margin-bottom:-4px}
+#f1-mini .f1-gibtn,#f1-mini .f1-chip-bat,#f1-mini .f1-chip-pin,#f1-mini .f1-chip-fal{position:relative;transform:translateY(-1px);transition:transform .08s ease,box-shadow .08s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#f1-mini .f1-chip-bat,#f1-mini .f1-chip-pin,#f1-mini .f1-chip-fal{border-color:#fff;background-image:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,0) 50%,rgba(11,59,69,.10) 70%,rgba(11,59,69,.2) 100%);box-shadow:0 3px 0 rgba(3,40,48,.45),0 6px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 0 rgba(0,0,0,.08)}
+#f1-mini .f1-gibtn{background-image:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 48%,rgba(0,0,0,.28) 100%);box-shadow:0 3px 0 rgba(0,0,0,.55),0 6px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.3)}
+#f1-mini .f1-chip-bat::before,#f1-mini .f1-chip-pin::before,#f1-mini .f1-chip-fal::before,#f1-mini .f1-gibtn::before{content:'';position:absolute;left:7%;right:7%;top:1px;height:50%;border-radius:999px 999px 60% 60%/999px 999px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.15));z-index:-1;pointer-events:none}
+#f1-mini .f1-gibtn::before{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.04))}
+#f1-mini .f1-gibtn:active,#f1-mini .f1-chip-bat:active,#f1-mini .f1-chip-pin:active,#f1-mini .f1-chip-fal:active,#f1-mini .f1-hunde{transform:translateY(2px);box-shadow:0 0 0 rgba(3,40,48,.45),0 1px 3px rgba(0,0,0,.2),inset 0 2px 3px rgba(0,0,0,.18)}
+#f1-mini .f1-nuevo{animation:avChip 1.2s ease-in-out 3}
+@keyframes avChip{0%,100%{box-shadow:0 3px 0 rgba(3,40,48,.45),0 6px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.85)}50%{box-shadow:0 3px 0 rgba(3,40,48,.45),0 0 0 3px rgba(255,255,255,.95),0 0 16px 5px rgba(255,214,102,.95)}}
+/* la manita (Noé 19:28): al entrar, después del último aviso, toca rápido los 4 botones de izquierda a derecha y se queda a la derecha; se quita cuando el alumno toca uno */
+#f1-mini .av-mano{position:absolute;right:0;top:4px;bottom:10px;width:32px;display:grid;place-items:center;pointer-events:none;z-index:3;transition:opacity .4s}
+#f1-mini .av-mano.espera,#f1-mini .av-mano.fuera{opacity:0}
+#f1-mini .av-mano .mano{position:relative;width:26px;height:26px}
+#f1-mini .av-mano svg{width:26px;height:26px;display:block;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));transform-origin:50% 80%}
+#f1-mini .av-mano svg path{stroke:rgba(3,40,48,.85);stroke-width:1.3px;paint-order:stroke;stroke-linejoin:round}
+#f1-mini .av-mano .ola{position:absolute;left:12.5px;top:8px;width:0;height:0}
+#f1-mini .av-mano .ola::after{content:'';position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;border:2px solid rgba(255,255,255,.9);opacity:0}
+#f1-mini .av-mano .ola.pop::after{animation:avPop .38s ease-out}
+#f1-mini .av-mano.yapaso svg{animation:avTapL 9s ease-in-out 4s infinite}
+#f1-mini .av-mano.yapaso .ola::after{animation:avOlaL 9s ease-out 4s infinite}
+@keyframes avTapL{0%,12%,100%{transform:translateY(0) scale(1)}6%{transform:translateY(3px) scale(.9)}}
+@keyframes avOlaL{0%,6%{opacity:0;transform:scale(.6)}8%{opacity:1}16%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes avPop{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(2.8)}}
+@media (prefers-reduced-motion:reduce){.cmp-av,.cmpf-caja,.mol-av,#f1-mini .f1-nuevo,#f1-mini .av-mano svg,#f1-mini .av-mano .ola::after{animation:none!important}#f1-mini button{transition:none}}
+</style>
+<script id="aviso-visual-1230">
+/* AVISO-VISUAL-1230 · app completa (Noé 30 dic 18:16: «no sé si la batería, el Pinocho y las faltas se entiende que son cliqueables»):
+   - los 4 chips (modalidad, batería, Pinocho y faltas) en versión D: brillo arriba, orilla biselada y sombra corta; se hunden al tocarlos (CSS + pointerdown);
+   - sin textos extra (Noé 18:46);
+   - el chip que cambió desde la última vez brilla 3 veces;
+   - la manita (Noé 19:28): al entrar, medio segundo después de que se cierra el último aviso (nada tapa los botones), toca rápido los 4 de izquierda
+     a derecha (se hunden, no se abre nada) y se queda a la derecha con un toquecito cada 9 s; si no hay espacio, se desvanece. Se repite en cada
+     entrada hasta que el alumno toque uno (localStorage av_mano_ok_<nip>). Con «reducir movimiento» no hay pasada. */
+(function () {
+  try {
+    var ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+    var nipAct = function () { try { return String((typeof currentAlumno !== 'undefined' && currentAlumno && (currentAlumno.nip || currentAlumno.id)) || localStorage.getItem('aft_nip') || ''); } catch (e) { return ''; } };
+    var avChips = function () {
+      var el = document.getElementById('f1-mini'); if (!el || el.style.display === 'none') return;
+      var chips = el.querySelectorAll('.f1-chip-bat,.f1-chip-pin,.f1-chip-fal'); if (!chips.length) return;
+      var n = nipAct();
+      [].forEach.call(chips, function (b) {
+        var m = b.className.match(/f1-chip-(bat|pin|fal)/); if (!m) return;
+        var val = (b.textContent || '').replace(/\s+/g, ' ').trim(), k = 'av_chip_' + n + '_' + m[1], prev = ls(k);
+        if (prev !== null && prev !== val) b.classList.add('f1-nuevo');
+        ls(k, val);
+      });
+    };
+    var MANO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"/></svg>';
+    var E = { pasada: false, pasando: false, ultPinta: 0, mano: null, vigila: false, t0: Date.now(), listo: 0 };
+    var manoOk = function () { return ls('av_mano_ok_' + nipAct()) === '1'; };
+    var quieto = function () { try { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+    var lugar = function (el) { var bs = el.querySelectorAll('button'); if (!bs.length) return 0; var r = el.getBoundingClientRect(), pr = parseFloat(getComputedStyle(el).paddingRight) || 0; return r.right - pr - bs[bs.length - 1].getBoundingClientRect().right - 4; };
+    var ponMano = function () {
+      var el = document.getElementById('f1-mini'); if (!el || el.style.display === 'none' || !el.querySelector('button')) return;
+      if (manoOk()) { if (E.mano && E.mano.parentNode) E.mano.parentNode.removeChild(E.mano); return; }
+      if (!E.mano) { var d = document.createElement('div'); d.className = 'av-mano espera'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<div class="mano">' + MANO + '<span class="ola"></span></div>'; E.mano = d; }
+      if (E.mano.parentNode !== el) el.appendChild(E.mano);
+      if (E.pasando) return;
+      if (E.pasada) { E.mano.classList.remove('espera'); E.mano.classList.add('yapaso'); E.mano.style.display = lugar(el) >= 32 ? '' : 'none'; }
+      else { E.mano.classList.add('espera'); E.mano.style.display = ''; }
+    };
+    var pasa = function () {
+      var el = document.getElementById('f1-mini'); if (!el || !E.mano || E.pasando || E.pasada || manoOk()) return;
+      if (quieto() || typeof E.mano.animate !== 'function') { E.pasada = true; ponMano(); return; }
+      var bs = [].slice.call(el.querySelectorAll('button')); if (!bs.length) return;
+      var hay = lugar(el) >= 32, m = E.mano, ola = m.querySelector('.ola');
+      E.pasando = true; m.style.display = ''; m.classList.remove('espera', 'fuera', 'yapaso');
+      var pr = m.getBoundingClientRect(), rx = pr.left + pr.width / 2, ry = pr.top + pr.height / 2;
+      var tg = function (b) { var r = b.getBoundingClientRect(); return [r.left + r.width * 0.55 - rx + 0.5, r.top + r.height * 0.6 - ry + 5]; };
+      var K = [], P = [], t = 0, add = function (dt, x, y, sc, o) { t += dt; K.push({ t: t, x: x, y: y, sc: sc, o: o }); };
+      var p0 = tg(bs[0]); add(0, p0[0] - 16, p0[1] + 8, 1, 0); add(220, p0[0], p0[1], 1, 1);
+      bs.forEach(function (b, i) { var q = tg(b); if (i > 0) add(250, q[0], q[1], 1, 1); add(90, q[0], q[1] + 3, 0.86, 1); P.push({ t: t, b: b }); add(110, q[0], q[1], 1, 1); });
+      add(380, 0, 0, 1, 1); if (!hay) add(320, 0, 0, 1, 0);
+      var T = t, an = m.animate(K.map(function (k) { return { offset: k.t / T, transform: 'translate(' + k.x + 'px,' + k.y + 'px) scale(' + k.sc + ')', opacity: k.o }; }), { duration: T, easing: 'ease-in-out' });
+      P.forEach(function (q) { setTimeout(function () { q.b.classList.add('f1-hunde'); if (ola) { ola.classList.remove('pop'); void ola.offsetWidth; ola.classList.add('pop'); } setTimeout(function () { q.b.classList.remove('f1-hunde'); }, 150); }, q.t - 60); });
+      var fin = function () { if (!E.pasando) return; E.pasando = false; E.pasada = true; if (ola) ola.classList.remove('pop'); ponMano(); };
+      an.onfinish = fin; an.oncancel = fin; setTimeout(fin, T + 400);
+    };
+    var tapado = function (el) {
+      var bs = el.querySelectorAll('button'); if (!bs.length) return true;
+      var dos = [bs[0], bs[bs.length - 1]];
+      for (var i = 0; i < dos.length; i++) {
+        var r = dos[i].getBoundingClientRect(); if (r.width < 2 || r.height < 2) return true;
+        var x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return true;
+        var arriba = document.elementFromPoint(x, y); if (!arriba || !el.contains(arriba)) return true;
+      }
+      return false;
+    };
+    var vigila = function () {
+      if (E.pasada || E.pasando || manoOk() || Date.now() - E.t0 > 300000) { E.vigila = false; return; }
+      var el = document.getElementById('f1-mini'), main = document.getElementById('main-app');
+      var ok = !!el && !!E.mano && el.style.display !== 'none' && el.offsetParent !== null && document.visibilityState === 'visible' &&
+        !document.documentElement.classList.contains('cmpf-on') && !(main && main.classList.contains('enc-oc')) &&
+        Date.now() - E.ultPinta > 1200 && !tapado(el);
+      if (ok) { if (!E.listo) E.listo = Date.now(); if (Date.now() - E.listo >= 500) { E.vigila = false; pasa(); return; } } else E.listo = 0;
+      setTimeout(vigila, 250);
+    };
+    if (typeof f1PintarMini === 'function') {
+      var _pm = f1PintarMini;
+      f1PintarMini = function () {
+        var r = _pm.apply(this, arguments);
+        try { avChips(); setTimeout(avChips, 1500); E.ultPinta = Date.now(); ponMano(); if (!E.vigila && !E.pasada && !manoOk()) { E.vigila = true; setTimeout(vigila, 800); } } catch (e) {}
+        return r;
+      };
+    }
+    // se sienten como botón: se hunden al tocar (también en iPhone) y vibran poquito en Android
+    document.addEventListener('pointerdown', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('#f1-mini button') : null; if (!b) return;
+      b.classList.add('f1-hunde'); b.__avT = Date.now(); try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
+    }, true);
+    var suelta = function () { if (E.pasando) return; [].forEach.call(document.querySelectorAll('#f1-mini .f1-hunde'), function (b) { var w = Math.max(0, 120 - (Date.now() - (b.__avT || 0))); setTimeout(function () { b.classList.remove('f1-hunde'); }, w); }); };
+    document.addEventListener('pointerup', suelta, true); document.addEventListener('pointercancel', suelta, true);
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('#f1-mini button') : null; if (!b) return;
+      ls('av_mano_ok_' + nipAct(), '1');
+      if (E.mano) { var m = E.mano; m.classList.add('fuera'); setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 450); }
+    }, true);
+    window.__avMano = { E: E, pasa: pasa, ponMano: ponMano, lugar: function () { return lugar(document.getElementById('f1-mini')); } };
+    window.__avChips = avChips;
+  } catch (e) { try { console.warn('AVISO-VISUAL-1230 chips', e); } catch (_) {} }
+})();
+</script>
 </body>
 </html>

@@ -5225,6 +5225,7 @@ function ebBisagra(n){var s=String(n||'').toLowerCase().normalize('NFD').replace
 function ebEsperada(m,n){if(!m||m.zona!=='Espalda baja'||!ebBisagra(n))return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(String(m.tipo||'')!=='cansancio')return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigidez')return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 </script>
+<script id="aviso-visual-1230">var AV1230_CSS = "/* AVISO-VISUAL-1230 · MISMA-FUENTE en mi-plan.html y fittrack-alumno12.html: avisos del registro y de molestia que se notan */\n.cmp-nar{background:#FFEBDD;border-color:#F59E5B}.cmp-nar h3{color:#9A3D00}.cmp-nar .cmp-chip{color:#9A3D00;border:1px solid #F59E5B}.cmp-nar .cmp-b1{background:#E8590C}.cmp-nar .cmp-b2{color:#9A3D00}\n.cmp-amb{--g:232,146,10}.cmp-nar{--g:232,89,12}.cmp-roj{--g:217,48,37}\n.cmp-av.cmp-amb,.cmp-av.cmp-nar,.cmp-av.cmp-roj{border-width:2px;animation:avGlow 1.4s ease-in-out 3}\n.cmp-av.cmp-amb h3,.cmp-av.cmp-nar h3,.cmp-av.cmp-roj h3{font-size:16.5px;line-height:1.3;font-weight:800}\n.cmpf-caja.cmp-amb,.cmpf-caja.cmp-nar,.cmpf-caja.cmp-roj{border-width:2.5px;animation:avGlowM 1.4s ease-in-out 3}\n.cmpf-caja.cmp-nar{background:#FFEBDD;border-color:#F59E5B}\n.cmpf-cuerpo .cmp-av{animation:none!important}\n.cmp-av .av-sub{font-size:13px;color:#4A5F64}\n.cmp-av .av-corto{font-size:13.5px}\n.av-por details{margin:2px 0 0}.av-por summary{cursor:pointer;font-weight:700;font-size:13px;color:#4A5F64;list-style:none;padding:4px 0}.av-por summary::-webkit-details-marker{display:none}\n.av-por details[open] summary{margin-bottom:4px}.av-por p{font-size:13px;line-height:1.42;margin:0 0 6px;color:#0C2630}\n@keyframes avGlow{0%,100%{box-shadow:0 0 0 0 rgba(var(--g),0)}50%{box-shadow:0 0 0 5px rgba(var(--g),.45),0 0 22px 4px rgba(var(--g),.55)}}\n@keyframes avGlowM{0%,100%{box-shadow:0 12px 40px rgba(0,0,0,.35),0 0 0 0 rgba(var(--g),0)}50%{box-shadow:0 12px 40px rgba(0,0,0,.35),0 0 0 6px rgba(var(--g),.6),0 0 30px 8px rgba(var(--g),.6)}}\n.mol-av{display:grid;gap:4px}.mol-av .mol-tit{font-size:16px;font-weight:800;line-height:1.25}.mol-av .mol-txt{font-size:13.5px;line-height:1.45}\n.mol-av .mol-por summary{cursor:pointer;font-weight:700;font-size:12.5px;opacity:.85;list-style:none;padding:2px 0}.mol-av .mol-por summary::-webkit-details-marker{display:none}.mol-av .mol-por div{font-size:12.5px;line-height:1.45;margin-top:4px}\n.mol-av.roja{--g:217,48,37;animation:avGlow 1.4s ease-in-out 3}.mol-av.w{--g:232,146,10;animation:avGlow 1.4s ease-in-out 3}\n/* botones de arriba · versión D (Noé 30 dic 19:17 y 19:28): la cara de la C (brillo arriba y orilla biselada) con la sombra corta de la A; se hunden al tocarlos. Sin textos extra (Noé 18:46). */\n#f1-mini{position:relative;padding:4px 3px 10px;margin-bottom:-4px}\n#f1-mini .f1-gibtn,#f1-mini .f1-chip-bat,#f1-mini .f1-chip-pin,#f1-mini .f1-chip-fal{position:relative;transform:translateY(-1px);transition:transform .08s ease,box-shadow .08s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}\n#f1-mini .f1-chip-bat,#f1-mini .f1-chip-pin,#f1-mini .f1-chip-fal{border-color:#fff;background-image:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,0) 50%,rgba(11,59,69,.10) 70%,rgba(11,59,69,.2) 100%);box-shadow:0 3px 0 rgba(3,40,48,.45),0 6px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 0 rgba(0,0,0,.08)}\n#f1-mini .f1-gibtn{background-image:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 48%,rgba(0,0,0,.28) 100%);box-shadow:0 3px 0 rgba(0,0,0,.55),0 6px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.3)}\n#f1-mini .f1-chip-bat::before,#f1-mini .f1-chip-pin::before,#f1-mini .f1-chip-fal::before,#f1-mini .f1-gibtn::before{content:'';position:absolute;left:7%;right:7%;top:1px;height:50%;border-radius:999px 999px 60% 60%/999px 999px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.15));z-index:-1;pointer-events:none}\n#f1-mini .f1-gibtn::before{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.04))}\n#f1-mini .f1-gibtn:active,#f1-mini .f1-chip-bat:active,#f1-mini .f1-chip-pin:active,#f1-mini .f1-chip-fal:active,#f1-mini .f1-hunde{transform:translateY(2px);box-shadow:0 0 0 rgba(3,40,48,.45),0 1px 3px rgba(0,0,0,.2),inset 0 2px 3px rgba(0,0,0,.18)}\n#f1-mini .f1-nuevo{animation:avChip 1.2s ease-in-out 3}\n@keyframes avChip{0%,100%{box-shadow:0 3px 0 rgba(3,40,48,.45),0 6px 10px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.85)}50%{box-shadow:0 3px 0 rgba(3,40,48,.45),0 0 0 3px rgba(255,255,255,.95),0 0 16px 5px rgba(255,214,102,.95)}}\n/* la manita (Noé 19:28): al entrar, después del último aviso, toca rápido los 4 botones de izquierda a derecha y se queda a la derecha; se quita cuando el alumno toca uno */\n#f1-mini .av-mano{position:absolute;right:0;top:4px;bottom:10px;width:32px;display:grid;place-items:center;pointer-events:none;z-index:3;transition:opacity .4s}\n#f1-mini .av-mano.espera,#f1-mini .av-mano.fuera{opacity:0}\n#f1-mini .av-mano .mano{position:relative;width:26px;height:26px}\n#f1-mini .av-mano svg{width:26px;height:26px;display:block;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));transform-origin:50% 80%}\n#f1-mini .av-mano svg path{stroke:rgba(3,40,48,.85);stroke-width:1.3px;paint-order:stroke;stroke-linejoin:round}\n#f1-mini .av-mano .ola{position:absolute;left:12.5px;top:8px;width:0;height:0}\n#f1-mini .av-mano .ola::after{content:'';position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;border:2px solid rgba(255,255,255,.9);opacity:0}\n#f1-mini .av-mano .ola.pop::after{animation:avPop .38s ease-out}\n#f1-mini .av-mano.yapaso svg{animation:avTapL 9s ease-in-out 4s infinite}\n#f1-mini .av-mano.yapaso .ola::after{animation:avOlaL 9s ease-out 4s infinite}\n@keyframes avTapL{0%,12%,100%{transform:translateY(0) scale(1)}6%{transform:translateY(3px) scale(.9)}}\n@keyframes avOlaL{0%,6%{opacity:0;transform:scale(.6)}8%{opacity:1}16%,100%{opacity:0;transform:scale(2.6)}}\n@keyframes avPop{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(2.8)}}\n@media (prefers-reduced-motion:reduce){.cmp-av,.cmpf-caja,.mol-av,#f1-mini .f1-nuevo,#f1-mini .av-mano svg,#f1-mini .av-mano .ola::after{animation:none!important}#f1-mini button{transition:none}}\n";</script>
 <script>function aftArrancar(){
 const RUT=(window.AFT&&AFT.listo&&AFT.RUT.length)?AFT.RUT:[{"n":"#3 Tren inferior | gym | mujer | booty power 1.1","e":[{"b":"calentamiento"},{"n":"calentamiento tren inferior","y":"zTzm1hlfI1M","s":"1","t":"realiza el calentamiento del video","r":"0","o":""},{"b":"rutina"},{"n":"sentadilla en smith con isometría y banda","y":"t7pcuaDOhN8","s":"2","t":"8 a 10reps","r":"120","o":"pausa 3seg abajo"},{"n":"Buenos días Unilateral","y":"wy070yjUIvw","s":"2","t":"8-10reps","r":"120","o":""},{"n":"desplante con déficit","y":"rYFOtptg6Ik","s":"2","t":"12-15reps","r":"120","o":"pausa 1seg abajo"},{"n":"Sentadilla unilateral con rotación externa de cadera (enfoque a glúteos)","y":"3FdN4dm2PQY","s":"2","t":"12-15reps","r":"30","o":""},{"n":"sentadilla invertida en polea baja","y":"PMXiWe_6Boo","s":"2","t":"10-12reps PESADAS","r":"120","o":""},{"n":"hip thrust","y":"WUDVZPTHUhU","s":"2","t":"protocolo","r":"120","o":"protocolo:\n5reps en cada una pausa 5seg arriba, seguido de repeticiones continuas a fallo\n\nrealiza las series de aproximación necesarias para llegar al peso efectivo"},{"n":"curl femoral sentado en rest pause","y":"FJELZZxu3sE","s":"2","t":"protocolo de rest pause","r":"120","o":"Mismo peso en los 3 bloques, pausa de 15 s entre bloques. (Agregado a la maqueta para mostrar el rest pause)"},{"n":"hiperextension para gluteos","y":"1RywPI4Av6o","s":"1","t":"protocolo de dropset","r":"120","o":"realiza las series de aproximación necesarias para llegar al peso alto\ndrop set:\n4-6reps peso alto\n8-12reps peso medio\na fallo peso bajo"},{"n":"elevacion de talones sin flexion de rodillas","y":"CWS7hbXOE6w","s":"2","t":"protocolo","r":"90","o":"protocolo:\n1rep y pausa 1seg ABAJO\n2reps continuas y a la 2da pausa 2seg ARRIBA\n3reps continuas y a la 3ra pausa 3seg ABAJO\n...así hasta llegar a 8 alternando pausas arriba y abajo"},{"n":"monster walk","y":"kCasoVBEsPM","s":"1","t":"hasta el fallo muscular","r":"90","o":""}]},{"n":"#2 tren superior | series lineales | gym | mujer","e":[{"b":"Calentamiento"},{"n":"calentamiento tren superior","y":"idM-SRw55SA","s":"1","t":"realizar lo indicado en el video","r":"0","o":""},{"b":"series lineales"},{"n":"dominadas con banda elástica","y":"IEMJw-x5Ptk","s":"2","t":"8-12reps","r":"60","o":"también se puede en máquina asistida"},{"n":"remo con barra prono","y":"b8FgtZlyEd4","s":"4","t":"8-12reps","r":"90","o":"realiza las series de aproximación necesarias para llegar al peso efectivo"},{"n":"press militar con mancuernas","y":"CpvyRFjbgow","s":"4","t":"8-12reps","r":"60","o":"realiza las series de aproximación necesarias para llegar al peso efectivo"},{"n":"elevaciones laterales con mancuernas","y":"zhcmTcprcuA","s":"3","t":"12-15reps","r":"60","o":""},{"n":"remo al cuello","y":"GQA9hWPWRBQ","s":"3","t":"12-15reps","r":"60","o":""},{"n":"push ups en smith","y":"gUe4ezqYhz8","s":"3","t":"12-15reps","r":"60","o":""},{"n":"pec deck","y":"-PNgCrCPcPM","s":"3","t":"12-15reps","r":"60","o":""},{"n":"curl de bíceps con barra","y":"jW1_bOJEw1E","s":"3","t":"12-15reps","r":"30","o":""},{"n":"push down con cuerda en polea alta","y":"83yB44XtGQI","s":"3","t":"12-15reps","r":"30","o":""}]}];
 const LB=0.45359237;
@@ -8455,7 +8456,7 @@ function cmpPideAG() {
     avzToast(({es: '✓ Recibí tu solicitud. En cuanto la revise te aviso aquí.', u: '✓ Recibí su solicitud. En cuanto la revise le aviso aquí.', en: '✓ I received your request. As soon as I review it I will let you know here.'})[cmpL()], 5000);
   }).catch(function (e) { delete cur.solicitudAG; cmpPintar(); avzToast(aT('No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.')); console.warn('solicitud AG', e); });
 }
-{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { if (!CMP.cargado && !CMP.cargando && AFT.nip && avzReal()) cmpCargar().then(function () { return cmpPendBD(); }).then(function () { return cmpRachas(); }).then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); }); } catch (e) {} try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', h); else v.insertAdjacentHTML('afterbegin', h); } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
+{const _riC = renderInicio; renderInicio = function () { const r = _riC.apply(this, arguments); try { if (!CMP.cargado && !CMP.cargando && AFT.nip && avzReal()) cmpCargar().then(function () { return cmpPendBD(); }).then(function () { return cmpRachas(); }).then(function () { cmpRevisar(false); cmpRepartidos(); cmpPintar(); }); } catch (e) {} try { const v = document.getElementById('v_inicio'); if (v && !document.getElementById('cmp-box')) { const fr = v.querySelector('.frase'), h = '<div id="cmp-box">' + cmpTarjetaHTML() + '</div>'; if (fr) fr.insertAdjacentHTML('beforebegin', h); else v.insertAdjacentHTML('afterbegin', h);   /* AVISO-VISUAL-1230: arriba de la frase */ } } catch (e) { console.warn('compromiso inicio', e); } return r; }; }
 if (!window.__cmpInit) (function () {
   window.__cmpInit = 1;
   var css = '.cmp-av{border-radius:14px;padding:12px 12px 10px;border:1.5px solid;display:grid;gap:7px;margin:10px 0;text-align:left}.cmp-av h3{font-size:15px;margin:0;line-height:1.25}.cmp-av p{font-size:13.5px;line-height:1.42;margin:0;color:#0C2630}' +
@@ -8479,7 +8480,7 @@ if (!window.__cmpInit) (function () {
       if (moT) return; moT = requestAnimationFrame(function () { moT = 0; try {
         var api = window.__cmpAPI, v = document.getElementById('v_inicio'); if (!api || !v || document.getElementById('cmp-box') || !CMP.cargado) return;
         var h = api.tarjeta(); if (!h) return;
-        var fr = v.querySelector('.frase'), bx = '<div id="cmp-box">' + h + '</div>'; if (fr) fr.insertAdjacentHTML('afterend', bx); else v.insertAdjacentHTML('afterbegin', bx);
+        var fr = v.querySelector('.frase'), bx = '<div id="cmp-box">' + h + '</div>'; if (fr) fr.insertAdjacentHTML('beforebegin', bx); else v.insertAdjacentHTML('afterbegin', bx);
       } catch (e) {} });
     });
     mo.observe(document.body, {childList: true, subtree: true});
@@ -8579,8 +8580,8 @@ function cmpfPinta(d, cb) {
         .sort(function (a, b) { return String(R[a].en || '').localeCompare(String(R[b].en || '')); });
       if (!ids.length) return null;
       var id = ids[0], a = R[id], L = cmpL(), B = CMP_BTN[L];
-      var html = '<div class="cmp-av cmp-azu"><h3>' + cmpfEsc(a.titulo || '') + '</h3>' + String(a.txt || '').split(/\n+/).filter(function (p) { return p.trim(); }).map(function (p) { return '<p>' + cmpfEsc(p) + '</p>'; }).join('') + '</div>';
-      return {ruta: 'avz:' + id, cls: 'azu', html: html, ag: false, sol: false, ok: B[0], agTxt: '', titulo: TX[L][0], desliza: TX[L][1]};
+      var html = '<div class="cmp-av cmp-amb"><h3>⚠️ ' + cmpfEsc(String(a.titulo || '').replace(/^\s*(⚠️|📌|🚨)\s*/, '')) + '</h3>' + String(a.txt || '').split(/\n+/).filter(function (p) { return p.trim(); }).map(function (p) { return '<p>' + cmpfEsc(p) + '</p>'; }).join('') + '</div>';
+      return {ruta: 'avz:' + id, cls: 'amb', html: html, ag: false, sol: false, ok: B[0], agTxt: '', titulo: TX[L][0], desliza: TX[L][1]};
     } catch (e) { return null; }
   }
   function sync(forzar) {
@@ -9926,6 +9927,98 @@ function aftAtrasToast(t) { const rs = document.getElementById('rs') || document
     /* PROT-LINK-1230: la proteína ahora se llama con nombre genérico; conserva su liga de la tienda */
     try { if (typeof SUPLINK !== 'undefined' && SUPLINK['proteina en polvo'] && !SUPLINK['Proteína en polvo (cualquier marca, de preferencia hidrolizada)']) SUPLINK['Proteína en polvo (cualquier marca, de preferencia hidrolizada)'] = SUPLINK['proteina en polvo']; } catch (e) {}
   } catch (e) { try { console.warn('ESPALDA-BAJA-1230', e); } catch (_) {} }
+})();
+
+/* AVISO-VISUAL-1230 (Noé 30 dic 18:10–18:21: «muchas personas son flojas para leer… que tengan un resplandor intermitente del color que
+   corresponda al llamado de atención con el símbolo de alerta ⚠️»; Karla Vélez tenía su aviso abajo de la frase y sin confirmar).
+   1) Avisos del registro: ámbar el 1.º, naranja el 2.º, rojo el de antes de Autogestión; ⚠️; brillan 3 veces y se quedan con el borde
+      de color; arriba en grande lo que pasó, luego la lista (si hay), la nota de Noé, lo que hay que hacer en negritas y una línea corta
+      de por qué; la explicación larga en «¿Por qué es importante?». La tarjeta de Inicio va ARRIBA de la frase.
+   2) Avisos del formulario de molestia: titular corto en grande, una o dos líneas y «Ver por qué»; brillan solo rojo y ámbar;
+      la pantalla baja sola al aviso cuando aparece o cambia. */
+(function () {
+  try {
+    var t = function (s) { try { return typeof aT === 'function' ? aT(s) : s; } catch (e) { return s; } };
+    try { if (!document.getElementById('av1230-css')) { var st0 = document.createElement('style'); st0.id = 'av1230-css'; st0.textContent = AV1230_CSS; document.head.appendChild(st0); } } catch (e) {}
+
+    /* 1) avisos del registro */
+    if (typeof cmpTexto === 'function' && typeof cmpW === 'function') {
+      var plano = function (h) { return String(h == null ? '' : h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); };
+      var avCorto = function (tx, clave) {
+        var nv = (String(clave || '').match(/^(n[123])/) || [])[1]; if (!tx || !nv) return tx;
+        if (nv === 'n3') { tx.cls = 'roj'; tx.ic = '⚠️'; return tx; }
+        var L = cmpL(), W = cmpW(L), P = (tx.p || []).slice(); if (!P.length) return tx;
+        var primero = P.shift(), lista = null, nota = null, neg = [], exp = [];
+        P.forEach(function (p) { var s = String(p); if (!lista && /^<(ul|div)/.test(s)) lista = s; else if (/^📌/.test(s)) nota = s; else if (/<b>/.test(s)) neg.push(s); else exp.push(s); });
+        var tit = plano(primero).replace(/:\s*$/, ''), sub = '', m = tit.match(/^(.{20,}?[.!?])\s+(\S.*)$/);
+        if (m) { tit = m[1]; sub = m[2]; }
+        var atras = /atrasad|llegan tarde|late logs|arrives late|días anteriores|previous days/i.test(primero + ' ' + P.join(' '));
+        var corto = atras ? W('Si registras tarde, tu batería, tu cumplimiento y tu progresión no muestran lo que de verdad pasó.', 'Si registra tarde, su batería, su cumplimiento y su progresión no muestran lo que de verdad pasó.', 'If you log late, your battery, your compliance and your progression do not show what really happened.')
+          : W('Sin tus registros no puedo calcular tu batería, tu cumplimiento ni tu progresión.', 'Sin sus registros no puedo calcular su batería, su cumplimiento ni su progresión.', 'Without your logs I cannot calculate your battery, your compliance or your progression.');
+        var np = [];
+        if (sub) np.push('<span class="av-sub">' + cmpfEsc(sub) + '</span>');
+        if (lista) np.push(lista);
+        if (nota) np.push(nota);
+        neg.forEach(function (b) { np.push(b); });
+        np.push('<span class="av-corto">' + corto + '</span>');
+        if (exp.length) np.push('<div class="av-por"><details><summary>' + W('¿Por qué es importante? ›', '¿Por qué es importante? ›', 'Why does it matter? ›') + '</summary>' + exp.map(function (p) { return '<p>' + p + '</p>'; }).join('') + '</details></div>');
+        tx.cls = nv === 'n1' ? 'amb' : 'nar'; tx.ic = '⚠️'; tx.t = tit; tx.p = np; tx.av = 1;
+        return tx;
+      };
+      var _tx = cmpTexto;
+      cmpTexto = function (clave, x, E) { var r = _tx.apply(this, arguments); try { return avCorto(r, clave); } catch (e) { return r; } };
+      window.__avCorto = avCorto;
+    }
+
+    /* 2) avisos del formulario de molestia */
+    if (typeof evalua === 'function' && typeof coment === 'function') {
+      var MT = {
+        eb: ['✅ Es normal', 'Están trabajando los músculos que sostienen tu espalda baja. Espalda neutra, abdomen firme y cadera atrás. Si llega a 9 o 10, punza o baja a la pierna: detén la serie y avísame.', 1],
+        rg: ['🧘 Te falta estirar', 'Estira antes y después de entrenar: rodillas al pecho, gato-camello, isquiotibiales y flexores de cadera. Si sube a 9 o 10, punza o baja a la pierna: detén la serie y avísame.', 1],
+        ag: ['⚠️ Detén la serie', 'Una punzada, un dolor que baja a la pierna o un hormigueo no es la molestia normal de este ejercicio. No sigas con este ejercicio hoy; me llega tu aviso.', 0],
+        grave: ['⚠️ Detén este ejercicio', 'Por lo que marcaste puede ser una lesión. Avísame por WhatsApp y no entrenes esa zona hasta que te dé indicaciones.', 1],
+        ardor: ['✅ Es normal', 'Ese ardor es el músculo trabajando. Sigue con tu serie.', 0],
+        baja: ['⚠️ Baja el peso', 'Haz una serie de aproximación más y revisa tu técnica con el video. Si sigue o empeora, detente y avísame.', 1]
+      };
+      var MTX = {
+        '✅ Es normal': ['✅ This is normal', '✅ Es normal'],
+        'Están trabajando los músculos que sostienen tu espalda baja. Espalda neutra, abdomen firme y cadera atrás. Si llega a 9 o 10, punza o baja a la pierna: detén la serie y avísame.': ['The muscles that hold your lower back are working. Neutral spine, firm abs and hips back. If it reaches 9 or 10, feels sharp or travels down your leg: stop the set and let me know.', 'Están trabajando los músculos que sostienen su espalda baja. Espalda neutra, abdomen firme y cadera atrás. Si llega a 9 o 10, punza o baja a la pierna: detenga la serie y avíseme.'],
+        '🧘 Te falta estirar': ['🧘 You need to stretch', '🧘 Le falta estirar'],
+        'Estira antes y después de entrenar: rodillas al pecho, gato-camello, isquiotibiales y flexores de cadera. Si sube a 9 o 10, punza o baja a la pierna: detén la serie y avísame.': ['Stretch before and after training: knees to chest, cat-camel, hamstrings and hip flexors. If it reaches 9 or 10, feels sharp or travels down your leg: stop the set and let me know.', 'Estire antes y después de entrenar: rodillas al pecho, gato-camello, isquiotibiales y flexores de cadera. Si sube a 9 o 10, punza o baja a la pierna: detenga la serie y avíseme.'],
+        '⚠️ Detén la serie': ['⚠️ Stop the set', '⚠️ Detenga la serie'],
+        'Una punzada, un dolor que baja a la pierna o un hormigueo no es la molestia normal de este ejercicio. No sigas con este ejercicio hoy; me llega tu aviso.': ['A sharp pain, pain that travels down your leg or tingling is not the normal discomfort of this exercise. Do not continue with this exercise today; I will get your alert.', 'Una punzada, un dolor que baja a la pierna o un hormigueo no es la molestia normal de este ejercicio. No siga con este ejercicio hoy; me llega su aviso.'],
+        '⚠️ Detén este ejercicio': ['⚠️ Stop this exercise', '⚠️ Detenga este ejercicio'],
+        'Por lo que marcaste puede ser una lesión. Avísame por WhatsApp y no entrenes esa zona hasta que te dé indicaciones.': ['From what you marked it could be an injury. Let me know on WhatsApp and do not train that area until I give you instructions.', 'Por lo que marcó puede ser una lesión. Avíseme por WhatsApp y no entrene esa zona hasta que le dé indicaciones.'],
+        'Ese ardor es el músculo trabajando. Sigue con tu serie.': ['That burning is the muscle working. Keep going with your set.', 'Ese ardor es el músculo trabajando. Siga con su serie.'],
+        '⚠️ Baja el peso': ['⚠️ Lower the weight', '⚠️ Baje el peso'],
+        'Haz una serie de aproximación más y revisa tu técnica con el video. Si sigue o empeora, detente y avísame.': ['Do one more ramp-up set and check your technique with the video. If it continues or gets worse, stop and let me know.', 'Haga una serie de aproximación más y revise su técnica con el video. Si sigue o empeora, deténgase y avíseme.'],
+        'Ver por qué ›': ['See why ›', 'Ver por qué ›']
+      };
+      if (typeof AFT_TX !== 'undefined') { AFT_TX.en = AFT_TX.en || {}; AFT_TX.es_usted = AFT_TX.es_usted || {};
+        Object.keys(MTX).forEach(function (k) { AFT_TX.en[k] = MTX[k][0]; AFT_TX.es_usted[k] = MTX[k][1]; }); }
+      var ULT = null, VISTO = {};
+      var _ev2 = evalua;
+      evalua = function (m) {
+        var r = _ev2.apply(this, arguments);
+        try { if (r) ULT = {k: r.eb === 1 ? 'eb' : r.eb === 3 ? 'rg' : r.eb === 2 ? 'ag' : r.n === 2 ? 'grave' : r.n === 0 ? 'ardor' : 'baja', int: m && m.int}; } catch (e) {}
+        return r;
+      };
+      var _co2 = coment;
+      coment = function (id, e) {
+        ULT = null; var h = _co2.apply(this, arguments);
+        try {
+          var u = ULT; if (!u || !MT[u.k]) return h;
+          var M = h.match(/<div class="aviso (roja|w|ok)">([\s\S]*?)<\/div>/); if (!M) return h;
+          var D = MT[u.k], nuevo = '<div class="aviso ' + M[1] + ' mol-av" data-molav="' + u.k + '"><div class="mol-tit">' + t(D[0]) + '</div><div class="mol-txt">' + t(D[1]) + '</div>' +
+            (D[2] ? '<details class="mol-por"><summary>' + t('Ver por qué ›') + '</summary><div>' + M[2] + '</div></details>' : '') + '</div>';
+          h = h.replace(M[0], nuevo);
+          var clave = u.k + '|' + u.int;
+          if (VISTO[id] !== clave) { VISTO[id] = clave; setTimeout(function () { try { var el = document.querySelector('.com[data-id="' + id + '"] [data-molav]'); if (el && el.scrollIntoView) el.scrollIntoView({block: 'center', behavior: 'smooth'}); } catch (e) {} }, 80); }
+        } catch (e) {}
+        return h;
+      };
+    }
+  } catch (e) { try { console.warn('AVISO-VISUAL-1230', e); } catch (_) {} }
 })();
 
 render();
