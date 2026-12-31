@@ -2448,13 +2448,27 @@ function doLogin(){
     if (currentAlumno === nip){ ftPropioEscuchar(nip); try{ ftPrecioCargar(nip); }catch(e){} }
   });
 }
+/* ENTRADA-RED-1231: textos de la entrada cuando la app completa tarda o no hay internet */
+function ftEntradaTxt(k){ var L=(typeof currentLang!=='undefined'&&currentLang)||'es', T={
+  es:{cargando:'Cargando tu app…',red:'No pude cargar tu app. Revisa tu conexión a internet e inténtalo de nuevo.'},
+  en:{cargando:'Loading your app…',red:'I couldn’t load your app. Check your internet connection and try again.'},
+  pt:{cargando:'Carregando seu app…',red:'Não consegui carregar seu app. Verifique sua conexão com a internet e tente de novo.'}}; return (T[L]||T.es)[k]; }
 function _doLoginSync(){
   loadFromCoach(); // ahora: solo el alumno que entra (FASE0-PROPIOS-1211)
   var nip=getNip();
   var err=document.getElementById('login-error');
   if(nip.length<4){err.style.display='block';err.textContent=t('login_err_digits');return;}
   var a=ALL_ALUMNOS[nip];
-  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en ArtFitTrack (ArtFitTrack) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){} location.href='mi-plan.html?nip='+encodeURIComponent(nip)+'&desde=app'; /* ENTRADA-1229: sin rebote */ } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; }); return; }
+  if((!a || (function(){try{var r=JSON.parse(localStorage.getItem('fittrack_data')||'{}');return !!(r.alumnos&&r.alumnos[nip]&&r.alumnos[nip].estado==='archivado');}catch(_){return false;}})()) && !window.__aftLoginVisto){ /* LOGIN-AFT-1220b: también si está archivado en ArtFitTrack (ArtFitTrack) pero activo en ArtFitTrack */ /* LOGIN-AFT-1220: NIP de ArtFitTrack (reto, nuevos ingresos, mudados) → Mi plan */ err.style.display='block'; err.textContent='…'; fetch('https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/aft/alumnos/'+nip+'/estado.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(function(e){ if(e && e!=='baja'){ try{localStorage.setItem('aft_nip',nip);}catch(_){}
+      /* ENTRADA-RED-1231 (Noé 31 dic 10:41 «Si»): antes aquí se mandaba a mi-plan.html suelto (la parte de registros sola) cuando la app completa no
+         alcanzaba a leer sus datos (internet lento: le pasó a Alejo Alvarado el 30 dic). Ahora vuelvo a intentar cargar la app completa por otra vía;
+         solo si sus datos dicen que todavía no entra a la app completa sigue a mi-plan.html, y sin internet le pido que lo intente de nuevo. */
+      err.style.display='block'; err.textContent=ftEntradaTxt('cargando');
+      var fin=function(x){ if(x==='ok'){ err.style.display='none'; window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; return; }
+        if(x==='null'){ location.href='mi-plan.html?nip='+encodeURIComponent(nip)+'&desde=app'; return; }   /* ENTRADA-1229: sin rebote */
+        err.style.display='block'; err.textContent=ftEntradaTxt('red'); };
+      (typeof window.aftEntrarRed==='function'?window.aftEntrarRed(nip):Promise.resolve('null')).then(function(x){ if(x!=='red') return fin(x); setTimeout(function(){ window.aftEntrarRed(nip).then(fin); },1500); });
+    } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ err.style.display='block'; err.textContent=ftEntradaTxt('red'); }); return; }
   if(!a){err.style.display='block';err.textContent=t('login_err_nip');document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');});document.querySelectorAll('.nip-digit')[0].focus();return;}
   try{ var _raw=JSON.parse(localStorage.getItem('fittrack_data')||'{}'); var _e=_raw.alumnos&&_raw.alumnos[nip]&&_raw.alumnos[nip].estado; if(_e==='archivado'){ err.style.display='block'; err.textContent=t('login_err_archivado'); document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');}); return; } }catch(e){}
   err.style.display='none';
@@ -13610,10 +13624,22 @@ function r240Hoja(){
     });
   };
   function aplicar(nip, r){ var P = _ftPropio; if (!r || P.nip !== nip) return false; P.alumno = r.alumno; P.rutina = r.rutina; P.aft = nip; P.ts = Date.now(); ftPropioGuardar(); return true; }
+  /* ENTRADA-RED-1231 (Noé 31 dic 10:41 «Si»): carga la app completa con sus datos de ArtFitTrack por REST cuando la lectura normal no alcanzó
+     (límite de 9 s o sin respuesta). → 'ok' (ya puede entrar) · 'null' (sus datos dicen que todavía no entra a la app completa) · 'red' (no se pudo leer). */
+  window.aftEntrarRed = function(nip){
+    var P = _ftPropio;
+    if (P.nip && P.nip !== nip){ P.alumno = null; P.rutina = null; P.aft = null; try{ ALL_ALUMNOS = {}; }catch(e){} try{ ALL_RUTINAS = {}; }catch(e){} }
+    P.nip = nip;
+    var base = P.alumno || null, solo = !base || !!base.porConfirmarPago;
+    return fetch(DB + 'aft/alumnos/' + nip + '/estado.json', {cache: 'no-store'}).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function(e){
+      if (!e) return 'null';
+      return window.aftMadreCargar(nip, base).then(function(r){ if (!r) return 'null'; if (P.nip !== nip) return 'red'; aplicar(nip, r); P.soloAft = solo ? nip : null; return 'ok'; });
+    }).catch(function(){ return 'red'; });
+  };
   var _leer = ftPropioLeer;
   ftPropioLeer = function(nip){
     return _leer(nip).then(function(res){
-      if (res === 'sinred') return res;
+      if (res === 'sinred') return window.aftEntrarRed(nip).then(function(x){ return x === 'ok' ? 'ok' : 'sinred'; });   /* ENTRADA-RED-1231 */
       var P = _ftPropio; if (!P.nip) P.nip = nip;
       var solo = !P.alumno || !!P.alumno.porConfirmarPago;   /* ENTRADA-1229 */
       return window.aftMadreCargar(nip, P.alumno).then(function(r){ if (r){ P.nip = nip; aplicar(nip, r); P.soloAft = solo ? nip : null; return 'ok'; } P.aft = null; P.soloAft = (solo && P.alumno && P.alumno.porConfirmarPago) ? nip : null; return res; }).catch(function(){ return res; });
@@ -14476,7 +14502,7 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
 (function(){
   var m = /[?&]nip=(\d{4})(?:&|#|$)/.exec(location.search); if (!m) return;
   var n = m[1], k = 0;
-  try { if (sessionStorage.getItem('aft_auto_nip') === n) return; } catch (e) {}
+  try { if (sessionStorage.getItem('aft_auto_nip') === n && !/[?&]reintento=1(&|#|$)/.test(location.search)) return; } catch (e) {}   /* ENTRADA-RED-1231: «Abrir la app completa» vuelve a entrar sola */
   function intenta(){
     k++;
     if (typeof currentAlumno !== 'undefined' && currentAlumno) return;

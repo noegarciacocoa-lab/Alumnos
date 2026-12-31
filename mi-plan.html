@@ -11129,4 +11129,22 @@ function f1PinComo(C, abierto){
 .cp-trf{margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25)}
 .cp-trf h3{margin:0 0 8px}
 </style>
+<script id="entrada-red-1231">
+/* ENTRADA-RED-1231 (Noé 31 dic 10:41 «Si»): red de seguridad. Si esta página quedó abierta sola porque la app completa la mandó aquí
+   (?desde=app), arriba sale una barra «Abrir la app completa» que regresa a la app completa con su NIP (y entra sola). */
+(function(){ try {
+  if (!/(^|\.)github\.io$/.test(location.hostname) && location.hostname !== 'localhost') return;
+  var arriba = true; try { arriba = window.self === window.top; } catch (e) { arriba = false; } if (!arriba) return;
+  var q = new URLSearchParams(location.search); if (q.get('desde') !== 'app') return;
+  var n = q.get('nip'); if (!/^\d{4}$/.test(n || '')) { try { n = localStorage.getItem('aft_nip'); } catch (e) { n = null; } }
+  function pon(){ if (document.getElementById('erb1231') || !document.body) return;
+    var b = document.createElement('a'); b.id = 'erb1231'; b.href = 'fittrack-alumno12.html?' + (/^\d{4}$/.test(n || '') ? 'nip=' + n + '&' : '') + 'reintento=1';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:linear-gradient(120deg,#065666,#0A8FA8);color:#fff;font:700 15px system-ui,-apple-system,sans-serif;text-decoration:none';
+    var t = 'Abrir la app completa'; try { if (typeof aT === 'function') t = aT(t); } catch (e) {}
+    b.innerHTML = '<span aria-hidden="true">📲</span><span></span><span aria-hidden="true">›</span>'; b.children[1].textContent = t;
+    document.body.insertBefore(b, document.body.firstChild);
+    var pt = parseFloat(getComputedStyle(document.body).paddingTop) || 0; document.body.style.paddingTop = (pt + b.offsetHeight) + 'px'; }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pon); else pon();
+} catch (e) {} })();
+</script>
 </body></html>
