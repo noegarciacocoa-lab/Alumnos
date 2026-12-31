@@ -14970,6 +14970,13 @@ function cmpfPinta(d, cb) {
       var ch = false;
       if (_mapa.cuerpo !== C.cuerpo) { _mapa.cuerpo = C.cuerpo; ch = true; }
       if (_mapa.mujer == null && C.mujer != null) { _mapa.mujer = C.mujer; ch = true; }
+      /* PRIO-AFT-1231 (Noé 31 dic 15:24 «Si»): los grupos prioritarios de su objetivo salen de su análisis vivo (cuerpo.prioridades {grupo: 1|2});
+         si su análisis nuevo no trae prioridades, se quedan las que tenía */
+      if (C.cuerpo.prioridades && typeof C.cuerpo.prioridades === 'object') {
+        var P = C.cuerpo.prioridades, G = (_mapa.semana && _mapa.semana.grupos) || null;
+        if (_mapa.prioridades !== P) { _mapa.prioridades = P; ch = true; }
+        if (G) Object.keys(G).forEach(function (k) { var v = +P[k] || 0; if ((+G[k].prio || 0) !== v) { G[k].prio = v; ch = true; } });
+      }
       return ch;
     } catch (e) { return false; }
   }
@@ -14985,6 +14992,106 @@ function cmpfPinta(d, cb) {
   }
   var visto = null;
   setInterval(function () { var n = cur(); if (n === visto) return; visto = n; C = {nip: null, cuerpo: null, mujer: null}; if (n) setTimeout(function () { cargar(n, 0); }, 2500); }, 700);
+})();
+</script>
+<script id="lesion-aft-1231">
+/* LESION-AFT-1231 (Noé 31 dic 15:24 «Si»): la etiqueta 🩹 sale de lo vivo, aft/coach/progresion_pausas/<nip> (la llevan la revisión de las 4:40
+   y la sesión principal): sin_subir → «Cuidando tu salud»; nota con zona (rodilla, hombro, espalda…) → «Cuidando tu <zona>»; nota sin zona →
+   salud; nada/opo (embarazo, solo áreas de oportunidad) → sin etiqueta. Si no tiene pausa: se queda solo la etiqueta vieja de tipo «ficha»
+   (lesión permanente) o una de menos de 21 días; las demás (congeladas desde el 20 dic) ya no salen. */
+(function () {
+  var ZR = [['rodilla', /rodilla|menisco|ligamento|r[oó]tula/], ['hombro', /hombro|manguito|clav[ií]cula/], ['espalda', /espalda|lumbar|lumbalgia|ci[aá]tic|columna|hernia/],
+            ['cadera', /cadera/], ['cuello', /cuello|cervical/], ['codo', /codo/], ['muñeca', /mu[ñn]eca/], ['tobillo', /tobillo/], ['pie', /\bpie\b|fascitis|tal[oó]n/]];
+  function hoy() { return new Date(Date.now() - 6 * 36e5).toISOString().slice(0, 10); }
+  function mapea(p, viejo) {
+    if (p && typeof p === 'object' && p.modo && !(p.hasta && String(p.hasta).slice(0, 10) < hoy())) {
+      if (p.modo === 'nada' || p.modo === 'opo') return null;
+      var m = String(p.motivo || '').toLowerCase(), z = null;
+      for (var i = 0; i < ZR.length; i++) { if (ZR[i][1].test(m)) { z = ZR[i][0]; break; } }
+      if (p.modo === 'nota' && z) return {tipo: 'adapta', zona: z, desde: String(p.desde || '').slice(0, 10), fuente: 'aft'};
+      return {tipo: 'salud', desde: String(p.desde || '').slice(0, 10), fuente: 'aft'};
+    }
+    if (viejo && typeof viejo === 'object' && viejo.fuente !== 'aft') {
+      if (viejo.tipo === 'ficha') return viejo;
+      var d = String(viejo.desde || '').slice(0, 10);
+      if (d && (Date.parse(hoy()) - Date.parse(d)) / 864e5 <= 21) return viejo;
+    }
+    return null;
+  }
+  if (typeof rendimientoInit !== 'function') return;
+  var _o = rendimientoInit;
+  rendimientoInit = function (nip) {
+    var r = _o.apply(this, arguments);
+    Promise.resolve(r).then(function () {
+      if (typeof db === 'undefined' || !db || currentAlumno !== nip) return;
+      return db.ref('aft/coach/progresion_pausas/' + nip).once('value').then(function (s) {
+        if (currentAlumno !== nip) return;
+        var viejo = window._lesFb || (typeof _rend !== 'undefined' && _rend && _rend.lesion) || null, l = mapea(s && s.val ? s.val() : null, viejo);
+        window._lesFb = l; try { if (typeof _rend !== 'undefined' && _rend) _rend.lesion = l; } catch (e) {}
+        try { renderRendimiento(); } catch (e) {}
+      });
+    }).catch(function () {});
+    return r;
+  };
+})();
+</script>
+<script id="prog-aft-1231">
+/* PROG-AFT-1231 (Noé 31 dic 15:24 «Si»): la pestaña «Progresiones» y «📈 Ver mis progresiones ›» leían las sugerencias viejas
+   (fittrack_sugerencias / fittrack_progresiones, congeladas desde el 19 dic) y decían «No tienes sugerencias para tu próximo entrenamiento»
+   aunque tuviera propuestas. Para los alumnos de ArtFitTrack, arriba van sus propuestas vivas, las mismas de su Entreno
+   (aft/coach/progresion/<nip>/vista), y se quita ese aviso. Las anteriores quedan abajo como historial. */
+(function () {
+  var V = {nip: null, ej: null};
+  function cur() { try { return (typeof currentAlumno !== 'undefined' && currentAlumno) ? String(currentAlumno) : ''; } catch (e) { return ''; } }
+  function mud() { var n = cur(); try { return !!(n && window.__aftMud && String(window.__aftMud) === n); } catch (e) { return false; } }
+  function en() { try { return typeof currentLang !== 'undefined' && currentLang && !/^es/.test(currentLang); } catch (e) { return false; } }
+  function us() { try { return typeof r321cUsted === 'function' && r321cUsted(); } catch (e) { return false; } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+  function clv(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+  function nombres() {
+    var M = {};
+    try { var R = (typeof ALL_RUTINAS !== 'undefined' && ALL_RUTINAS && ALL_RUTINAS[cur()]) || {};
+      Object.keys(R).forEach(function (d) { var x = R[d]; var L = (x && (x.e || x.ejercicios)) || (Array.isArray(x) ? x : []); (L || []).forEach(function (e) { var n = e && (e.n || e.nombre); if (n) M[clv(n)] = n; }); }); } catch (e) {}
+    return M;
+  }
+  function bonito(k, M) { if (M[k]) return M[k]; var s = String(k).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function fecha(f) { try { var d = new Date(f + 'T12:00:00'); return d.toLocaleDateString(en() ? 'en' : 'es-MX', {day: 'numeric', month: 'short'}); } catch (e) { return f; } }
+  function irEntreno() { try { ftModo('mp'); } catch (e) {} try { var f = document.getElementById('mp-frame'); if (f && f.contentWindow) setTimeout(function () { f.contentWindow.postMessage({ft: 'pill', pill: 'ent'}, '*'); }, 300); } catch (e) {} }
+  window.__progAftIr = irEntreno;
+  function caja() {
+    var sl = document.getElementById('sug-list'); if (!sl) return null;
+    var c = document.getElementById('prog-aft'); if (!c) { c = document.createElement('div'); c.id = 'prog-aft'; c.style.cssText = 'margin-bottom:14px'; sl.parentNode.insertBefore(c, sl); }
+    if (!sl.__obsProg && typeof MutationObserver === 'function') { sl.__obsProg = true; try { new MutationObserver(function () { quita(); }).observe(sl, {childList: true, subtree: true}); } catch (e) {} }
+    return c;
+  }
+  function pinta() {
+    var c = caja(); if (!c) return;
+    if (!mud() || V.nip !== cur() || !V.ej) { c.style.display = 'none'; c.innerHTML = ''; return; }
+    var M = nombres(), L = Object.keys(V.ej).map(function (k) { var x = V.ej[k] || {}; return {k: k, f: String(x.fecha || ''), t: x.txt, tipo: x.tipo}; })
+      .filter(function (x) { return x.t; }).sort(function (a, b) { return a.f < b.f ? 1 : a.f > b.f ? -1 : 0; }).slice(0, 12);
+    if (!L.length) { c.style.display = 'none'; c.innerHTML = ''; return; }
+    var tit = en() ? '📈 Your progression proposals (up to date)' : (us() ? '📈 Sus propuestas de progresión (al día)' : '📈 Tus propuestas de progresión (al día)');
+    var sub = en() ? 'The same ones you see in your workout; I review them every morning with your logs.' : (us() ? 'Las mismas que ve en su entrenamiento; las reviso cada mañana con sus registros.' : 'Las mismas que ves en tu entrenamiento; las reviso cada mañana con tus registros.');
+    var bt = en() ? 'Open my workout ›' : (us() ? 'Ver mi entrenamiento ›' : 'Ver mi entrenamiento ›');
+    c.style.display = '';
+    c.innerHTML = '<div style="background:#fff;border:1px solid #D5E1E6;border-radius:14px;padding:14px 14px 10px">' +
+      '<div style="font-weight:800;font-size:15px;color:#1C2B33">' + esc(tit) + '</div><div style="font-size:12.5px;color:#5f6b73;margin:3px 0 10px">' + esc(sub) + '</div>' +
+      L.map(function (x) { return '<div style="border-top:1px solid #EEF3F5;padding:8px 0"><div style="font-weight:700;font-size:13.5px;color:#1C2B33">' + esc(bonito(x.k, M)) + ' <span style="font-weight:500;color:#8A979E;font-size:12px">· ' + esc(fecha(x.f)) + '</span></div><div style="font-size:13px;color:#33434C;line-height:1.4;margin-top:2px">' + esc(x.t) + '</div></div>'; }).join('') +
+      '<button type="button" onclick="window.__progAftIr()" style="margin-top:8px;width:100%;font:inherit;font-weight:700;font-size:13.5px;padding:10px;border-radius:10px;border:0;background:#0E8A93;color:#fff;cursor:pointer">' + esc(bt) + '</button></div>';
+    quita();
+  }
+  function quita() {
+    if (!mud() || !V.ej) return;
+    var sl = document.getElementById('sug-list'), tx = ''; try { tx = t('sug_sin_prox'); } catch (e) {}
+    if (sl) [].slice.call(sl.querySelectorAll('p')).forEach(function (p) { var x = p.textContent.trim(); if ((tx && x === String(tx).trim()) || /^(No tienes? sugerencias|You have no suggestions)/i.test(x)) p.style.display = 'none'; });
+  }
+  function cargar(n, k) {
+    if (typeof db === 'undefined' || !db || cur() !== n) return;
+    db.ref('aft/coach/progresion/' + n + '/vista/ej').once('value').then(function (s) { if (cur() !== n) return; V = {nip: n, ej: (s && s.val && s.val()) || null}; pinta(); })
+      .catch(function () { if ((k || 0) < 3) setTimeout(function () { cargar(n, (k || 0) + 1); }, 4000); });
+  }
+  var visto = null;
+  setInterval(function () { var n = cur(); if (n !== visto) { visto = n; V = {nip: null, ej: null}; pinta(); if (n) setTimeout(function () { cargar(n, 0); }, 2500); } else { var c = document.getElementById('prog-aft'); if (mud() && V.ej && (!c || c.style.display === 'none')) pinta(); quita(); } }, 900);
 })();
 </script>
 </body>
