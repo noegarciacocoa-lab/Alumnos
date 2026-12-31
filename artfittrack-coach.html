@@ -15050,6 +15050,32 @@ function cmpRevisaPeriodo(dias, cur, o) {
   /* PRUEBA-CMP-1230: NIPs de prueba fuera de la tarjeta de Inicio y de la revisión diaria */
   function cmpEsPrueba(nip) { var a = (S.A || {})[nip] || {}; return !!({'9054': 1, '7780': 1, '7781': 1, '9999': 1})[nip] || a.prueba === true || /^alumno prueba/i.test(String(a.nombre || '')); }
   window.cmpEsPrueba = cmpEsPrueba;
+  /* SIGUE-RACHA-1231 (Noé 31 dic 01:08 «Ella siguió sumando también el 30» → 01:12 «Si»): si después de su última falta de racha sigue sin
+     registrar, la tarjeta lo dice («y sigue sin registrar el mié 30 de dic · 1 de 3 para su 2.ª falta»). Misma cuenta que cmpRachaCalc
+     (días con tareas, sin agua; los días que no cuentan cortan), con los registros de 30 días que ya cargó el Coach (S.r30), hasta ayer. */
+  function sigueRacha(nip, ult, fc) {
+    try {
+      if (!ult || ult.tipo !== 'racha' || !ult.hasta || typeof AFTF === 'undefined' || typeof volcadoCoach !== 'function') return '';
+      var R = (S.r30 || {})[nip]; if (!R) return '';
+      var desde = cmpSumaDia(ult.hasta, 1), hasta = cmpSumaDia(hoy(), -1); if (desde > hasta) return '';
+      var key = nip + '|' + desde + '|' + hasta; S._sigue = S._sigue || {}; if (S._sigue[key] != null) return S._sigue[key];
+      var a = (S.A || {})[nip] || {}, neu = {}; try { neu = cmpNeutrosDe(a, [((S.sol || {}).casa || {})[nip], ((S.sol || {}).viaje || {})[nip]], (S.B || {})[nip]) || {}; } catch (e) {}
+      try { Object.keys(CMP_PERDON || {}).forEach(function (f) { neu[f] = 1; }); } catch (e) {}
+      var X = AFTF.extraer(volcadoCoach(nip, R.ag || {}, R.rg || {}, null), {nip: nip, desde: desde, hasta: hasta, hoy: hoy()}) || {}, M = {}, L = [];
+      (X.dias || []).forEach(function (d) { if (d && d.fecha) M[d.fecha] = d; });
+      for (var f = desde, g = 0; f <= hasta && g < 40; f = cmpSumaDia(f, 1), g++) {
+        if (neu[f]) { L = []; continue; }
+        var d = M[f], ts = d ? (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua'; }) : [];
+        if (!ts.length) continue;
+        if (!ts.every(function (t) { return t.estado === 'falta'; })) { L = []; continue; }
+        L.push(f);
+      }
+      var n = L.length, sig = (fc || 0) + 1, t = '';
+      if (n) t = ' · ⚠️ y sigue sin registrar ' + (n === 1 ? 'el ' + fc_(L[0]) : 'del ' + fc_(L[0]) + ' al ' + fc_(L[n - 1])) + (n < 3 ? ' (' + n + ' de 3 para su ' + sig + '.ª falta)' : ' (ya son ' + n + ' días: su ' + sig + '.ª falta se escribe sola en cuanto pase su día de gracia)');
+      return (S._sigue[key] = t);
+    } catch (e) { console.warn('SIGUE-RACHA', nip, e); return ''; }
+  }
+  function fc_(f) { return fc(f); }
   function filasInicio() {
     var out = [];
     Object.keys(S.A || {}).forEach(function (nip) {
@@ -15058,8 +15084,8 @@ function cmpRevisaPeriodo(dias, cur, o) {
       var ult = I.E.faltas[I.E.faltas.length - 1];
       if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y ya tiene ' + I.E.fc + ' en este' : I.E.fc + ' faltas en este periodo, después de su última llamada', cls: 'p-red', v: vistoAviso(a, I, null)});
       if (I.sol) out.push({nip: nip, o: 1, ic: '🙋', t: 'Pidió cambiarse a Autogestión', s: 'Desde su aviso de registro, el ' + fc(String(I.sol.en).slice(0, 10)), cls: 'p-am'});
-      if (I.nv && I.nv !== 'n1' && !I.propuesta) out.push({nip: nip, o: I.nv === 'n2' ? 3 : 2, ic: NV[I.nv][0], t: NV[I.nv][1], s: (ult ? txtFalta(ult) : '') + ' · ' + I.E.fc + ' en este periodo', cls: NV[I.nv][2], v: vistoAviso(a, I, I.nv + '_' + I.E.fc)});
-      if (I.nv === 'n1' && !I.propuesta) out.push({nip: nip, o: 4, uno: true, ic: NV.n1[0], t: NV.n1[1], s: (ult ? txtFalta(ult) : '') + ' · 1 en este periodo', cls: NV.n1[2], v: vistoAviso(a, I, 'n1_1')});
+      if (I.nv && I.nv !== 'n1' && !I.propuesta) out.push({nip: nip, o: I.nv === 'n2' ? 3 : 2, ic: NV[I.nv][0], t: NV[I.nv][1], s: (ult ? txtFalta(ult) : '') + ' · ' + I.E.fc + ' en este periodo' + sigueRacha(nip, ult, I.E.fc), cls: NV[I.nv][2], v: vistoAviso(a, I, I.nv + '_' + I.E.fc)});
+      if (I.nv === 'n1' && !I.propuesta) out.push({nip: nip, o: 4, uno: true, ic: NV.n1[0], t: NV.n1[1], s: (ult ? txtFalta(ult) : '') + ' · 1 en este periodo' + sigueRacha(nip, ult, 1), cls: NV.n1[2], v: vistoAviso(a, I, 'n1_1')});
     });
     return out.sort(function (x, y) { return x.o - y.o || nombre(x.nip).localeCompare(nombre(y.nip)); });
   }
