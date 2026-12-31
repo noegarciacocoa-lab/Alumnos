@@ -5213,7 +5213,7 @@ function kcbBusca(b, rg) {   // b: nota {ts, tipo, texto, kc?}; rg: {AAAA-MM-DD:
   return null;
 }
 function aftBitacora(item) { if (!AFT.listo) return; var body = {ts: new Date().toISOString(), de: 'alumno', tipo: item.tipo || '', texto: item.t || ''}; if (item.kc && typeof item.kc === 'object') body.kc = item.kc;
-  fetch(AFT_DB + 'aft/bitacora/' + AFT.nip + '.json', {method: 'POST', body: JSON.stringify(body)}).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+  fetch(AFT_DB + 'aft/bitacora/' + AFT.nip + '.json', {method: 'POST', body: JSON.stringify(body), keepalive: true})   /* COACH-REORG-1231: keepalive, para que llegue aunque la página se recargue enseguida (al guardar la semana reorganizada) */.then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (j && j.name && item.kc) { item.bid = j.name; if (typeof window.__bitKcal === 'function') window.__bitKcal(true); } }).catch(function () {}); }
 
 /* En la app real se esconden los controles que solo existen en la maqueta */
@@ -6865,13 +6865,15 @@ function agfGuardar() {
       if (d.p != null) { var de = B.filter(function (x) { return x.pid === d.pid; })[0]; if (de && de.k !== d.k) { o.movidoDe = de.f; var pl = ((AFT.agenda || {})[de.f] || {}).plan; if (pl && !a.plan) o.plan = pl; } } else o.movidoDe = null;
       if (b.p != null) { var aa = D.filter(function (x) { return x.pid === b.pid; })[0]; o.movidoA = aa && aa.k !== d.k ? aa.f : null; } else o.movidoA = null;
     }
-    if (cc) { o.cardio = d.c.map(function (x) { return x.cid; }); var fue = b.c.filter(function (x) { return !d.c.some(function (y) { return y.uid === x.uid; }); }); if (fue.length) { var dst = D.filter(function (x) { return x.c.some(function (y) { return y.uid === fue[0].uid; }); })[0]; if (dst) o.cardioMovidoA = dst.f; } }
+    if (cc) { o.cardio = d.c.map(function (x) { return x.cid; }); var fue = b.c.filter(function (x) { return !d.c.some(function (y) { return y.uid === x.uid; }); }); if (fue.length) { var dst = D.filter(function (x) { return x.c.some(function (y) { return y.uid === fue[0].uid; }); })[0]; if (dst) o.cardioMovidoA = dst.f; }
+      /* COACH-REORG-1231: el día al que llega un cardio guarda de dónde viene (y cuál es), para que el Coach lo marque con ↪️ */
+      var llego = d.c.filter(function (x) { return !b.c.some(function (y) { return y.uid === x.uid; }); }); if (llego.length) { var org = B.filter(function (x) { return x.c.some(function (y) { return y.uid === llego[0].uid; }); })[0]; if (org && org.f !== f) { o.cardioMovidoDe = org.f; if (llego[0].cid != null) o.cardioMovidoCid = llego[0].cid; } } }
     if (o.entreno === null && cp && o.movidoA == null) delete o.movidoA;
     C[f] = o;
   });
   var bt = document.querySelector('[data-agfguarda]'); if (bt) { bt.disabled = true; bt.textContent = 'Guardando…'; }
   Promise.resolve(aftMoverAgenda(C)).then(function () {
-    (st.bit = st.bit || []).push({h: hora(Date.now()), tipo: '↔️ Semana reorganizada', t: C0.map(agfCambioTxt).join(' · ') + ' · ' + mot}); save();
+    (st.bit = st.bit || []).push({h: hora(Date.now()), tipo: '↔️ Semana reorganizada', t: C0.map(agfCambioTxt).join(' · ') + ' · Motivo: ' + mot}); save();   /* COACH-REORG-1231: va a su bitácora y a «Bitácora y notas» del Coach */
     try { localStorage.setItem('agf_usado_' + AFT.nip, '1'); localStorage.setItem('agf_toast_' + AFT.nip, String(Date.now())); } catch (e) {}
     var Dl = document.getElementById('dAgf'); if (Dl) Dl.close(); AGF = null;
     setTimeout(function () { try { location.reload(); } catch (e) { render(); agfToastPend(); } }, 350);
