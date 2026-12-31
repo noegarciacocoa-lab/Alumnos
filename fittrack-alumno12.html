@@ -14519,9 +14519,19 @@ function f1TonDual(k, kg, v){ var tok = '\u00a7K\u00a7', s = f1T(k, Object.assig
    y a donde mi-plan.html manda a quien la abre sola (liga vieja o ícono instalado desde ahí). Una vez por sesión del navegador:
    si sale con «Salir», no vuelve a entrar solo. */
 (function(){
-  var m = /[?&]nip=(\d{4})(?:&|#|$)/.exec(location.search); if (!m) return;
-  var n = m[1], k = 0;
-  try { if (sessionStorage.getItem('aft_auto_nip') === n && !/[?&]reintento=1(&|#|$)/.test(location.search)) return; } catch (e) {}   /* ENTRADA-RED-1231: «Abrir la app completa» vuelve a entrar sola */
+  /* ENTRA-SIEMPRE-1231 (Noé 31 dic 11:36–11:47): si la página se recarga (versión nueva, cambio de día, al regresar después de 30 min o
+     porque el celular la recargó) vuelve a entrar sola con el NIP que tenía adentro; solo después de «Salir» pide el NIP. */
+  var ss = function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  var m = /[?&]nip=(\d{4})(?:&|#|$)/.exec(location.search), dentro = ss('aft_dentro'), rein = /[?&]reintento=1(&|#|$)/.test(location.search);
+  var nav = ''; try { nav = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type || ''; } catch (e) {}
+  var n = /^\d{4}$/.test(dentro || '') ? dentro : (m ? m[1] : null), k = 0;
+  if (!n && nav === 'reload' && !ss('aft_salio')) { try {   /* liga sin NIP que se recargó: el NIP recordado en este teléfono; si no hay, el único alumno de ArtFitTrack que entró aquí */
+    var g = localStorage.getItem('aft_nip'), C = [];
+    for (var i = 0; i < localStorage.length; i++) { var kk = localStorage.key(i), mm = /^aft_mud_(\d{4})$/.exec(kk || ''); if (mm && localStorage.getItem(kk) === '1') C.push(mm[1]); }
+    if (/^\d{4}$/.test(g || '') && (!C.length || C.indexOf(g) >= 0)) n = g; else if (C.length === 1) n = C[0];
+  } catch (e) {} }
+  if (!n) return;
+  if (!dentro && ss('aft_salio') === n && !rein) return;   /* salió con «Salir»: pide el NIP (ENTRADA-RED-1231: «Abrir la app completa» sí vuelve a entrar) */
   function intenta(){
     k++;
     if (typeof currentAlumno !== 'undefined' && currentAlumno) return;
@@ -14798,6 +14808,64 @@ function cmpfPinta(d, cb) {
       document.documentElement.classList.add('agf-full'); }
     else { if(prev!==null){ if(prev) f.setAttribute('style',prev); else f.removeAttribute('style'); prev=null; } document.documentElement.classList.remove('agf-full'); }
   });
+})();
+</script>
+<script id="entra-siempre-1231">
+/* ENTRA-SIEMPRE-1231 (Noé 31 dic 11:36 «puede afectar a todo lo que se despliega cuando ingresa uno con el nip… avisos, llamadas de atención,
+   la manita» y 11:47 «que se muestren todos los avisos y lo de la manita… todo lo que se hace cuando entras con el nip y que se recarga también
+   la app que se asegure que está con datos actualizados»):
+   - Mientras está adentro guardo su NIP en la sesión de esta pestaña (aft_dentro). Si la página se recarga por lo que sea, entrada-1229 vuelve
+     a entrar sola con ese NIP: es la MISMA entrada que escribir el NIP (avisos, llamadas de atención, manita, registro de acceso, datos frescos).
+   - «Salir» borra eso y marca aft_salio: después de salir siempre pide el NIP.
+   - Si regresa a la app después de 30 min o más fuera, la recargo para que sea una entrada nueva. Nunca mientras escribe ni con una ventana
+     abierta (lo intento cada 3 s durante 2 min; si sigue ocupada, espero al siguiente regreso). */
+(function () {
+  var MIN = 30;
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
+  function cur() { try { return (typeof currentAlumno !== 'undefined' && currentAlumno) ? String(currentAlumno) : ''; } catch (e) { return ''; } }
+  if (typeof doLogout === 'function') { var _o = doLogout; doLogout = function () { var n = cur(); ss('aft_dentro', null); if (n) ss('aft_salio', n); try { localStorage.removeItem('aft_nip'); } catch (e) {} return _o.apply(this, arguments); }; }
+  setInterval(function () { var n = cur(); if (n && ss('aft_dentro') !== n) { ss('aft_dentro', n); ss('aft_salio', null); try { localStorage.setItem('aft_nip', n); } catch (e) {} } }, 500);   /* aft_nip: el mismo NIP recordado que usa Mi plan y registros */
+  function ocupadoEn(d) {
+    if (!d) return false; var a = d.activeElement, tg = a && a.tagName;
+    if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (a && a.isContentEditable)) return true;
+    try { if (d.querySelector('dialog[open]')) return true; } catch (e) {}
+    return false;
+  }
+  function ocupado() {
+    if (ocupadoEn(document)) return true;
+    try { var f = document.getElementById('mp-frame'); if (f && f.contentDocument && ocupadoEn(f.contentDocument)) return true; } catch (e) {}
+    return false;
+  }
+  var intentando = false;
+  function recarga(k) {
+    if (document.hidden || !cur()) { intentando = false; return; }
+    if (ocupado()) { if (k < 40) { setTimeout(function () { recarga(k + 1); }, 3000); return; } intentando = false; return; }
+    ss('aft_vuelta', String(Date.now())); location.reload();
+  }
+  function regreso() {
+    var t = +(ss('aft_oculto') || 0); ss('aft_oculto', null);
+    if (!t || Date.now() - t < MIN * 60000 || !cur() || intentando) return;
+    intentando = true; setTimeout(function () { recarga(0); }, 300);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { ss('aft_oculto', String(Date.now())); return; } regreso(); });
+  window.addEventListener('pagehide', function () { if (!ss('aft_oculto')) ss('aft_oculto', String(Date.now())); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) regreso(); });
+})();
+</script>
+<script id="mosaico-fuera-1231">
+/* MOSAICO-FUERA-1231 (Noé 31 dic 11:26 y 11:47 «Si»: «aquí no deberían de estar… que se liberara más el espacio para que resaltara el volumen
+   de entrenamiento, mi mapa… ver el detalle de su entrenamiento, los ejercicios que se encuentran en revisión»): en «Entreno» (pestaña Rutina)
+   se esconden los recuadros (¿Por dónde me comunico?, ¿Cómo registro mi entreno?, Mira tu semana pasada, Vacaciones y viajes, Solicitar
+   entrenamiento en casa) para quien tiene «Mi plan y registros», donde ya están. A quien no lo tiene se le dejan. */
+(function () {
+  function aplica() { try {
+    var mos = document.getElementById('f352-mos'); if (!mos) return;
+    var n = (typeof currentAlumno !== 'undefined' && currentAlumno) ? String(currentAlumno) : '';
+    var v = (n && window.__aftMud && String(window.__aftMud) === n) ? 'none' : '';
+    if (mos.style.display !== v) mos.style.display = v;
+  } catch (e) {} }
+  if (typeof f352Pintar === 'function') { var _p = f352Pintar; f352Pintar = function () { var r = _p.apply(this, arguments); aplica(); return r; }; }
+  setInterval(aplica, 700);
 })();
 </script>
 </body>
