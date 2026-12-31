@@ -3235,7 +3235,7 @@ function ftModo(m){
   d.classList.toggle('modo-chq',m==='chq');
   d.classList.toggle('modo-nut',m==='nut');
   ['ent','chq','nut','farma'].forEach(function(k){ var b=document.getElementById('sw-'+k); if(b) b.classList.toggle('on',k===m); });
-  if(m==='farma'){ var f=document.getElementById('farma-frame'); if(!f.getAttribute('src')) f.setAttribute('src','farmacologia.html#nip='+_farmaNip+'&embed=1'); }
+  if(m==='farma'){ var f=document.getElementById('farma-frame'); if(!f.getAttribute('src')) f.setAttribute('src','farmacologia.html#nip='+_farmaNip+'&embed=1'+(typeof aftLangClave==='function'?'&lang='+aftLangClave():'')); }
   if(m==='chq') renderChequeos();
   if(m==='nut') renderNutricion();
 }
@@ -3835,7 +3835,7 @@ function herrAbrir(k){
   var h=_HERR[k]; if(!h) return; _herrK=k;
   var f=h.f, sep=f.indexOf('#')>=0?'&':'#';
   document.getElementById('tool-title').textContent=h.ic+' '+h.t;
-  document.getElementById('tool-frame').setAttribute('src', f+sep+'nip='+(currentAlumno||'')+'&embed=1');
+  document.getElementById('tool-frame').setAttribute('src', f+sep+'nip='+(currentAlumno||'')+'&embed=1'+(typeof aftLangClave==='function'?'&lang='+aftLangClave():''));
   document.getElementById('tool-view').classList.add('on');
 }
 function herrCerrar(){
@@ -13477,7 +13477,7 @@ function r240Hoja(){
         (function intq(){ if (okq || nq++ > 25 || _mpPill !== 'chq'){ window.removeEventListener('message', hq); return; } try{ var fq = document.getElementById('mp-frame'); if (fq && fq.contentWindow) fq.contentWindow.postMessage({ft: 'ir', v: 'chq', tab: window.__chqTab || null}, '*'); }catch(e){} setTimeout(intq, 400); })(); }
       ['modo-farma','modo-chq','modo-nut'].forEach(function(c){ d.classList.remove(c); });
       var f = document.getElementById('mp-frame');
-      var want = 'mi-plan.html?nip=' + encodeURIComponent(_mpNip) + '&embed=1';
+      var want = 'mi-plan.html?nip=' + encodeURIComponent(_mpNip) + '&embed=1' + (typeof aftLangClave === 'function' ? '&lang=' + aftLangClave() : '');
       if (f.getAttribute('src') !== want) f.setAttribute('src', want); else mpPill();
       return;
     }
@@ -15092,6 +15092,24 @@ function cmpfPinta(d, cb) {
   }
   var visto = null;
   setInterval(function () { var n = cur(); if (n !== visto) { visto = n; V = {nip: null, ej: null}; pinta(); if (n) setTimeout(function () { cargar(n, 0); }, 2500); } else { var c = document.getElementById('prog-aft'); if (mud() && V.ej && (!c || c.style.display === 'none')) pinta(); quita(); } }, 900);
+})();
+</script>
+<script id="lang-app-1231">
+/* LANG-APP-1231 (Noé 31 dic: «toda la app debe de estar en el idioma que seleccionen»): el idioma que el alumno elige con el globo
+   (currentLang / fittrack_lang, español de usted si su trato es usted) se pasa a TODAS las pantallas que se abren dentro de la app
+   (registros, herramientas, farmacología) con &lang=<clave>, y al cambiarlo se vuelven a abrir en el idioma nuevo. */
+function aftLangClave(){ var L = (typeof currentLang === 'string' && currentLang) || 'es'; try{ if (L === 'es' && typeof f1Us === 'function' && f1Us()) L = 'es_usted'; }catch(e){} return L; }
+(function(){
+  function conLang(src, L){ if (!src) return src; if (/([?&#])lang=[^&#]*/.test(src)) return src.replace(/([?&#])lang=[^&#]*/, '$1lang=' + L); return src + (src.indexOf('?') >= 0 || src.indexOf('#') >= 0 ? '&' : '?') + 'lang=' + L; }
+  function refrescar(){ var L = aftLangClave(); ['mp-frame','tool-frame','farma-frame'].forEach(function(id){ var f = document.getElementById(id); if (!f) return; var s = f.getAttribute('src'); if (!s) return; var n = conLang(s, L); if (n !== s) f.setAttribute('src', n); }); }
+  try{ var _ol = onLangChange; onLangChange = function(){ var r = _ol.apply(this, arguments); try{ refrescar(); }catch(e){} return r; }; }catch(e){}
+  window.aftLangRefrescar = refrescar;
+  /* sin idioma elegido en este celular (ni confirmado, ni el que fijó Noé): se usa el de su ficha de ArtFitTrack (aft/alumnos/<nip>/idioma) */
+  function idiomaFicha(nip){ try{ if (!nip || typeof db === 'undefined' || (typeof _r278Elegido === 'function' && _r278Elegido())) return;
+    db.ref('aft/alumnos/' + nip + '/idioma').once('value').then(function(s){ var v = String((s && s.val()) || '').toLowerCase().replace('-', '_');
+      if (currentAlumno !== nip || (typeof _r278Elegido === 'function' && _r278Elegido())) return;
+      if (v && v !== 'es' && LANGS[v] && v !== currentLang && typeof _r278Aplicar === 'function') _r278Aplicar(v); }).catch(function(){}); }catch(e){} }
+  try{ var _r278e = r278Entrada; r278Entrada = function(nip){ var r = _r278e.apply(this, arguments); setTimeout(function(){ idiomaFicha(nip); }, 1500); return r; }; }catch(e){}
 })();
 </script>
 </body>

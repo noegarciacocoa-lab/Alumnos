@@ -2693,10 +2693,11 @@ var _aftLangC = {k: null, v: 'es'};
 function aftLang() {
   var a = (window.AFT && AFT.alumno) || {}, p = (window.AFT && AFT.plan) || {}, q = '';
   try { q = location.search; } catch (e) {}
-  var key = q + '|' + a.idioma + '|' + a.trato + '|' + p.idioma + '|' + p.trato;
+  var fl = ''; try { fl = localStorage.getItem('fittrack_lang') || ''; } catch (e) {} /* LANG-APP-1231: el idioma del globo manda */
+  var key = q + '|' + a.idioma + '|' + a.trato + '|' + p.idioma + '|' + p.trato + '|' + fl;
   if (_aftLangC.k === key) return _aftLangC.v;
   var forz = null; try { var u = new URLSearchParams(q); forz = u.get('lang') || u.get('chqlang'); } catch (e) {}
-  var v = forz || (typeof aftBibClave === 'function' ? aftBibClave(a.idioma || p.idioma, a.trato || p.trato) : 'es');
+  var v = forz || (typeof aftBibClave === 'function' ? aftBibClave(fl || a.idioma || p.idioma, a.trato || p.trato) : 'es');
   if (v !== 'es' && !AFT_TX[v]) v = 'es';
   _aftLangC = {k: key, v: v}; return v;
 }
