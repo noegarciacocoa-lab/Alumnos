@@ -14709,5 +14709,38 @@ function cmpfPinta(d, cb) {
   } catch (e) { try { console.warn('AVISO-VISUAL-1230 chips', e); } catch (_) {} }
 })();
 </script>
+<script id="mis-chq-1231">
+/* MIS-CHEQUEOS-1231 (Noé 31 dic 00:51 «Si»): para los alumnos de ArtFitTrack, en «Mis reportes» la barra de abajo es la de la sección
+   (📤 Enviar chequeo · 📋 Mis reportes · 📈 Mi progreso, igual que en Mi plan) y las pestañas del chequeo van ARRIBA (Resultados y mensaje ·
+   Reporte del periodo · Otros chequeos, con sus pasos 1 y 2). «Evolución» se juntó con «Mi progreso»: Mi plan la pide (pideEvo) y aquí se
+   arma con la misma gráfica de siempre (e1cEvoHtml). Reemplaza las 3 pestañas de arriba de TABS-CHQ-1221. */
+(function(){
+  function aft(){ try{ return !!(window.__aftMud && typeof currentAlumno !== 'undefined' && currentAlumno === window.__aftMud); }catch(e){ return false; } }
+  var css = document.createElement('style');
+  css.textContent = '.mchq-top{display:flex;gap:6px;margin:0 0 12px}.mchq-top button{flex:1;position:relative;font:inherit;font-size:12.5px;font-weight:700;padding:9px 4px;border-radius:10px;background:#fff;color:#4A5A63;border:1px solid #D5E1E6;cursor:pointer;min-height:42px;line-height:1.2}.mchq-top button.on{background:#26307A;color:#fff;border-color:#26307A}.mchq-top .n{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#5B6BE0;color:#fff;font-size:10px;line-height:16px;margin-left:3px;font-style:normal}.mchq-top button.on .n{background:#fff;color:#26307A}.mchq-top .dot{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#D93025}';
+  document.head.appendChild(css);
+  window.mchqIr = function(k){ if (k === 'reportes') return; window.__chqTab = k; try{ ftModo('chq'); }catch(e){} setTimeout(function(){ window.__chqTab = null; }, 12000); };
+  function arriba(tabs, on){
+    var v = document.getElementById('chq-view'); if (!v) return; var c = v.firstElementChild || v;
+    [].slice.call(c.querySelectorAll('.chq-subt-m:not(.mchq-top)')).forEach(function(x){ x.remove(); });
+    var b = c.querySelector('.mchq-top'); if (!tabs.length){ if (b) b.remove(); return; }
+    if (!b){ b = document.createElement('div'); b.className = 'chq-subt-m mchq-top'; b.setAttribute('role', 'tablist'); c.insertBefore(b, c.firstChild); }
+    var h = tabs.map(function(x){ return '<button type="button" role="tab" class="' + (x[0] === on ? 'on' : '') + '" aria-selected="' + (x[0] === on) + '" onclick="e1cIr(\'' + x[0] + '\')">' + x[1] + ' ' + x[2] + (x[5] ? '<i class="n">' + x[5] + '</i>' : '') + (x[3] ? '<i class="dot" aria-hidden="true"></i>' : '') + '</button>'; }).join('');
+    if (b.innerHTML !== h) b.innerHTML = h;
+  }
+  try{ var _t = e1cTabs; e1cTabs = function(sel, items){ var T = _t.apply(this, arguments); return aft() ? T.filter(function(x){ return x[0] !== 'evo'; }) : T; }; }catch(e){}
+  try{ var _b = e1Barra; e1Barra = function(id, tabs, on, fn){
+    if (id !== 'e1c-nav' || !aft()) return _b.apply(this, arguments);
+    arriba(tabs || [], on);
+    return _b.call(this, id, [['enviar', '📤', 'Enviar chequeo', false], ['reportes', '📋', 'Mis reportes', false], ['progreso', '📈', 'Mi progreso', false]], 'reportes', 'mchqIr'); }; }catch(e){}
+  window.addEventListener('message', function(ev){ var d = ev.data || {}; if (d.ft !== 'pideEvo') return; var html = '';
+    try{ var it = _chqItems(); if (it && it.length && e1cEvoVis(it)) html = e1cEvoHtml(it); }catch(e){}
+    /* los estilos de la gráfica viven aquí: se mandan los que usan sus clases */
+    var cssT = ''; try{ var cl = {}; (html.match(/class="([^"]+)"/g) || []).forEach(function(m){ m.slice(7, -1).split(/\s+/).forEach(function(c){ if (c) cl[c] = 1; }); });
+      var ks = Object.keys(cl); [].slice.call(document.styleSheets).forEach(function(sh){ var R; try{ R = sh.cssRules; }catch(e){ return; } [].slice.call(R || []).forEach(function(r){ var st = r.selectorText || ''; if (st && ks.some(function(c){ return st.indexOf('.' + c) >= 0; })) cssT += r.cssText + '\n'; }); }); }catch(e){}
+    try{ ev.source.postMessage({ft: 'evo', html: html, css: cssT.slice(0, 60000)}, '*'); }catch(e){} });
+})();
+</script>
+
 </body>
 </html>

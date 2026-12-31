@@ -6574,8 +6574,405 @@ function movPint(){document.getElementById('solT').textContent='↔️ Mover mi 
    if(v)a+=`<div class="aviso">✈️ <b>De viaje</b>${v.estado==='cargada'?' · solicitud cargada':' · ⏳ en preparación'}</div>`;
    else if(cs)a+=`<div class="aviso">${enCasaPlan()?'🏋️ <b>En el gimnasio</b>':'🏠 <b>En casa</b>'}${cs.estado==='cargada'?' · solicitud cargada':' · ⏳ en preparación'}</div>`; /* SOL-MARCA-1220 */
    if(esAG())return h+a;
-   if(d.r!=null&&d.cu!=='pas'&&!(st['dia'+k]||{}).ini&&!casaDe(k)&&!v&&svc()!=='die')a+=`<div class="solday"><button type="button" class="ef sm" data-scasa="${k}">${enCasaPlan()?'🏋️ Este día en el gimnasio':'🏠 Este día en casa'}</button><button type="button" class="ef sm" data-mov="${k}">↔️ Mover a otro día</button></div>`;
+   if(!agfDisp()&&/* AGENDA-FLEX-1231: con la agenda flexible estos 2 botones ya no van (el botón está arriba, en la Agenda) */d.r!=null&&d.cu!=='pas'&&!(st['dia'+k]||{}).ini&&!casaDe(k)&&!v&&svc()!=='die')a+=`<div class="solday"><button type="button" class="ef sm" data-scasa="${k}">${enCasaPlan()?'🏋️ Este día en el gimnasio':'🏠 Este día en casa'}</button><button type="button" class="ef sm" data-mov="${k}">↔️ Mover a otro día</button></div>`;
    return h+a}}
+/* ===== AGENDA-FLEX-1231 (Noé 31 dic 00:51 «Si»; demo aprobada 30 dic): «Reorganiza tu semana» =====
+   Reemplaza «🏠 Este día en casa» y «↔️ Mover a otro día». Hoja con 3 pestañas: 🧩 Tablero (tocar y tocar; si el día destino ya tiene
+   entrenamiento se intercambian), ⚡ Asistente (recorrer, intercambiar, pasar a un día libre, «mover también su cardio») y 🏠 En casa /
+   🏋️ En gimnasio (abre la solicitud de siempre con los días elegidos). Reglas: solo esta semana (lun–dom), días pasados y empezados
+   bloqueados, máx. 1 entrenamiento y 1 cardio por día, sin límite de movimientos, regla de descanso (mujer: tren superior e inferior
+   intercalados; hombre: sin repetir grupos musculares en días seguidos, también dom→lun) que SOLO bloquea lo que crea el movimiento,
+   aviso de festivo, antes→después y motivo obligatorio («Otro» pide escribirlo). Guarda en aft/agenda con aftMoverAgenda (motivo:'mover',
+   tipoMovimiento:'reorganiza', adelantoMotivo, movidoDe/movidoA, cardioMovidoA): cumplimiento, faltas, Pinocho, batería y Coach leen
+   de ahí. Gestión Integral y reto (autogestión, prediseñados y solo dieta no tienen agenda). */
+var AGF = null;
+var AGF_FEST = {'2026-12-25': 'Navidad', '2027-01-01': 'Año Nuevo', '2027-02-01': 'Día de la Constitución', '2027-03-15': 'Natalicio de Benito Juárez', '2027-05-01': 'Día del Trabajo', '2027-09-16': 'Día de la Independencia', '2027-11-15': 'Revolución Mexicana', '2027-12-25': 'Navidad'};
+var AGF_MOT = ['🏢 Trabajo', '✈️ Viaje', '🤒 Salud', '👨‍👩‍👧 Familia', '😴 Cansancio o sueño', '🎉 Festivo', '✏️ Otro'];
+var AGF_G = {pecho: /pecho|pector|tren superior/, espalda: /espalda|dorsal|tren superior/, hombro: /hombro|deltoid|tren superior/, biceps: /biceps|brazo|tren superior/, triceps: /triceps|brazo|tren superior/,
+  cuadriceps: /cuadricep|pierna|tren inferior/, femoral: /femoral|isquio|pierna|tren inferior/, gluteo: /glute|pierna|tren inferior/, pantorrilla: /pantorrill|gemel|pierna/};
+var AGF_INF = ['cuadriceps', 'femoral', 'gluteo', 'pantorrilla'], AGF_SUP = ['pecho', 'espalda', 'hombro', 'biceps', 'triceps'];
+var AGF_NOM = {pecho: 'pecho', espalda: 'espalda', hombro: 'hombro', biceps: 'bíceps', triceps: 'tríceps', cuadriceps: 'cuádriceps', femoral: 'femoral', gluteo: 'glúteo', pantorrilla: 'pantorrilla'};
+function agfN(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function agfDisp() { try { return !!(window.AFT && AFT.listo) && !AFT.soloChequeo && !esAG() && svc() !== 'die'; } catch (e) { return false; } }
+function agfLunes() { var w = DIAS[HOY].dt.getDay(); return HOY - ((w + 6) % 7); }
+function agfSemana() { var l = agfLunes(); return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return l + i; }); }
+function agfFecha(k) { return DIAS[k] ? (DIAS[k].fecha || fISO(k)) : null; }
+function agfCorto(k) { var d = DIAS[k]; if (!d) return ''; return DL[d.dt.getDay()] + ' ' + d.dt.getDate(); }
+function agfRutN(r) { var R = r != null ? RUT[r] : null; return R ? String(R.n || '').split('|')[0].trim() : ''; }
+function agfAbrev(r) { var n = agfRutN(r); return n.replace(/^#\s*(\d+)\s+tren\s+(inferior|superior)\b.*$/i, function (m, a, b) { return '#' + a + ' Tren ' + b.toLowerCase(); }); }
+function agfCarPlan(k) { var a = (AFT.agenda || {})[agfFecha(k)] || {}; return (a.plan && AFT.planes && AFT.planes[a.plan]) || AFT.plan || {}; }
+function agfCarInfo(k, c) { var P = agfCarPlan(k), x = ((P.cardios || {})[c]) || (((AFT.plan || {}).cardios || {})[c]) || {}; var mt = x.meta && typeof x.meta === 'object' ? x.meta : {}, mn = +(mt.min || x.min || x.minutos || 0); return {n: String(x.n || x.nombre || 'Cardio'), conPesas: x.tipo === 'conPesas' || /conpesas/i.test(c), min: mn > 0 ? Math.round(mn) : 0}; }
+function agfCarHecho(k, c) { var R = ((AFT.registros || {})[agfFecha(k)] || {}).cardio || {}, x = R[c]; return !!(x && typeof x === 'object' && x.hecho); }
+function agfGrupos(r) {   /* primero el nombre de la rutina (la intención del coach); si no dice grupos, sus «(principal)» de la descripción; si tampoco, el músculo principal de cada ejercicio */
+  var R = r != null ? RUT[r] : null; if (!R) return null;
+  var lee = function (t) { var g = {}; t = agfN(t); Object.keys(AGF_G).forEach(function (k) { if (AGF_G[k].test(t)) g[k] = 1; }); if (/full ?body|cuerpo completo/.test(t)) AGF_INF.concat(AGF_SUP).forEach(function (k) { g[k] = 1; }); return g; };
+  var g = lee(String(R.n || '').split('|')[0]); if (Object.keys(g).length) return g;
+  var pr = [], re = /•\s*([^\n(]+?)\s*\(principal\)/g, m; while ((m = re.exec(String(R.d || '')))) pr.push(m[1]); g = lee(pr.join(' ')); if (Object.keys(g).length) return g;
+  var mu = []; (Array.isArray(R.e) ? R.e : Object.values(R.e || {})).forEach(function (x) { if (x && Array.isArray(x.musc) && x.musc[0]) mu.push(x.musc[0]); });
+  return lee(mu.join(' '));
+}
+function agfChoca(ra, rb) {
+  if (ra == null || rb == null) return null; var A = agfGrupos(ra), B = agfGrupos(rb); if (!A || !B) return null;
+  if (sexoM()) { var inf = function (G) { return AGF_INF.some(function (k) { return G[k]; }); }, sup = function (G) { return AGF_SUP.some(function (k) { return G[k]; }); };
+    if (inf(A) && inf(B)) return 'tren inferior'; if (sup(A) && sup(B)) return 'tren superior'; return null; }
+  var sh = Object.keys(A).filter(function (k) { return B[k]; }).map(function (k) { return AGF_NOM[k]; });
+  if (!sh.length) return null; return sh.length > 1 ? sh.slice(0, -1).join(', ') + ' y ' + sh[sh.length - 1] : sh[0];
+}
+function agfClon(D) { return D.map(function (d) { return {k: d.k, f: d.f, p: d.p, pid: d.pid, c: d.c.map(function (x) { return {cid: x.cid, uid: x.uid, k0: x.k0}; }), lock: d.lock, lockC: d.lockC, fest: d.fest}; }); }
+function agfBase() {   /* cada entrenamiento y cada cardio lleva su id de origen (pid/uid): la misma rutina o el mismo cardio pueden repetirse en la semana */
+  return agfSemana().map(function (k) {
+    var d = DIAS[k], f = agfFecha(k), a = (AFT.agenda || {})[f] || {};
+    if (!d || !f) return {k: k, f: f, p: null, pid: null, c: [], lock: true, lockC: true, fest: ''};
+    var pend = false; try { var cs = casaDe(k), vj = viajeDe(k); pend = !!((cs && cs.estado !== 'cargada') || (vj && vj.estado !== 'cargada')); } catch (e) {}
+    var emp = !!((st['dia' + k] || {}).ini), pas = k < HOY, c = (Array.isArray(a.cardio) ? a.cardio : []).map(function (cid, i) { return {cid: cid, uid: 'C' + k + '_' + i, k0: k}; });
+    return {k: k, f: f, p: d.r != null ? d.r : null, pid: d.r != null ? 'P' + k : null, c: c, lock: pas || emp || pend, lockC: pas || pend || c.some(function (x) { return agfCarHecho(k, x.cid); }), fest: AGF_FEST[f] || ''};
+  });
+}
+function agfVecinos() { var l = agfLunes(); var p = DIAS[l - 1], n = DIAS[l + 7]; return {antes: p ? p.r : null, despues: n ? n.r : null}; }
+function agfPares(D) {
+  var V = agfVecinos(), L = [{p: V.antes, k: agfLunes() - 1}].concat(D).concat([{p: V.despues, k: agfLunes() + 7}]), out = [];
+  for (var i = 0; i + 1 < L.length; i++) { var a = L[i], b = L[i + 1]; if (a.p == null || b.p == null) continue; var w = agfChoca(a.p, b.p); if (w) out.push({i: a.k, j: b.k, key: a.p + '>' + b.p, w: w}); }
+  return out;
+}
+function agfNuevos(D) { var B = {}; agfPares(AGF.base).forEach(function (x) { B[x.key] = 1; }); return agfPares(D).filter(function (x) { return !B[x.key]; }); }
+function agfPorque(x) { return sexoM() ? 'Quedarían 2 días seguidos de <b>' + esc(x.w) + '</b> (' + esc(agfCorto(x.i)) + ' y ' + esc(agfCorto(x.j)) + ').' : 'Quedarían 2 días seguidos trabajando <b>' + esc(x.w) + '</b> (' + esc(agfCorto(x.i)) + ' y ' + esc(agfCorto(x.j)) + ').'; }
+function agfIdx(D, k) { for (var i = 0; i < D.length; i++) if (D[i].k === k) return i; return -1; }
+/* mover/intercambiar el entrenamiento de k1 a k2 (con su cardio de después de pesas si conCar) → nuevo arreglo o {err} */
+function agfMoverP(D0, k1, k2, conCar) {
+  var D = agfClon(D0), a = D[agfIdx(D, k1)], b = D[agfIdx(D, k2)]; if (!a || !b || a === b) return {err: 'Elige otro día.'};
+  if (a.lock || b.lock) return {err: 'Ese día ya no se puede cambiar.'}; if (a.p == null) return {err: 'Ese día no tiene entrenamiento.'};
+  var pa = a.p, ia = a.pid; a.p = b.p; a.pid = b.pid; b.p = pa; b.pid = ia;
+  if (conCar) { var es = function (x) { return agfCarInfo(x.k0, x.cid).conPesas; }, ca = a.c.filter(es), cb = b.c.filter(es);
+    if ((ca.length || cb.length) && !a.lockC && !b.lockC) { var na = a.c.length, nb = b.c.length;
+      a.c = a.c.filter(function (x) { return ca.indexOf(x) < 0; }).concat(cb); b.c = b.c.filter(function (x) { return cb.indexOf(x) < 0; }).concat(ca);
+      if ((a.c.length > 1 && a.c.length > na) || (b.c.length > 1 && b.c.length > nb)) return {err: 'Ese día ya tiene cardio: muévelo primero.'}; } }
+  return {D: D};
+}
+function agfMoverC(D0, k1, uid, k2) {
+  var D = agfClon(D0), a = D[agfIdx(D, k1)], b = D[agfIdx(D, k2)]; if (!a || !b || a === b) return {err: 'Elige otro día.'};
+  if (a.lockC || b.lockC || (b.k < HOY)) return {err: 'Ese día ya no se puede cambiar.'};
+  var x = a.c.filter(function (y) { return y.uid === uid; })[0]; if (!x) return {err: 'Elige otro cardio.'};
+  if (b.c.length >= 2) return {err: 'Ese día ya tiene su cardio.'};
+  a.c = a.c.filter(function (y) { return y.uid !== uid; }); if (b.c.length === 1) { a.c.push(b.c[0]); b.c = [x]; } else b.c.push(x);
+  return {D: D};
+}
+function agfRecorrer(D0, k, conCar) {
+  var D = agfClon(D0), i = agfIdx(D, k); if (i < 0 || D[i].p == null || D[i].lock) return {err: 'Ese día no tiene entrenamiento para recorrer.'};
+  var j = -1; for (var x = i + 1; x < D.length; x++) { if (D[x].lock) return {err: 'Hay un día ya registrado en medio.'}; if (D[x].p == null) { j = x; break; } }
+  if (j < 0) return {err: 'Ya no tienes días libres después de este día.'};
+  for (var y = j; y > i; y--) { var r = agfMoverP(D, D[y - 1].k, D[y].k, conCar); if (r.err) return r; D = r.D; }
+  return {D: D, hasta: D[j].k};
+}
+function agfCambios(D) {
+  var out = [], dd = function (pred) { for (var i = 0; i < D.length; i++) if (pred(D[i])) return D[i]; return null; };
+  AGF.base.forEach(function (b) {
+    if (b.pid) { var n = dd(function (d) { return d.pid === b.pid; }); if (n && n.k !== b.k) out.push({t: 'p', r: b.p, de: b.k, a: n.k}); }
+    b.c.forEach(function (x) { var n = dd(function (d) { return d.c.some(function (y) { return y.uid === x.uid; }); }); if (n && n.k !== b.k) out.push({t: 'c', c: x.cid, de: b.k, a: n.k}); });
+  });
+  return out;
+}
+function agfCambioTxt(x) { return x.t === 'p' ? '🏋️ ' + agfAbrev(x.r) + ': ' + agfCorto(x.de) + ' → ' + agfCorto(x.a) : '🏃 ' + agfCarInfo(x.de, x.c).n.split(',')[0] + ': ' + agfCorto(x.de) + ' → ' + agfCorto(x.a); }
+function agfNuevoTag() {
+  var nip = AFT.nip; try { if (localStorage.getItem('agf_usado_' + nip)) return false; var v = localStorage.getItem('agf_visto_' + nip); if (!v) { v = String(Date.now()); localStorage.setItem('agf_visto_' + nip, v); } return Date.now() - (+v) < 14 * 864e5; } catch (e) { return false; }
+}
+/* ---- interfaz AGENDA-FLEX-1231, igual que la demo aprobada (Noé 31 dic 08:29: «el botón… me gustó dónde lo pusiste en el demo, se supone
+   que para eso habíamos hecho el demo»): botón grande turquesa debajo de la tira de días de la Agenda (NUEVO en la esquina, flecha en
+   círculo, se hunde), aviso de las 8 p. m. «¿No alcanzaste a entrenar hoy?», tablero con columnas de pesas y cardio que se arrastran con el
+   dedo o con tocar-tocar, «⛔ Aquí no» en el mismo día, tablita Antes/Después, «Guardar mi semana», mensaje al guardar y «↔️ Viene del…». */
+var AGF_MOT = ['💼 Trabajo', '😴 Cansancio o sueño', '🩺 Salud', '👨‍👩‍👧 Familia', '✈️ Viaje', '✏️ Otro'];
+var AGF_CSS = '.agf .agf-lfest{border:1px solid #C9B3F0;background:#F6F1FF;border-radius:14px;padding:10px;margin:0 0 8px;font-size:13px;color:#1d2a33}.agf .agf-lfest button{display:block;margin-top:8px;border:1px solid #d6e4e8;background:#fff;border-radius:12px;min-height:40px;padding:0 12px;font:700 13px "DM Sans",sans-serif;color:#1d2a33;cursor:pointer}.agf .agf-lrow{display:flex;gap:8px;align-items:stretch;border:1px solid #d6e4e8;border-radius:14px;padding:8px;margin:6px 0;background:#fff;cursor:pointer;color:#1d2a33}.agf .agf-lrow.lock{opacity:.55;cursor:default;background:repeating-linear-gradient(135deg,transparent 0 8px,#00000008 8px 16px)}.agf .agf-lrow.dest{border:2px dashed #0A8FA8;background:#EEF8FA}.agf .agf-lrow.no{border:2px dashed #f3b9bb;background:#fdf1f1}.agf .agf-lrow.cambio{border-color:#E8590C}.agf .agf-lrow.over{background:#d8f2f8;border:2px solid #0A8FA8}.agf .agf-ldn{width:62px;flex:0 0 62px;font:800 13px "DM Sans",sans-serif;display:flex;flex-direction:column;justify-content:center}.agf .agf-ldn small{font-weight:600;font-size:10.5px;color:#6b7c86}.agf .agf-lcont{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}.agf .agf-lch{border:1px solid #9CC2D0;background:#F1FAFC;color:#1d2a33;border-radius:10px;padding:6px 8px;font:700 12.5px "DM Sans",sans-serif;cursor:grab;max-width:100%;text-align:left;min-height:34px;touch-action:none;user-select:none;-webkit-user-select:none}.agf .agf-lch.car{border-color:#F0B37E;background:#FFF6EE}.agf .agf-lch.sel{outline:3px solid #E8590C;outline-offset:1px}.agf .agf-lch[disabled]{cursor:default}.agf .agf-lrest{font-size:12px;color:#6b7c86}.agf .agf-lno{flex-basis:100%;font:700 11.5px "DM Sans",sans-serif;color:#b4231b}:root{--agf-teal:#0A8FA8;--agf-teal2:#14B8D4;--agf-tealD:#065666;--agf-tealL:#DCF3F7;--agf-amb:#F2A516;--agf-ink:#1d2a33;--agf-mut:#6b7c86;--agf-bad:#e5484d}'
+  + '.agf-cta{position:relative;display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:12px 0 4px;border:0;border-radius:18px;padding:13px 14px;cursor:pointer;color:#fff;background:linear-gradient(120deg,var(--agf-teal) 0%,var(--agf-teal2) 100%);box-shadow:0 8px 18px -10px rgba(10,143,168,.8);font-family:"DM Sans",sans-serif;transition:transform .08s,box-shadow .08s}'
+  + '.agf-cta::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%);pointer-events:none}.agf-cta:active,.agf-cta.hunde{transform:translateY(2px) scale(.99);box-shadow:0 3px 8px -6px rgba(10,143,168,.9)}'
+  + '.agf-cta .ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none;font-size:20px}.agf-cta b{display:block;font:700 15px "Space Grotesk","DM Sans",sans-serif}.agf-cta small{display:block;font-size:12px;opacity:.92;line-height:1.3}'
+  + '.agf-cta .go{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--agf-teal);display:grid;place-items:center;font:700 20px/1 "DM Sans",sans-serif;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}.agf-cta .new{position:absolute;top:-8px;right:14px;background:var(--agf-amb);color:#fff;font:700 10px "DM Sans",sans-serif;padding:3px 8px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.15)}'
+  + '.agf-nudge{display:flex;gap:10px;align-items:flex-start;background:#fff6e3;border:1px solid #f6d28c;border-radius:16px;padding:11px 12px;margin:10px 0 10px;font-size:13px;color:#5b4410}.agf-nudge b{display:block;font-size:14px;color:#3d2c05}.agf-nudge button{margin-top:7px;border:0;background:var(--agf-amb);color:#fff;font:700 13px "DM Sans",sans-serif;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:36px}'
+  + '.agf .agf-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0 10px;background:#eef4f6;border-radius:14px;padding:4px}.agf .agf-tabs button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--agf-mut);font:700 13px "DM Sans",sans-serif;cursor:pointer;padding:4px}.agf .agf-tabs button[aria-pressed=true]{background:#fff;color:var(--agf-tealD);box-shadow:0 1px 4px rgba(0,0,0,.08)}'
+  + '.agf .agf-hint{font-size:12px;color:var(--agf-mut);margin:2px 0 8px}.agf .agf-pas{font-size:12px;color:#7d8f96;background:#f2f6f7;border-radius:12px;padding:8px 11px;margin-bottom:6px}'
+  + '.agf .agf-brow{display:grid;grid-template-columns:44px minmax(0,1fr);gap:7px;align-items:stretch;border:1px solid #e3edf0;border-radius:14px;padding:7px;margin-bottom:6px;background:#fff;transition:background .15s}.agf .agf-brow.tgt{background:#f1fbfd;border-color:var(--agf-teal2);border-style:dashed;cursor:pointer}.agf .agf-brow.lock{background:#f5f7f8;opacity:.75}.agf .agf-brow.over{background:#e1f6fa;border-color:var(--agf-teal)}.agf .agf-brow.no{background:#fdf1f1;border-color:#f3b9bb;border-style:dashed}'
+  + '.agf .agf-bd{text-align:center;border-radius:10px;background:#f2f7f8;padding:4px 0;display:flex;flex-direction:column;justify-content:center}.agf .agf-bd i{font-style:normal;font-size:10px;color:var(--agf-mut)}.agf .agf-bd b{font:700 16px "Space Grotesk","DM Sans",sans-serif}.agf .agf-bd.hoy{background:#fff4dc}.agf .agf-bd small{font-size:9px;color:#b07805;font-weight:700}'
+  + '.agf .agf-slots{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:5px}.agf .agf-slots .agf-warn,.agf .agf-slots .agf-lockt,.agf .agf-slots .agf-nol{grid-column:1/-1}'
+  + '.agf .agf-chip{display:flex;align-items:center;gap:7px;border-radius:11px;padding:7px 9px;font:600 13px "DM Sans",sans-serif;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;border:1.5px solid transparent;line-height:1.2;min-width:0}.agf .agf-chip>span:last-child{min-width:0;overflow-wrap:break-word;hyphens:auto}.agf .agf-chip small{display:block;font-weight:500;font-size:11px;opacity:.8}.agf .agf-chip.p{background:#e6f4f7;color:#064f5d}.agf .agf-chip.c{background:#fff1dd;color:#6b4300}.agf .agf-chip.sel{border-color:var(--agf-teal);box-shadow:0 0 0 3px rgba(20,184,212,.25)}.agf .agf-chip.lk{cursor:default;opacity:.85}'
+  + '.agf .agf-empty{font-size:12px;color:#9aabb2;border:1.5px dashed #dbe6e9;border-radius:11px;padding:7px 9px}.agf .agf-nol{font-size:11.5px;color:#9b1c22}.agf .agf-lockt{font-size:11px;color:#8a9aa1}.agf .agf-warn{font-size:11.5px;color:#8a5a00;background:#fff6e3;border-radius:9px;padding:6px 8px;line-height:1.35}.agf .agf-warn button{border:0;background:#fff;border-radius:8px;padding:3px 8px;font:700 11px "DM Sans",sans-serif;margin-left:4px;cursor:pointer;color:var(--agf-tealD)}'
+  + '.agf-ghost{position:fixed;z-index:2147483000;pointer-events:none;transform:translate(-50%,-60%) rotate(-2deg);box-shadow:0 10px 20px rgba(0,0,0,.2);display:flex;align-items:center;gap:7px;border-radius:11px;padding:7px 9px;font:600 13px "DM Sans",sans-serif;background:#e6f4f7;color:#064f5d}.agf-ghost.car{background:#FFF6EE;color:#6b4300}'
+  + '.agf .agf-res{border-top:1px dashed #dbe6e9;margin-top:10px;padding-top:10px}.agf .agf-srow{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-bottom:6px}.agf .agf-lnk{border:0;background:none;color:var(--agf-tealD);font:600 12px "DM Sans",sans-serif;cursor:pointer;padding:6px 4px}'
+  + '.agf .agf-cmp{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));gap:3px;font-size:10px;align-items:center;margin-bottom:8px}.agf .agf-cmp .l{font-weight:700;color:var(--agf-mut)}.agf .agf-cmp .c{border-radius:7px;background:#f1f5f6;text-align:center;padding:3px 0;line-height:1.15;min-height:30px;display:flex;flex-direction:column;justify-content:center;color:var(--agf-ink)}.agf .agf-cmp .c.hd{background:none;font-weight:700;color:var(--agf-mut);min-height:0}.agf .agf-cmp .c.chg{background:var(--agf-tealL);outline:1.5px solid var(--agf-teal2)}.agf .agf-cmp .c.pa{opacity:.55}'
+  + '.agf .agf-chgl{font-size:12px;color:var(--agf-ink);margin:0 0 8px;line-height:1.4}.agf .agf-sq{font:700 14px "DM Sans",sans-serif;margin:10px 0 6px;color:var(--agf-ink)}.agf .agf-mot{display:flex;flex-wrap:wrap;gap:6px}.agf .agf-mot button{border:1px solid #d6e4e8;background:#fff;border-radius:999px;padding:6px 11px;font:600 12.5px "DM Sans",sans-serif;cursor:pointer;color:var(--agf-ink);min-height:34px}.agf .agf-mot button[aria-pressed=true]{background:var(--agf-tealD);border-color:var(--agf-tealD);color:#fff}'
+  + '.agf input.agf-otro{width:100%;box-sizing:border-box;margin-top:7px;border:1.5px solid #d6e4e8;border-radius:12px;padding:9px 11px;font:16px "DM Sans",sans-serif;color:var(--agf-ink);background:#fff}.agf .agf-save{width:100%;margin-top:9px;border:0;border-radius:14px;padding:12px;font:700 15px "DM Sans",sans-serif;color:#fff;background:linear-gradient(120deg,var(--agf-tealD),var(--agf-teal));cursor:pointer;min-height:46px}.agf .agf-save:disabled{background:#b9c9ce;cursor:not-allowed}'
+  + '.agf .agf-blk{border:1px solid #E4A5A0;background:#FDF1F0;border-radius:14px;padding:10px;margin:8px 0;font-size:13px}.agf .agf-err{color:#B4231B;font-weight:700;font-size:13px;margin:6px 0}.agf .agf-chk{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0}.agf .agf-chips{display:flex;flex-wrap:wrap;gap:6px}.agf .agf-chips button{border:1px solid #d6e4e8;border-radius:999px;background:#fff;color:var(--agf-ink);padding:7px 11px;font:700 12.5px "DM Sans",sans-serif;cursor:pointer}.agf .agf-chips button[aria-pressed=true]{background:var(--agf-tealD);color:#fff;border-color:var(--agf-tealD)}'
+  + '.agf .agf-op{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1px solid #e3edf0;border-radius:14px;background:#fff;padding:10px;margin:6px 0;font:inherit;color:var(--agf-ink);cursor:pointer}.agf .agf-op[aria-pressed=true]{border:2px solid var(--agf-teal);background:#f1fbfd}.agf .agf-op[disabled]{opacity:.5;cursor:default}.agf .agf-op small{display:block;color:var(--agf-mut);font-size:12px;margin-top:2px}.agf .agf-op .no{color:#B4231B}.agf .agf-dia{display:flex;gap:8px;align-items:center;border:1px solid #e3edf0;border-radius:14px;padding:8px;margin:6px 0;background:#fff}.agf .fin{width:100%}'
+  + '.agf-toast{position:fixed;left:12px;right:12px;bottom:86px;background:#0f3b45;color:#fff;border-radius:14px;padding:11px 13px;font:13px/1.4 "DM Sans",sans-serif;z-index:2147482000;box-shadow:0 10px 24px rgba(0,0,0,.25)}';
+function agfCss() { if (!document.getElementById('agf-css')) { var c = document.createElement('style'); c.id = 'agf-css'; c.textContent = AGF_CSS; document.head.appendChild(c); } }
+function agfBoton() {
+  if (!agfDisp()) return ''; agfCss();
+  return '<button type="button" class="agf-cta" data-agfabre="">' + (agfNuevoTag() ? '<span class="new">NUEVO</span>' : '') + '<span class="ic" aria-hidden="true">🗓️</span><span><b>Reorganiza tu semana</b><small>Mueve tus entrenamientos y cardios, o pide entrenar ' + (enCasaPlan() ? 'en el gimnasio' : 'en casa') + '</small></span><span class="go" aria-hidden="true">›</span></button>';
+}
+/* a las 8 p. m., si hoy tiene entrenamiento y no lo ha empezado */
+function agfNudge() {
+  try { if (!agfDisp() || new Date().getHours() < 20) return ''; var d = DIAS[HOY]; if (!d || d.r == null || (st['dia' + HOY] || {}).ini) return '';
+    return '<div class="agf-nudge"><span style="font-size:22px">⏰</span><div><b>¿No alcanzaste a entrenar hoy?</b>Reorganiza tu semana y no cuenta como falta.<br><button type="button" data-agfabre="' + HOY + '" data-agftabini="asi">Reorganizar ahora</button></div></div>'; } catch (e) { return ''; }
+}
+function agfDlg() {
+  var d = document.getElementById('dAgf'); if (d) return d;
+  var cont = document.getElementById('dHist'), html = '<dialog id="dAgf" aria-labelledby="agfT"><div class="hoja agf"><button class="cerrar" type="button" data-agfcierra>Cerrar</button><h2 id="agfT">🗓️ Reorganiza tu semana</h2><div id="agfB"></div><div id="agfP"></div></div></dialog>';
+  if (cont) cont.insertAdjacentHTML('afterend', html); else (document.getElementById('rs') || document.body).insertAdjacentHTML('beforeend', html);   /* dentro de #rs: ahí viven los estilos de las hojas */
+  agfCss(); return document.getElementById('dAgf');
+}
+function agfAbrir(k, tab) {
+  if (!agfDisp()) return; var B = agfBase();
+  AGF = {base: B, cur: agfClon(B), sel: null, tab: tab || 'tab', mot: null, otro: '', err: '', blk: null, hist: [], asi: {dia: null, op: null, otro: null, car: true}, casa: {}};
+  var d0 = B.filter(function (d) { return !d.lock && d.p != null; })[0]; AGF.asi.dia = (k != null && B.some(function (d) { return d.k === k && !d.lock && d.p != null; })) ? k : (d0 ? d0.k : null);
+  if (k != null && B.some(function (d) { return d.k === k && !d.lock && d.p != null; })) AGF.casa[k] = 1;
+  var D = agfDlg(); agfPintar(); if (!D.open) D.showModal();
+}
+function agfLista(L) { return L.length < 2 ? (L[0] || '') : L.slice(0, -1).join(', ') + ' y ' + L[L.length - 1]; }
+function agfPorqueCorto(x) { return sexoM() ? 'quedarían 2 días seguidos de ' + x.w : 'repetirías ' + x.w + ' 2 días seguidos'; }
+function agfChip(d, t, x) {
+  var lk = t === 'p' ? d.lock : d.lockC, mv, tx;
+  if (t === 'p') { mv = d.pid !== 'P' + d.k; var de = mv ? +String(d.pid).slice(1) : null;
+    tx = '<span>🏋️</span><span>' + esc(agfAbrev(d.p)) + (mv ? '<small>era del ' + esc(agfCorto(de).split(' ')[0]) + '</small>' : '') + '</span>'; }
+  else { mv = x.k0 !== d.k; var ci = agfCarInfo(x.k0, x.cid);
+    tx = '<span>🏃</span><span>Cardio<small>' + [ci.min ? ci.min + ' min' : '', ci.conPesas ? 'después de pesas' : 'en otro horario', mv ? 'era del ' + esc(agfCorto(x.k0).split(' ')[0]) : ''].filter(Boolean).join(' · ') + '</small></span>'; }
+  var sel = AGF.sel && AGF.sel.k === d.k && AGF.sel.t === t && (t === 'p' || AGF.sel.c === x.uid);
+  return '<div class="agf-chip ' + t + (lk ? ' lk' : '') + (sel ? ' sel' : '') + '"' + (lk ? '' : ' data-agfsel="' + d.k + '|' + t + (t === 'c' ? '|' + esc(x.uid) : '') + '" role="button" tabindex="0"') + '>' + tx + '</div>';
+}
+/* AGENDA-FLEX-1231 · forma «B + arrastrar» (Noé 31 dic 09:14 y 09:34): la lista compacta de los 7 días; se arrastra o se toca y se toca.
+   Al tomar o tocar un bloque se marcan los días donde sí puede ir (punteado) y el que rompería el descanso en rojo («⛔ Aquí no»). */
+function agfDestinos(D, sel) {
+  var out = {};
+  D.forEach(function (d) {
+    if (d.k === sel.k || d.lock) return; var no = null, ok = true;
+    if (sel.t === 'p') { var r = agfMoverP(D, sel.k, d.k, true); if (r.err) ok = false; else { var n = agfNuevos(r.D); if (n.length) { no = n[0]; ok = false; } } }
+    else { var rc = agfMoverC(D, sel.k, sel.c, d.k); if (rc.err) ok = false; }
+    out[d.k] = no ? {no: no} : (ok ? {ok: true} : {});
+  });
+  return out;
+}
+function agfLChip(d, t, x) {
+  var lk = t === 'p' ? d.lock : d.lockC, tx = t === 'p' ? '🏋️ ' + esc(agfAbrev(d.p)) : '🏃 ' + esc(agfCarInfo(x.k0, x.cid).n.split(',')[0]);
+  var sel = AGF.sel && AGF.sel.k === d.k && AGF.sel.t === t && (t === 'p' || AGF.sel.c === x.uid);
+  return '<button type="button" class="agf-lch' + (t === 'c' ? ' car' : '') + (sel ? ' sel' : '') + '"' + (lk ? ' disabled' : ' data-agfsel="' + d.k + '|' + t + (t === 'c' ? '|' + esc(x.uid) : '') + '"') + '>' + tx + '</button>';
+}
+function agfTablero() {
+  var D = AGF.cur, h = '', cam = {}, dest = AGF.sel ? agfDestinos(D, AGF.sel) : {};
+  agfCambios(D).forEach(function (x) { cam[x.a] = 1; });
+  var fe = D.filter(function (d) { return d.fest && d.k >= HOY && d.p != null && !d.lock; })[0];
+  if (fe) h += '<div class="agf-lfest">🎉 El <b>' + esc(agfCorto(fe.k)) + '</b> es <b>' + esc(fe.fest) + '</b>. Si tu gimnasio cierra, muévelo a otro día o hazlo ' + (enCasaPlan() ? 'en el gimnasio' : 'en casa') + '.<button type="button" data-agffestcasa="' + fe.k + '">' + (enCasaPlan() ? '🏋️ Hacerlo en el gimnasio' : '🏠 Hacerlo en casa') + '</button></div>';
+  h += '<p class="agf-hint">Arrastra un entrenamiento o un cardio al día al que lo quieres pasar, o tócalo y luego toca el día. Al tomarlo se marcan los días donde sí puede ir. Si ese día ya tiene entrenamiento, se intercambian. Los días que ya pasaron o que ya empezaste no se pueden cambiar.</p>';
+  D.forEach(function (d) {
+    var lk = d.lock && d.lockC, ds = dest[d.k] || {}, cls = (lk ? ' lock' : '') + (ds.ok ? ' dest' : '') + (ds.no ? ' no' : '') + (!ds.ok && !ds.no && cam[d.k] ? ' cambio' : '');
+    var sm = d.k === HOY ? 'hoy' : d.k < HOY ? 'pasó' : (d.fest ? '🎉 ' + esc(d.fest) : '');
+    if (d.lock && d.k >= HOY) sm += (sm ? ' · ' : '') + ((st['dia' + d.k] || {}).ini ? 'ya lo empezaste' : 'en preparación');
+    var c = '';
+    if (d.p != null) c += agfLChip(d, 'p');
+    d.c.forEach(function (x) { c += agfLChip(d, 'c', x); });
+    if (d.p == null && !d.c.length) c = '<span class="agf-lrest">🌿 Descanso</span>';
+    if (ds.no) c += '<span class="agf-lno">⛔ Aquí no: ' + esc(agfPorqueCorto(ds.no)) + '</span>';
+    h += '<div class="agf-lrow' + cls + '"' + (lk ? '' : ' data-agfdia="' + d.k + '"') + '><div class="agf-ldn">' + esc(agfCorto(d.k)) + '<small>' + sm + '</small></div><div class="agf-lcont">' + c + '</div></div>';
+  });
+  return h;
+}
+/* al empezar a arrastrar se marcan los días SIN volver a pintar la hoja (si se repinta, el teléfono pierde el dedo) */
+function agfMarca(sel, el) {
+  AGF.sel = sel; if (el) el.classList.add('sel'); var dest = agfDestinos(AGF.cur, sel);
+  [].slice.call(document.querySelectorAll('#dAgf .agf-lrow[data-agfdia]')).forEach(function (r) {
+    var ds = dest[+r.dataset.agfdia]; if (!ds) return; r.classList.remove('cambio');
+    if (ds.no) { r.classList.add('no'); var c = r.querySelector('.agf-lcont'); if (c && !c.querySelector('.agf-lno')) c.insertAdjacentHTML('beforeend', '<span class="agf-lno">⛔ Aquí no: ' + esc(agfPorqueCorto(ds.no)) + '</span>'); }
+    else if (ds.ok) r.classList.add('dest');
+  });
+}
+function agfCelda(d, chg, antes) {
+  var ab = d.p != null ? agfAbrev(d.p).replace(/^#(\d+)\s+Tren\s+(inferior|superior).*/i, function (m, a, b) { return '#' + a + ' ' + (/inf/i.test(b) ? 'Inf' : 'Sup'); }).replace(/ y .*/, '').split(' ').slice(0, 2).join(' ') : '—';
+  return '<div class="c' + (chg ? ' chg' : '') + (d.k < HOY ? ' pa' : '') + '">' + esc(ab) + (d.c.length ? '<span>🏃</span>' : '') + '</div>';
+}
+function agfResumen() {
+  var C = agfCambios(AGF.cur); if (!C.length) return '';
+  var ids = function (x) { return (x.pid || '') + '|' + x.c.map(function (y) { return y.uid; }).join(','); };
+  return '<div class="agf-res"><div class="agf-srow"><b style="font-size:13px">Tu semana: antes → después</b><button type="button" class="agf-lnk" data-agfdeshacer>' + (AGF.tab === 'tab' && AGF.hist.length ? '↩︎ Deshacer' : 'Quitar cambios') + '</button></div>'
+    + '<div class="agf-cmp"><span></span>' + AGF.base.map(function (d) { var dt = DIAS[d.k] ? DIAS[d.k].dt : null; return '<div class="c hd">' + (dt ? esc(DL[dt.getDay()].charAt(0)) + dt.getDate() : '') + '</div>'; }).join('')
+    + '<span class="l">Antes</span>' + AGF.base.map(function (d) { return agfCelda(d, 0, 1); }).join('')
+    + '<span class="l">Después</span>' + AGF.cur.map(function (d, i) { return agfCelda(d, ids(d) !== ids(AGF.base[i])); }).join('') + '</div>'
+    + '<p class="agf-chgl">' + C.map(function (x) { return esc(agfCambioTxt(x)); }).join('<br>') + '</p></div>';
+}
+function agfPie() {
+  if (AGF.tab === 'casa') return '';
+  var C = agfCambios(AGF.cur), n = C.length, need = AGF.mot === '✏️ Otro' && !AGF.otro.trim();
+  if (!n) return '<p class="agf-hint" style="margin:8px 0 0">Aún no hay cambios. ' + (AGF.tab === 'tab' ? 'Mueve un bloque para empezar.' : 'Elige una opción.') + '</p>';
+  return agfResumen() + '<div class="agf-sq">' + n + ' ' + (n === 1 ? 'cambio' : 'cambios') + ' · ¿Por qué reorganizas? <span style="color:var(--agf-bad)">*</span></div><div class="agf-mot">' + AGF_MOT.map(function (m) { return '<button type="button" data-agfmot="' + esc(m) + '" aria-pressed="' + (AGF.mot === m) + '">' + esc(m) + '</button>'; }).join('') + '</div>'
+    + (AGF.mot === '✏️ Otro' ? '<input class="agf-otro" data-agfotro placeholder="Escribe tu motivo (obligatorio)" value="' + esc(AGF.otro) + '">' : '')
+    + (AGF.err ? '<div class="agf-err">' + esc(AGF.err) + '</div>' : '')
+    + '<button type="button" class="agf-save" data-agfguarda' + (!AGF.mot || need ? ' disabled' : '') + '>Guardar mi semana</button>';
+}
+function agfPintar() {
+  var b = document.getElementById('agfB'), p = document.getElementById('agfP'); if (!b || !AGF) return; var h = '';
+  var casaTxt = enCasaPlan() ? '🏋️ En gimnasio' : '🏠 En casa';
+  h += '<div class="agf-tabs" role="tablist">' + [['tab', '🧩 Tablero'], ['asi', '⚡ Asistente'], ['casa', casaTxt]].map(function (t) { return '<button type="button" role="tab" data-agftab="' + t[0] + '" aria-pressed="' + (AGF.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  if (AGF.tab === 'tab') h += agfTablero(); else if (AGF.tab === 'asi') h += agfAsiHTML(); else h += agfCasaHTML();
+  if (AGF.blk) h += '<div class="agf-blk">🚫 <b>Ese cambio no se puede.</b> ' + agfPorque(AGF.blk) + '<br>💤 Tus músculos necesitan descanso para recuperarse y crecer: ' + (sexoM() ? 'tren superior e inferior van intercalados, nunca 2 días seguidos del mismo.' : 'el mismo grupo muscular no se entrena 2 días seguidos.') + '</div>';
+  b.innerHTML = h; if (p) { var y = p.innerHTML; var nh = agfPie(); if (y !== nh) p.innerHTML = nh; }
+  if (AGF.blk) { var bk = b.querySelector('.agf-blk'); if (bk && bk.scrollIntoView) bk.scrollIntoView({block: 'center', behavior: 'smooth'}); }
+}
+function agfToast(t) { agfCss(); var e = document.getElementById('agf-toast'); if (!e) { e = document.createElement('div'); e.id = 'agf-toast'; e.className = 'agf-toast'; e.setAttribute('role', 'status'); document.body.appendChild(e); } e.innerHTML = t; e.hidden = false; clearTimeout(agfToast.t); agfToast.t = setTimeout(function () { e.hidden = true; }, 6500); }
+function agfAsiOps() {
+  var D = AGF.cur, k = AGF.asi.dia, conCar = AGF.asi.car, r = {};
+  if (k == null) return r;
+  var rec = agfRecorrer(D, k, conCar); if (!rec.err) { var n1 = agfNuevos(rec.D); if (n1.length) rec = {err: agfPorque(n1[0]), html: true}; } r.rec = rec;
+  r.int = D.filter(function (d) { return d.k !== k && !d.lock && d.p != null; }).map(function (d) { var x = agfMoverP(D, k, d.k, conCar); if (!x.err) { var n = agfNuevos(x.D); if (n.length) x = {err: agfPorque(n[0]), html: true}; } x.k = d.k; return x; });
+  r.lib = D.filter(function (d) { return d.k !== k && !d.lock && d.p == null; }).map(function (d) { var x = agfMoverP(D, k, d.k, conCar); if (!x.err) { var n = agfNuevos(x.D); if (n.length) x = {err: agfPorque(n[0]), html: true}; } x.k = d.k; return x; });
+  return r;
+}
+function agfAsiHTML() {
+  var D = AGF.cur, dias = D.filter(function (d) { return !d.lock && d.p != null; }), h = '';
+  if (!dias.length) return '<p class="agf-hint">Esta semana ya no tienes entrenamientos que puedas mover.</p>';
+  h += '<div class="agf-sq">¿Qué entrenamiento quieres mover?</div><div class="agf-chips">' + dias.map(function (d) { return '<button type="button" data-agfasidia="' + d.k + '" aria-pressed="' + (AGF.asi.dia === d.k) + '">' + esc(agfCorto(d.k)) + ' · ' + esc(agfAbrev(d.p)) + '</button>'; }).join('') + '</div>';
+  var tieneCar = AGF.asi.dia != null && (D[agfIdx(D, AGF.asi.dia)] || {c: []}).c.some(function (x) { return agfCarInfo(x.k0, x.cid).conPesas; });
+  if (tieneCar) h += '<label class="agf-chk"><input type="checkbox" data-agfasicar ' + (AGF.asi.car ? 'checked' : '') + '> Mover también su cardio de después de pesas</label>';
+  var O = agfAsiOps(), rec = O.rec || {err: ''};
+  h += '<button type="button" class="agf-op" data-agfop="rec" aria-pressed="' + (AGF.asi.op === 'rec') + '"' + (rec.err ? ' disabled' : '') + '><span>⏭️</span><span><b>No pude: recorrer mi semana</b><small>' + (rec.err ? '<span class="no">' + (rec.html ? rec.err : esc(rec.err)) + '</span>' : 'Este entrenamiento pasa al día siguiente y los demás se recorren un día hasta tu descanso del ' + esc(agfCorto(rec.hasta)) + '.') + '</small></span></button>';
+  [['int', '🔁', 'Intercambiar con otro día', 'Cambian de lugar los dos entrenamientos.', O.int || []], ['lib', '➡️', 'Pasarlo a un día libre', 'Ese día queda de descanso.', O.lib || []]].forEach(function (g) {
+    var ok = g[4].filter(function (x) { return !x.err; });
+    h += '<button type="button" class="agf-op" data-agfop="' + g[0] + '" aria-pressed="' + (AGF.asi.op === g[0]) + '"' + (ok.length ? '' : ' disabled') + '><span>' + g[1] + '</span><span><b>' + g[2] + '</b><small>' + (ok.length ? g[3] : '<span class="no">' + (g[4].length ? 'Ningún día cumple la regla de descanso.' : 'No hay días disponibles.') + '</span>') + '</small></span></button>';
+    if (AGF.asi.op === g[0]) h += '<div class="agf-chips">' + g[4].map(function (x) { return '<button type="button" data-agfasiotro="' + x.k + '" aria-pressed="' + (AGF.asi.otro === x.k) + '"' + (x.err ? ' disabled title="' + esc(String(x.err).replace(/<[^>]+>/g, '')) + '"' : '') + '>' + esc(agfCorto(x.k)) + (x.err ? ' 🚫' : '') + '</button>'; }).join('') + '</div>';
+  });
+  return h;
+}
+function agfCasaHTML() {
+  var D = AGF.cur.filter(function (d) { return !d.lock && d.p != null; }), g = enCasaPlan();
+  if (!D.length) return '<p class="agf-hint">Esta semana ya no tienes entrenamientos para pedir ' + (g ? 'en el gimnasio' : 'en casa') + '.</p>';
+  return '<p class="agf-hint">' + (g ? 'Elige los días que vas a entrenar en el gimnasio y te preparo tu entrenamiento adaptado al gimnasio.' : 'Elige los días que vas a entrenar en casa. En el siguiente paso me dices qué equipo tienes y te preparo tu entrenamiento adaptado: los mismos músculos y el mismo enfoque de tu plan.') + '</p>'
+    + D.map(function (d) { return '<label class="agf-chk agf-dia" style="cursor:pointer"><input type="checkbox" data-agfcasa="' + d.k + '" ' + (AGF.casa[d.k] ? 'checked' : '') + '> <b>' + esc(agfCorto(d.k)) + '</b> · ' + esc(agfAbrev(d.p)) + (d.fest ? ' · 🎉 ' + esc(d.fest) : '') + '</label>'; }).join('')
+    + '<button type="button" class="fin" data-agfcasaok>' + (g ? '🏋️ Pedir mi entrenamiento en el gimnasio' : '🏠 Pedir mi entrenamiento en casa') + '</button>';
+}
+function agfAplica(r) { if (!r || r.err) { AGF.err = r ? String(r.err).replace(/<[^>]+>/g, '') : ''; agfPintar(); return false; } var n = agfNuevos(r.D); if (n.length) { AGF.blk = n[0]; agfPintar(); return false; } AGF.cur = r.D; AGF.blk = null; AGF.err = ''; return true; }
+function agfGuardar() {
+  var C0 = agfCambios(AGF.cur); if (!C0.length) return;
+  if (!AGF.mot) { AGF.err = 'Elige por qué la reorganizas.'; return agfPintar(); }
+  var mot = AGF.mot === '✏️ Otro' ? AGF.otro.trim() : AGF.mot.replace(/^\S+\s/, ''); if (!mot) { AGF.err = 'Escribe el motivo.'; return agfPintar(); }
+  if (agfNuevos(AGF.cur).length) { AGF.blk = agfNuevos(AGF.cur)[0]; return agfPintar(); }
+  var C = {}, B = AGF.base, D = AGF.cur;
+  D.forEach(function (d, i) {
+    var b = B[i]; if (!b || b.k !== d.k) return; var ids = function (L) { return L.map(function (x) { return x.uid; }).join('|'); }, cp = b.pid !== d.pid, cc = ids(b.c) !== ids(d.c); if (!cp && !cc) return;
+    var f = d.f, a = (AFT.agenda || {})[f] || {}, o = {motivo: 'mover', tipoMovimiento: 'reorganiza', adelantoMotivo: mot};
+    if (cp) {
+      o.entreno = d.p != null ? ((RUT[d.p] || {}).rid || null) : null;
+      if (d.p != null) { var de = B.filter(function (x) { return x.pid === d.pid; })[0]; if (de && de.k !== d.k) { o.movidoDe = de.f; var pl = ((AFT.agenda || {})[de.f] || {}).plan; if (pl && !a.plan) o.plan = pl; } } else o.movidoDe = null;
+      if (b.p != null) { var aa = D.filter(function (x) { return x.pid === b.pid; })[0]; o.movidoA = aa && aa.k !== d.k ? aa.f : null; } else o.movidoA = null;
+    }
+    if (cc) { o.cardio = d.c.map(function (x) { return x.cid; }); var fue = b.c.filter(function (x) { return !d.c.some(function (y) { return y.uid === x.uid; }); }); if (fue.length) { var dst = D.filter(function (x) { return x.c.some(function (y) { return y.uid === fue[0].uid; }); })[0]; if (dst) o.cardioMovidoA = dst.f; } }
+    if (o.entreno === null && cp && o.movidoA == null) delete o.movidoA;
+    C[f] = o;
+  });
+  var bt = document.querySelector('[data-agfguarda]'); if (bt) { bt.disabled = true; bt.textContent = 'Guardando…'; }
+  Promise.resolve(aftMoverAgenda(C)).then(function () {
+    (st.bit = st.bit || []).push({h: hora(Date.now()), tipo: '↔️ Semana reorganizada', t: C0.map(agfCambioTxt).join(' · ') + ' · ' + mot}); save();
+    try { localStorage.setItem('agf_usado_' + AFT.nip, '1'); localStorage.setItem('agf_toast_' + AFT.nip, String(Date.now())); } catch (e) {}
+    var Dl = document.getElementById('dAgf'); if (Dl) Dl.close(); AGF = null;
+    setTimeout(function () { try { location.reload(); } catch (e) { render(); agfToastPend(); } }, 350);
+  }).catch(function (e) { console.warn('AGENDA-FLEX', e); AGF.err = 'No se pudo guardar. Revisa tu conexión e intenta otra vez.'; agfPintar(); });
+}
+function agfSoltar(k2) {
+  var s = AGF.sel; if (!s) return; var r = s.t === 'p' ? agfMoverP(AGF.cur, s.k, k2, true) : agfMoverC(AGF.cur, s.k, s.c, k2);
+  var antes = agfClon(AGF.cur); AGF.sel = null;
+  if (agfAplica(r)) { AGF.hist.push(antes); }
+  agfPintar();
+}
+var agfDrag = {el: null, ghost: null, moved: false, x: 0, y: 0, recien: false};
+document.addEventListener('pointerdown', function (e) { var c = e.target.closest && e.target.closest('.agf-cta'); if (c) c.classList.add('hunde'); });
+document.addEventListener('pointerup', function () { [].slice.call(document.querySelectorAll('.agf-cta.hunde')).forEach(function (c) { c.classList.remove('hunde'); }); });
+document.addEventListener('pointercancel', function () { [].slice.call(document.querySelectorAll('.agf-cta.hunde')).forEach(function (c) { c.classList.remove('hunde'); }); });
+/* arrastrar con el dedo o el mouse (igual que la demo); tocar y tocar sigue funcionando */
+document.addEventListener('pointercancel', function () { if (!agfDrag.el) return; var m = agfDrag.moved; if (agfDrag.ghost) agfDrag.ghost.remove(); agfDrag.ghost = null; agfDrag.el.style.opacity = ''; agfDrag.el = null; [].slice.call(document.querySelectorAll('.agf-ghost')).forEach(function (g) { g.remove(); }); if (m && AGF) { AGF.sel = null; agfPintar(); } agfDrag.recien = true; setTimeout(function () { agfDrag.recien = false; }, 350); });
+document.addEventListener('pointerdown', function (e) { if (!AGF) return; var c = e.target.closest && e.target.closest('#dAgf [data-agfsel]'); if (!c) return; agfDrag.el = c; agfDrag.moved = false; agfDrag.x = e.clientX; agfDrag.y = e.clientY; });
+document.addEventListener('pointermove', function (e) {
+  if (!agfDrag.el) return; if (!agfDrag.moved && Math.hypot(e.clientX - agfDrag.x, e.clientY - agfDrag.y) < 8) return;
+  if (!agfDrag.moved) { agfDrag.moved = true; var dl = document.getElementById('dAgf'); agfDrag.ghost = document.createElement('div'); agfDrag.ghost.className = 'agf-ghost' + (/\|c/.test(agfDrag.el.dataset.agfsel || '') ? ' car' : ''); agfDrag.ghost.innerHTML = agfDrag.el.innerHTML; (dl || document.body).appendChild(agfDrag.ghost); agfDrag.el.style.opacity = '.35';
+    var q = String(agfDrag.el.dataset.agfsel || '').split('|'); try { agfMarca({k: +q[0], t: q[1], c: q[2] || null}, agfDrag.el); } catch (er) {} }
+  agfDrag.ghost.style.left = e.clientX + 'px'; agfDrag.ghost.style.top = e.clientY + 'px';
+  [].slice.call(document.querySelectorAll('#dAgf .agf-lrow.over')).forEach(function (r) { r.classList.remove('over'); });
+  var t = document.elementFromPoint(e.clientX, e.clientY), row = t && t.closest && t.closest('#dAgf [data-agfdia]'); if (row && !row.classList.contains('lock') && !row.classList.contains('no')) row.classList.add('over');
+});
+document.addEventListener('pointerup', function (e) {
+  if (!agfDrag.el) return; var el = agfDrag.el; agfDrag.el = null; if (!agfDrag.moved) return;
+  if (agfDrag.ghost) agfDrag.ghost.remove(); agfDrag.ghost = null; el.style.opacity = ''; agfDrag.recien = true; setTimeout(function () { agfDrag.recien = false; }, 350);
+  var t = document.elementFromPoint(e.clientX, e.clientY), row = t && t.closest && t.closest('#dAgf [data-agfdia]'), p = String(el.dataset.agfsel || '').split('|');
+  if (row && AGF) { var k2 = +row.dataset.agfdia; if (k2 !== +p[0]) { AGF.sel = {k: +p[0], t: p[1], c: p[2] || null}; agfSoltar(k2); return; } }
+  if (AGF) { AGF.sel = null; agfPintar(); }
+});
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('button,[data-agfdia],[data-agfsel],input'); if (!b) return; var d = b.dataset || {};
+  if (d.agfabre !== undefined) { agfAbrir(d.agfabre === '' ? null : +d.agfabre, d.agftabini || null); return; }
+  if (!AGF) return;
+  if (agfDrag.recien && (d.agfsel || d.agfdia !== undefined)) return;
+  if (d.agfcierra !== undefined) { [].slice.call(document.querySelectorAll('.agf-ghost')).forEach(function (g) { g.remove(); }); var D0 = document.getElementById('dAgf'); if (D0) D0.close(); return; }
+  if (d.agftab) { AGF.tab = d.agftab; AGF.sel = null; AGF.blk = null; AGF.err = ''; agfPintar(); return; }
+  if (d.agffestcasa) { AGF.tab = 'casa'; AGF.casa = {}; AGF.casa[+d.agffestcasa] = 1; AGF.sel = null; agfPintar(); return; }
+  if (d.agfsel) { ev.stopPropagation(); var p = d.agfsel.split('|'), k = +p[0];
+    if (AGF.sel && AGF.sel.k !== k) { var dk = AGF.cur[agfIdx(AGF.cur, k)]; if (dk && !dk.lock) { agfSoltar(k); return; } }
+    AGF.sel = (AGF.sel && AGF.sel.k === k && AGF.sel.t === p[1] && (p[1] === 'p' || AGF.sel.c === p[2])) ? null : {k: k, t: p[1], c: p[2] || null}; AGF.blk = null; AGF.err = ''; agfPintar(); return; }
+  if (d.agfdia !== undefined) { if (AGF.sel) { var dd = AGF.cur[agfIdx(AGF.cur, +d.agfdia)]; if (dd && !dd.lock && b.classList.contains('dest')) agfSoltar(+d.agfdia); else if (b.classList.contains('no')) { var n = agfMoverP(AGF.cur, AGF.sel.k, +d.agfdia, true); if (!n.err) { var nn = agfNuevos(n.D); if (nn.length) { AGF.blk = nn[0]; AGF.sel = null; agfPintar(); } } } } return; }
+  if (d.agfmot) { AGF.mot = d.agfmot; AGF.err = ''; agfPintar(); if (AGF.mot === '✏️ Otro') { var i = document.querySelector('[data-agfotro]'); if (i) i.focus(); } return; }
+  if (d.agfdeshacer !== undefined) { if (AGF.tab === 'tab' && AGF.hist.length) AGF.cur = AGF.hist.pop(); else { AGF.cur = agfClon(AGF.base); AGF.hist = []; } AGF.sel = null; AGF.blk = null; AGF.err = ''; AGF.asi.op = null; AGF.asi.otro = null; agfPintar(); return; }
+  if (d.agfguarda !== undefined) { agfGuardar(); return; }
+  if (d.agfasidia) { AGF.asi.dia = +d.agfasidia; AGF.asi.op = null; AGF.asi.otro = null; AGF.blk = null; agfPintar(); return; }
+  if (d.agfasicar !== undefined) { AGF.asi.car = !!b.checked; agfPintar(); return; }
+  if (d.agfop) { if (d.agfop === 'rec') { var antes = agfClon(AGF.cur); if (agfAplica(agfRecorrer(AGF.cur, AGF.asi.dia, AGF.asi.car))) { AGF.hist.push(antes); AGF.asi.op = null; agfPintar(); } return; } AGF.asi.op = AGF.asi.op === d.agfop ? null : d.agfop; AGF.asi.otro = null; agfPintar(); return; }
+  if (d.agfasiotro) { var an = agfClon(AGF.cur); if (agfAplica(agfMoverP(AGF.cur, AGF.asi.dia, +d.agfasiotro, AGF.asi.car))) { AGF.hist.push(an); AGF.asi.op = null; AGF.asi.otro = null; agfPintar(); } return; }
+  if (d.agfcasa !== undefined) { if (b.checked) AGF.casa[+d.agfcasa] = 1; else delete AGF.casa[+d.agfcasa]; return; }
+  if (d.agfcasaok !== undefined) { var ks = Object.keys(AGF.casa).map(Number); if (!ks.length) { agfToast('Elige al menos un día.'); return; } var D2 = document.getElementById('dAgf'); if (D2) D2.close(); try { f19Abrir(); ks.forEach(function (k2) { try { f19Dia(isoK(k2), true); } catch (e) {} }); } catch (e) { console.warn('AGENDA-FLEX casa', e); } return; }
+}, true);
+document.addEventListener('input', function (ev) { var t = ev.target; if (t && t.dataset && t.dataset.agfotro !== undefined && AGF) { AGF.otro = t.value; AGF.err = ''; var s = document.querySelector('[data-agfguarda]'); if (s) s.disabled = !AGF.otro.trim(); } });
+/* el botón va debajo de la tira de días de la Agenda (como en la demo) y el aviso de las 8 p. m. arriba */
+function agfEnAgenda() {
+  if (!agfDisp() || (typeof semOff !== 'undefined' && semOff !== 0)) return; var v = document.getElementById('v_sem'); if (!v) return;
+  var strip = v.querySelector('.agstrip'); if (strip && !v.querySelector('.agf-cta')) strip.insertAdjacentHTML('afterend', agfBoton());
+  var nu = agfNudge(), hd = v.querySelector('.aghd'); if (nu && hd && !v.querySelector('.agf-nudge')) hd.insertAdjacentHTML('beforebegin', nu);
+}
+if (typeof renderSem === 'function') { var _agfRS = renderSem; renderSem = function () { var r = _agfRS.apply(this, arguments); try { agfEnAgenda(); } catch (e) { console.warn('AGENDA-FLEX', e); } return r; }; }
+/* «↔️ Viene del …» en el día que recibió el entrenamiento (sale de la agenda, sirve en cualquier teléfono) */
+function agfKDe(f) { for (var k = HOY - 21; k < HOY + 21; k++) { if (DIAS[k] && agfFecha(k) === f) return k; } return -1; }
+if (typeof tareasDe === 'function') { var _agfTD = tareasDe; tareasDe = function (k) {
+  var T = _agfTD.apply(this, arguments);
+  try { var a = (AFT.agenda || {})[agfFecha(k)] || {}; if (a.motivo === 'mover' && a.tipoMovimiento === 'reorganiza') {
+    var e = T.filter(function (x) { return /data-ir="hoy"/.test(x.acc || ''); })[0], mot = a.adelantoMotivo ? ' · ' + esc(a.adelantoMotivo) : '';
+    if (e && a.movidoDe && !/↔️/.test(e.s || '')) { var kd = agfKDe(a.movidoDe); e.s = (e.s ? e.s + ' · ' : '') + '↔️ Viene del ' + esc(kd >= 0 ? agfCorto(kd) : a.movidoDe) + mot; }
+    if (!a.entreno && a.movidoA) { var r = T.filter(function (x) { return /descanso/i.test(x.t || ''); })[0], ka = agfKDe(a.movidoA); if (r && !/↔️/.test(r.s || '')) r.s = '↔️ Tu entrenamiento lo pasaste al ' + esc(ka >= 0 ? agfCorto(ka) : a.movidoA) + mot; }
+  } } catch (e2) {}
+  return T; }; }
+/* mensaje al volver de guardar (la app se recarga para rearmar la semana desde la agenda) */
+function agfToastPend() { try { var k = 'agf_toast_' + AFT.nip, v = +(localStorage.getItem(k) || 0); if (v && Date.now() - v < 120000) { localStorage.removeItem(k); agfToast('✅ <b>Tu semana quedó reorganizada.</b> No cuenta como falta y queda en tu bitácora; tu coach lo ve en tu seguimiento.'); } } catch (e) {} }
+setTimeout(agfToastPend, 1800);
+/* ===== fin AGENDA-FLEX-1231 ===== */
+/* ===== MIS-CHEQUEOS-1231 (Noé 31 dic 00:51 «Si»: «4 pestañas arriba» y «juntalos»): dentro de la app completa, en «Mis chequeos» la barra de
+   abajo es SIEMPRE la de la sección: 📤 Enviar chequeo · 📋 Mis reportes · 📈 Mi progreso (en lugar de Home · Agenda · Bitácora y de las
+   3 pestañas de arriba). «Mis reportes» la abre la app completa con sus pestañas ARRIBA (Resultados y mensaje · Reporte del periodo ·
+   Otros chequeos) y «Evolución» (la gráfica de % por chequeo) vive ahora al inicio de «Mi progreso». ===== */
+var MCHQ_CSS = '.mchq-nav{display:none;flex-shrink:0;background:var(--surface,#fff);border-top:2px solid var(--teal-light,#BFE6EE);z-index:100;box-shadow:rgba(10,143,168,.15) 0 -4px 24px;padding:6px 8px calc(12px + env(safe-area-inset-bottom,0px))}'
+  + 'body.chq-on.mchq .mchq-nav{display:flex}body.chq-on.mchq .bottom-nav{display:none!important}body.chq-on.mchq #chqv .chq-subt{display:none}'
+  + '.mchq-nav .nav-item{flex:1}#mchq-evo:empty{display:none}#mchq-evo .e1-card{background:var(--surface,#fff);border:1px solid #E1EBEE;border-radius:16px;padding:14px;margin:0 0 12px}#mchq-evo .e1-card h3{margin:0 0 8px;font-size:16px}#mchq-evo svg{max-width:100%;height:auto}';
+function mchqActivo() { try { return window.parent !== window && !!(window.AFT && AFT.listo); } catch (e) { return false; } }
+function mchqNav() {
+  var b = document.querySelector('.bottom-nav'); if (!b || !b.parentNode) return null;
+  if (!document.getElementById('mchq-css')) { var c = document.createElement('style'); c.id = 'mchq-css'; c.textContent = MCHQ_CSS; document.head.appendChild(c); }
+  var n = document.getElementById('mchq-nav');
+  if (!n) { n = document.createElement('nav'); n.id = 'mchq-nav'; n.className = 'mchq-nav'; n.setAttribute('aria-label', aT('Mis chequeos')); b.parentNode.insertBefore(n, b.nextSibling);
+    n.addEventListener('click', function (ev) { var x = ev.target.closest('[data-mchq]'); if (!x) return; ev.stopPropagation(); var k = x.dataset.mchq;
+      if (k === 'reportes') { try { parent.postMessage({ft: 'modo', m: 'chqv', origen: 'mi-plan'}, '*'); } catch (e) {} return; }
+      CHQ.tab = k; CHQ.paso = null; chqPintar(); var cc = document.querySelector('.content'); if (cc) cc.scrollTo(0, 0); }); }
+  var on = (typeof CHQ !== 'undefined' && CHQ.tab) || 'enviar';
+  var h = [['enviar', '📤', 'Enviar chequeo'], ['reportes', '📋', 'Mis reportes'], ['progreso', '📈', 'Mi progreso']].map(function (x) { return '<button type="button" class="nav-item' + (x[0] === on ? ' active' : '') + '" data-mchq="' + x[0] + '" aria-current="' + (x[0] === on ? 'page' : 'false') + '"><div class="nav-pill"><span class="nav-icon">' + x[1] + '</span><span>' + esc(aT(x[2])) + '</span></div></button>'; }).join('');
+  if (n.innerHTML !== h) n.innerHTML = h; return n;
+}
+function mchqEvo() {
+  var v = document.getElementById('chqv'); if (!v || CHQ.tab !== 'progreso') return;
+  var box = document.getElementById('mchq-evo'); if (!box) { box = document.createElement('div'); box.id = 'mchq-evo'; var s = v.querySelector('.chq-subt'); if (s && s.nextSibling) v.insertBefore(box, s.nextSibling); else v.insertBefore(box, v.firstChild); }
+  if (window.__mchqEvo != null) mchqPonEvo(box);
+  try { parent.postMessage({ft: 'pideEvo'}, '*'); } catch (e) {}
+}
+function mchqPonEvo(box) { box.innerHTML = window.__mchqEvo || ''; [].slice.call(box.querySelectorAll('[onclick],script')).forEach(function (x) { x.remove(); }); }   /* el «pantalla completa» es de la app completa */
+window.addEventListener('message', function (ev) { var d = ev.data || {}; if (ev.source !== window.parent || d.ft !== 'evo') return; window.__mchqEvo = typeof d.html === 'string' ? d.html : '';
+  if (typeof d.css === 'string' && d.css && !document.getElementById('mchq-evo-css2')) { var c = document.createElement('style'); c.id = 'mchq-evo-css2'; c.textContent = d.css.replace(/<\/?style/gi, ''); document.head.appendChild(c); }
+  var box = document.getElementById('mchq-evo'); if (box) mchqPonEvo(box); });
+if (typeof chqPintar === 'function') { var _mchqP = chqPintar; chqPintar = function () { var r = _mchqP.apply(this, arguments); try { if (mchqActivo()) { document.body.classList.add('mchq'); mchqNav(); mchqEvo(); } } catch (e) { console.warn('MIS-CHEQUEOS', e); } return r; }; }
+/* ===== fin MIS-CHEQUEOS-1231 ===== */
 {const _ri=renderInicio;renderInicio=function(){const r=_ri();const v=document.getElementById('v_inicio');const ref=v.querySelector('.card')||null;const html=solHome();if(esAG()){const lk=v.querySelector('.agbit')||v.querySelector('.agup')||v.lastElementChild;lk.insertAdjacentHTML('beforebegin',html)}else{(ref||v.lastElementChild).insertAdjacentHTML('beforebegin',html)}setTimeout(solPintaReal,0);return r}}
 /* solicitar en gimnasio (CASA-GYM-INVERSO): sin equipo ni motivo */
 {const _h=f19Hoja;f19Hoja=function(){const r=_h.apply(this,arguments);if(enCasaPlan()){try{const sh=document.querySelector('.f19-sh');if(sh){const h=sh.querySelector('h3,h2');if(h)h.textContent='🏋️ Entrenamiento en gimnasio';
