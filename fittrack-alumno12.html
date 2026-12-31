@@ -12805,7 +12805,7 @@ function r240Hoja(){
   function lg(){ try{ return (typeof currentLang!=='undefined'&&currentLang)||'es'; }catch(e){ return 'es'; } }
   function us(){ try{ return typeof r321cUsted==='function'&&r321cUsted(); }catch(e){ return false; } }
   function txt(o){ var l=lg(); return (l==='es'&&us()&&o.es_u)?o.es_u:(o[l]||o.es); }
-  var main=null, oculto=false, ultY={}, acum=0, bloqueo=0, UMBRAL=8;
+  var main=null, oculto=false, ultY={}, acum=0, bloqueo=0, UMBRAL=8, ultTg=null;   /* HDR-VUELVE-1231: ultTg = lo último que se recorrió */
   function cols(){ var r=[]; if(!main) return r; var h=main.querySelector('.app-header');
     if(h) [].forEach.call(h.children,function(c){ if(!c.classList.contains('af-marca')) r.push(c); });
     var tb=document.getElementById('tienda-bn'); if(tb&&main.contains(tb)) r.push(tb); return r; }
@@ -12819,6 +12819,23 @@ function r240Hoja(){
     bloqueo=Date.now()+320; acum=0; ultY={}; mini();
   }
   window.encMostrar=function(){ poner(false); };
+  /* HDR-VUELVE-1231: altura de lo que se esconde (bloque del alumno, pestañas y aviso de la tienda) */
+  function altoCols(){ var t=0; cols().forEach(function(c){ t+=c.offsetHeight||0; }); return t; }
+  function visible(t){ try{ if(!t||!t.isConnected) return false; var d=t.ownerDocument; if(t===d.documentElement||t===d.body||t===d.scrollingElement) return true; return t.getClientRects().length>0; }catch(e){ return false; } }
+  /* si el panel está escondido y lo que se ve ya está hasta arriba (cambió de sección, se acortó o no hay nada que recorrer), regresa solo */
+  setInterval(function(){ try{
+    if(!oculto||!main||Date.now()<bloqueo||modalAbierto()||(window.__e1vQuieto&&window.__e1vQuieto())) return;
+    var t=ultTg; if(!visible(t)){ poner(false); return; }
+    if((t.scrollTop||0)<=4||(t.scrollHeight-t.clientHeight)<=4) poner(false);
+  }catch(e){} },400);
+  /* estando hasta arriba, deslizar el dedo hacia abajo también lo regresa (en la app completa y dentro de «Mi plan y registros») */
+  function scrollerDe(el){ var d=el&&el.ownerDocument||document; for(var n=el;n&&n.nodeType===1&&n!==d.body&&n!==d.documentElement;n=n.parentElement){ try{ var oy=getComputedStyle(n).overflowY; if((oy==='auto'||oy==='scroll')&&n.scrollHeight-n.clientHeight>4) return n; }catch(e){} } return d.scrollingElement||d.documentElement; }
+  function tocar(doc){ if(!doc||doc.__hdrVuelve) return; doc.__hdrVuelve=1; var y0=null, sc=null;
+    doc.addEventListener('touchstart',function(e){ var t=e.touches&&e.touches[0]; if(!t){ y0=null; return; } y0=t.clientY; sc=scrollerDe(e.target); },{capture:true,passive:true});
+    doc.addEventListener('touchmove',function(e){ if(!oculto||y0===null||modalAbierto()) return; var t=e.touches&&e.touches[0]; if(!t) return;
+      if(t.clientY-y0>30&&(!sc||(sc.scrollTop||0)<=4)){ y0=null; poner(false); } },{capture:true,passive:true}); }
+  tocar(document);
+  setInterval(function(){ try{ var f=document.getElementById('mp-frame'); if(f&&f.contentDocument) tocar(f.contentDocument); }catch(e){} },1000);
   function modalAbierto(){ var s=['#r240-hoja','#r278-overlay.on','#celeb-overlay','#notif-overlay','.lang-modal','#lang-modal','#bv-ov','#bv-overlay','#nov-modal'];
     for(var i=0;i<s.length;i++){ var e=document.querySelector(s[i]); if(e&&e.offsetParent!==null&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden') return true; } return false; }
   function alScroll(ev){
@@ -12831,11 +12848,13 @@ function r240Hoja(){
     var id=tg.__encId||(tg.__encId=Math.random().toString(36).slice(2));
     var max=tg.scrollHeight-tg.clientHeight, y=Math.max(0,Math.min(tg.scrollTop,max));   // rebote de iOS: se ignora lo de fuera
     if(Date.now()<bloqueo||modalAbierto()||(window.__e1vQuieto&&window.__e1vQuieto())){ ultY[id]=y; return; }   /* TECLADO-IOS-1223: mientras escribe, el encabezado no se mueve */
-    var prev=ultY[id]; ultY[id]=y; if(prev===undefined) return;
+    ultTg=tg; var prev=ultY[id]; ultY[id]=y; if(prev===undefined) return;
     if(y<=4){ acum=0; poner(false); return; }
     var d=y-prev; if(!d) return;
     if((d>0)!==(acum>0)) acum=0; acum+=d;
-    if(acum>UMBRAL&&!oculto){ if(max>140) poner(true); acum=0; }        // solo si hay de verdad algo que recorrer
+    if(acum>UMBRAL&&!oculto){ if(max>140&&max-altoCols()>60) poner(true); acum=0; }        // solo si hay de verdad algo que recorrer
+    /* HDR-VUELVE-1231 (Noé 31 dic 10:41 y 11:08 «Si», con video): no se esconde si, sin el panel, lo que ve ya cabría completo (antes se escondía,
+       ya no quedaba nada que recorrer y el panel no volvía nunca) */
     /* HDR-ARRIBA-1220 (Noé 14:58): el panel solo vuelve a aparecer al llegar hasta arriba, no al empezar a subir */
   }
   function mini(){
@@ -14768,5 +14787,18 @@ function cmpfPinta(d, cb) {
 })();
 </script>
 
+<script id="agf-full-1231">
+/* AGF-FULL-1231 (Noé 31 dic 10:41 y 11:08 «Si»): mientras «Reorganiza tu semana» está abierta, «Mi plan y registros» (mp-frame) ocupa toda la
+   pantalla, encima de la barra de arriba; al cerrarla todo regresa como estaba. Lo pide mi-plan.html con {ft:'agfFull', on}. */
+(function(){
+  var prev=null;
+  window.addEventListener('message',function(ev){ var x=ev.data||{}; if(!x||x.ft!=='agfFull') return; var f=document.getElementById('mp-frame'); if(!f||ev.source!==f.contentWindow) return;
+    if(x.on){ if(prev===null) prev=f.getAttribute('style')||'';
+      f.style.cssText=prev+';position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;transform:none!important;z-index:2147482600!important;background:#fff!important';
+      document.documentElement.classList.add('agf-full'); }
+    else { if(prev!==null){ if(prev) f.setAttribute('style',prev); else f.removeAttribute('style'); prev=null; } document.documentElement.classList.remove('agf-full'); }
+  });
+})();
+</script>
 </body>
 </html>
