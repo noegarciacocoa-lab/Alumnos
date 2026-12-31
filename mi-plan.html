@@ -5295,7 +5295,11 @@ function equipo(n){const s=low(n);
   if(/hack/.test(s))return{tipo:'barra',barra:'hack',msg:'La estructura del hack también cuenta (≈50 kg / 110 lb).'};
   if(/mancuerna/.test(s)){const dos=/bulgara|desplante|zancada|step|sentadilla|rdl|peso muerto/.test(s);return{tipo:'manc',una:!dos,msg:dos?'Registra la SUMA de las dos mancuernas: el peso de las dos recae sobre tus piernas (ej. 2 de 12 kg → 24 kg).':'Registra el peso de UNA sola mancuerna: cada brazo u hombro carga solo la suya (ej. 2 de 12 kg → 12 kg).'}}
   if(/desplante|bulgara|zancada|step ups/.test(s)&&!/polea/.test(s))return{tipo:'manc',una:false,msg:'Si lo haces con mancuernas, suma el peso de LAS DOS.'};
-  if(/polea|maquina|pec deck|jalon/.test(s))return{tipo:'pila',msg:'¿No sabes cuánto pesa cada placa? Usa la calculadora 🧮.'};
+  /* CALC-POLEA-1231 (Noé 31 dic 13:31 «En el push down no aparece la calculadora… como en el curl de bíceps en polea baja sí le aparece»): poleas y máquinas
+     se reconocen con la MISMA lista de la herramienta de progresiones (PROGP: 'polea/placas' y 'maquina'), así salen la calculadora y el mismo rango para subir. Con banda o liga (sin polea, máquina, barra ni mancuerna) no hay placas. */
+  if(/banda|liga|booty/.test(s)&&!/polea|maquina|barra|mancuerna/.test(s))return{};
+  if(/cuadrupedia/.test(s))return{};
+  if(/polea|cable|jalon|pec deck|peck deck|cruce|cross|facepull|face pull|pull through|pull througth|maquina/.test(s)||(/push ?down|extension de|curl femoral|abduccion|aduccion|hombro posterior/.test(s)&&!/puente|sentadilla|desplante|trx/.test(s)))return{tipo:'pila',msg:'¿No sabes cuánto pesa cada placa? Usa la calculadora 🧮.'};
   if(/barra|hip thrust|remo al cuello|peso muerto|sentadilla libre/.test(s))return{tipo:'barra',barra:/curl|remo al cuello/.test(s)?'recta':'olimp',msg:'La barra también cuenta: súmala al peso de los discos.'};
   return{};}
 function protocolo(e){const s=low(e.n+' '+e.t+' '+e.o).replace(/\b(sin|no)\s+(el\s+|un\s+)?(drop ?set|rest ?pause)/g,' ');   /* PROTOCOLOS-VOLUMEN-1229: «sin dropset» o «no rest pause» = series normales (antes salía la pantalla de protocolo y no pedía repeticiones) */
