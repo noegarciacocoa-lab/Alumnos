@@ -9927,14 +9927,14 @@ function aftAtrasPaso(enMadre) {
   if (on && pl && on !== pl && pl.offsetParent !== null) { pl.click(); const c = document.querySelector('.content'); if (c) c.scrollTo(0, 0); return true; }
   return false;
 }
-function __aftSalida(){ var L=(navigator.language||'es').slice(0,2), T={es:['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'],en:['You left ArtFitTrack','You can close this tab or switch apps now.','Open again'],pt:['Você saiu do ArtFitTrack','Já pode fechar esta aba.','Entrar de novo']}[L]||['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'];
+function __aftSalida(){ var L=(function(){try{if(typeof aftLang==='function'){var a=aftLang();if(a)return String(a).slice(0,2);}}catch(e){}return (navigator.language||'es').slice(0,2);})(), T={es:['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'],en:['You left ArtFitTrack','You can close this tab or switch apps now.','Open again'],pt:['Você saiu do ArtFitTrack','Já pode fechar esta aba.','Entrar de novo']}[L]||['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'];
   var o=document.createElement('div'); o.id='aft-salida'; o.style.cssText='position:fixed;inset:0;z-index:100000;background:#0b3d44;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:inherit';
   o.innerHTML='<div style="font-size:22px;font-weight:800;margin-bottom:10px">'+T[0]+'</div><div style="opacity:.85;margin-bottom:22px">'+T[1]+'</div><button type="button" style="min-height:48px;padding:0 22px;border:0;border-radius:12px;background:#fff;color:#0b3d44;font-weight:800;font-size:16px">'+T[2]+'</button>';
   o.querySelector('button').onclick=function(){ location.reload(); };
   document.body.appendChild(o); }
 function __aftSalir(prof, setIgn){ try{ setIgn(0); }catch(e){} var antes=location.href; try{ history.go(-(prof+1)); }catch(e){}
   setTimeout(function(){ if(document.visibilityState==='visible' && location.href===antes){ try{ window.close(); }catch(e){} setTimeout(function(){ if(document.visibilityState==='visible' && !document.getElementById('aft-salida')) __aftSalida(); },350); } },800); }
-function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,2), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
+function __aftSalirDlg(salir, quedar){ var L=(function(){try{if(typeof aftLang==='function'){var a=aftLang();if(a)return String(a).slice(0,2);}}catch(e){}return (navigator.language||'es').slice(0,2);})(), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
   var o=document.createElement('div'); o.id='aft-salir-dlg'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true');
   o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
   o.innerHTML='<div style="background:#fff;border-radius:18px;max-width:420px;width:100%;padding:20px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:inherit"><div style="font-size:18px;font-weight:800;color:#0b3d44;margin-bottom:14px;text-align:center">'+T[0]+'</div><div style="display:flex;gap:10px"><button type="button" data-q style="flex:1;min-height:48px;border:0;border-radius:12px;background:#0F8F9C;color:#fff;font-weight:800;font-size:16px">'+T[1]+'</button><button type="button" data-s style="flex:1;min-height:48px;border:2px solid #cfd8da;border-radius:12px;background:#fff;color:#0b3d44;font-weight:700;font-size:16px">'+T[2]+'</button></div></div>';
@@ -10572,7 +10572,26 @@ var I18N_MP = (function () {
   var TXA = {"Tu cardio de hoy":["Your cardio today","Su cardio de hoy"],"Tu cardio":["Your cardio","Su cardio"],"Ver indicaciones":["See instructions",0],"Hoy no te toca cardio.":["No cardio today.","Hoy no le toca cardio."],"El próximo es el {dia}.":["The next one is on {dia}.",0],"Esta semana: {dias}.":["This week: {dias}.",0],"Cardio {n} min":["Cardio {n} min",0],"{a}–{b} lpm":["{a}–{b} bpm",0],"{n} kcal":["{n} kcal",0],"después de pesas":["after weights",0],"Registrar series":["Log sets",0],"de":["of",0],"Series sin hacer":["Sets not done",0],"¿No hiciste todas las series?":["Didn't you do all the sets?","¿No hizo todas las series?"],"En <b>{e}</b> palomeaste <b>{h} de {t}</b> series.":["In <b>{e}</b> you checked off <b>{h} of {t}</b> sets.","En <b>{e}</b> palomeó <b>{h} de {t}</b> series."],"Si sí las hiciste, regístralas para que tu coach vea tu avance.":["If you did do them, log them so your coach can see your progress.","Si sí las hizo, regístrelas para que su coach vea su avance."],"Registrarlas ahora":["Log them now",0],"No las hice, seguir":["I didn't do them, continue",0],"👀 Es una vista previa: este entrenamiento se registra en su día o adelántalo.":["👀 This is a preview: this workout is logged on its day, or move it up.","👀 Es una vista previa: este entrenamiento se registra en su día o adelántelo."],"✅ Terminaste este ejercicio. Sigue con el siguiente.":["✅ You finished this exercise. Go on to the next one.","✅ Terminó este ejercicio. Siga con el siguiente."],"Aquí abajo están tus ejercicios":["Your exercises are down here","Aquí abajo están sus ejercicios"],"escribe las repeticiones y el peso de cada serie (se palomea sola) y al final toca «💾 Guardar resultados».":["write the reps and weight of each set (it checks itself off) and at the end tap «💾 Save results».","escriba las repeticiones y el peso de cada serie (se palomea sola) y al final toque «💾 Guardar resultados»."],"Ir a mis ejercicios":["Go to my exercises",0],"Este día todavía no llega. Toca su entrenamiento o su dieta para ver qué te toca (vista previa); se registran ese día.":["This day hasn't come yet. Tap its workout or diet to see what's planned for you (preview); they're logged on that day.","Este día todavía no llega. Toque su entrenamiento o su dieta para ver qué le toca (vista previa); se registran ese día."],"Este día todavía no llega. Toca su entrenamiento o su dieta para ver qué te toca (vista previa).":["This day hasn't come yet. Tap its workout or diet to see what's planned for you (preview).","Este día todavía no llega. Toque su entrenamiento o su dieta para ver qué le toca (vista previa)."],"Si quieres <b>adelantar su entrenamiento</b>, ábrelo y toca «Adelantar».":["If you want to <b>move its workout up</b>, open it and tap «Move up».","Si quiere <b>adelantar su entrenamiento</b>, ábralo y toque «Adelantar»."],"Vista previa":["Preview",0],"se registra el":["logged on",0],"Si quieres hacerlo antes, adelántalo:":["If you want to do it earlier, move it up:","Si quiere hacerlo antes, adelántelo:"],"Solo se pueden adelantar entrenamientos de la misma semana.":["Only workouts from the same week can be moved up.",0],"La dieta se registra el mismo día.":["Diet is logged on the same day.",0],"Adelantar este entrenamiento":["Move this workout up",0],"👀 Vista previa: el descanso activo se registra ese día.":["👀 Preview: active rest is logged on that day.",0],"✅ «{t}» ya está agregado. Si comiste otra porción, escribe «2 porciones».":["✅ «{t}» is already added. If you had another serving, write «2 servings».","✅ «{t}» ya está agregado. Si comió otra porción, escriba «2 porciones»."],"✅ Agregado: «{t}». En unos segundos verás aquí sus calorías.":["✅ Added: «{t}». In a few seconds you'll see its calories here.","✅ Agregado: «{t}». En unos segundos verá aquí sus calorías."],"Actividad extra":["Extra activity",0],"¿Hiciste otra actividad? Regístrala aquí":["Did you do another activity? Log it here","¿Hizo otra actividad? Regístrela aquí"],"Agregar":["Add",0],"Registra cualquier actividad que hiciste fuera de tu plan (deporte, baile, bici, caminata larga…). Cuenta en tu batería.":["Log any activity you did outside your plan (sports, dancing, cycling, a long walk…). It counts toward your battery.","Registre cualquier actividad que hizo fuera de su plan (deporte, baile, bici, caminata larga…). Cuenta en su batería."],"Borrar":["Delete",0],"Nombre de la actividad":["Activity name",0],"Ej. fútbol, baile, bicicleta":["E.g. soccer, dancing, cycling",0],"Tiempo (obligatorio)":["Time (required)",0],"h":["h",0],"min":["min",0],"Calorías (kcal, obligatorio)":["Calories (kcal, required)",0],"las de tu reloj o app":["the ones from your watch or app","las de su reloj o app"],"Guardar actividad":["Save activity",0],"Escribe el nombre de la actividad.":["Write the name of the activity.","Escriba el nombre de la actividad."],"Escribe cuánto tiempo duró (horas y minutos).":["Write how long it lasted (hours and minutes).","Escriba cuánto tiempo duró (horas y minutos)."],"Escribe las calorías que gastaste.":["Write the calories you burned.","Escriba las calorías que gastó."],"Revisa el tiempo: {k} kcal en {m} min no es posible. Si fueron horas, escríbelas en «h».":["Check the time: {k} kcal in {m} min isn't possible. If it was hours, write them in «h».","Revise el tiempo: {k} kcal en {m} min no es posible. Si fueron horas, escríbalas en «h»."],"No se pudo guardar. Revisa tu conexión e intenta de nuevo.":["It couldn't be saved. Check your connection and try again.","No se pudo guardar. Revise su conexión e intente de nuevo."],"Actividad guardada":["Activity saved",0],"De viaje":["Traveling",0],"En el gimnasio":["At the gym",0],"En casa":["At home",0],"Mis reportes anteriores":["My previous reports",0],"En tu zona":["In your zone","En su zona"],"semana en curso":["current week",0],"Evaluación de tu rendimiento":["Evaluation of your performance","Evaluación de su rendimiento"],"Tu coach todavía no publica tu evaluación de esta etapa.":["Your coach hasn't published your evaluation for this stage yet.","Su coach todavía no publica su evaluación de esta etapa."],"Semana {n} de tu revisión":["Week {n} of your review","Semana {n} de su revisión"],"semana del {f}":["week of {f}",0],"Mi rutina semanal":["My weekly routine",0],"Esta semana no tienes entrenamientos programados.":["You have no workouts scheduled this week.","Esta semana no tiene entrenamientos programados."],"Asignada por tu coach":["Assigned by your coach","Asignada por su coach"],"con la aprobación de cada ejercicio":["with the approval of each exercise",0],"Aprobación por día":["Approval per day",0],"Total":["Total",0],"Secciones de Entreno":["Training sections",0],"Rutina":["Routine",0],"Rendimiento":["Performance",0],"Mapa":["Map",0],"Aprende":["Learn",0],"¡Su programa ya está listo!":["Your program is ready!",0],"¡Tu programa ya está listo!":["Your program is ready!","¡Su programa ya está listo!"],"Revise el detalle de su dieta y de su entrenamiento.":["Check the details of your diet and your training.",0],"Revisa el detalle de tu dieta y de tu entrenamiento.":["Check the details of your diet and your training.","Revise el detalle de su dieta y de su entrenamiento."],"Ver mi dieta":["See my diet",0],"Ver mi entrenamiento":["See my training",0],"Tu entrenamiento todavía no está programado.":["Your training isn't scheduled yet.","Su entrenamiento todavía no está programado."],"Detalle de mi entrenamiento":["My training details",0]};
   try { if (typeof AFT_TX !== 'undefined') COL.forEach(function (L, c) { var T = AFT_TX[L]; if (!T) return;
     Object.keys(TXA).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(T, k)) return; var v = TXA[k][c]; if (v === 0) v = k; if (typeof v === 'string' && v) T[k] = v; }); }); } catch (e) {}
-  var EST = {obs: null, ms: 0, n: 0, lang: 'es', memo: {}, pat: {}, faltan: {}};
+  var EST = {obs: null, ms: 0, n: 0, lang: 'es', memo: {}, pat: {}, faltan: {}, gen: 1};
+  /* LANG-APP-1231: diccionario del idioma del alumno (i18n/<idioma>.json, el mismo de toda la app): completa los idiomas que D no trae */
+  var EXT = {}, EXT_VER = '20261231a';
+  function ext(L) { var e = EXT[L]; return e && e.t ? e.t : null; }
+  function necesitaExt(L) { return COL.indexOf(L) < 0; }
+  function esperando(L) { var e = EXT[L]; return necesitaExt(L) && e && !e.t && !e.error; }
+  /* LANG-APP-1231: lo programado para el alumno (rutinas, comidas, notas, frase del coach) en su idioma; el coach lo sigue viendo en español */
+  var CONT = {};
+  function nipCont() { try { var n = (window.AFT && (AFT.nip || (AFT.alumno && AFT.alumno.nip))) || new URLSearchParams(location.search).get('nip') || localStorage.getItem('aft_nip'); return /^\d{4}$/.test(String(n || '')) ? String(n) : null; } catch (e) { return null; } }
+  function cont(L) { var e = CONT[L + '|' + nipCont()]; return e && e.t ? e.t : null; }
+  function cargarCont(L) { var n = nipCont(), k = L + '|' + n; if (L === 'es' || CONT[k]) return; CONT[k] = {t: null};
+    var DBU = (typeof AFT_DB !== 'undefined' && AFT_DB) || 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/';
+    function jg(u) { return fetch(u, {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+    var ps = [jg(DBU + 'aft/coach/i18n_global/' + L + '.json')]; if (n) ps.push(jg(DBU + 'aft/coach/i18n_alumnos/' + n + '/' + L + '.json'));
+    Promise.all(ps).then(function (rr) { var t = {}, c = 0;
+      rr.forEach(function (o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (h) { var x = o[h]; if (x && x.s && x.t) { t[String(x.s).replace(/\s+/g, ' ').trim()] = x.t; c++; } }); });
+      CONT[k].t = t; if (c) { EST.gen++; EST.memo[L] = null; if (lang() === L) todo(); } }); }
+  function cargarExt(L) { if (L === 'es' || EXT[L]) return; EXT[L] = {t: null};
+    try { fetch('i18n/' + L + '.json?v=' + EXT_VER, {cache: 'default'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+      EXT[L].t = (j && j.t) || {}; EST.gen++; EST.memo[L] = null; EST.pat[L] = null; if (lang() === L) todo(); }).catch(function () { EXT[L].error = true; EST.gen++; if (lang() === L) todo(); }); } catch (e) {} }
   /* datos que nunca se traducen: el texto de cada nota de la bitácora (.bi > div sin .bh), la frase del coach, el nombre del alumno */
   var SALTA = '#chqv,#r240-chip,[data-noi18n],textarea,script,style,[contenteditable="true"],[contenteditable=""],#v_bit .bi>div:not(.bh),.frase p,#user-name';
   /* nombres que son datos aunque coincidan con una palabra de interfaz: nombre de cada comida del plan y de cada alimento (solo su texto directo) */
@@ -10584,16 +10603,21 @@ var I18N_MP = (function () {
     if (r) { c = COL.indexOf(L); if (c >= 0) { v = r[c]; if (v === 0) return s; if (typeof v === 'string' && v !== '') return v; } }
     /* lo que ya está en AFT_TX (los 409 textos de aT) también vale para el texto pintado directo (músculos, «Media», «Pesas»…) */
     try { var T = typeof AFT_TX !== 'undefined' && AFT_TX[L]; if (T && s.indexOf('{') < 0 && s.indexOf('<') < 0 && Object.prototype.hasOwnProperty.call(T, s)) return T[s]; } catch (e) {}
+    var X = ext(L); if (X && Object.prototype.hasOwnProperty.call(X, s) && typeof X[s] === 'string' && X[s]) return X[s];
+    var CC = cont(L); if (CC && Object.prototype.hasOwnProperty.call(CC, s) && CC[s]) return CC[s];
     return null; }
   /* ---------- patrones: claves con {marca} → regex (se arman una vez por idioma) ---------- */
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function patrones(L) {
-    if (EST.pat[L]) return EST.pat[L]; var P = [], c = COL.indexOf(L);
-    Object.keys(D).forEach(function (k) { if (k.indexOf('{') < 0 || !/\{#?\w+\}/.test(k)) return; var v = D[k][c]; if (v === 0) v = k; if (typeof v !== 'string' || !v) return;
+    if (EST.pat[L]) return EST.pat[L]; var P = [], c = COL.indexOf(L), X = ext(L), PARES = [];
+    if (c >= 0) Object.keys(D).forEach(function (k) { var v = D[k][c]; if (v === 0) v = k; PARES.push([k, v]); });
+    if (X) Object.keys(X).forEach(function (k) { if (c < 0 || !D[k]) PARES.push([k, X[k]]); });
+    PARES.forEach(function (kv) { var k = kv[0], v = kv[1]; if (k.indexOf('{') < 0 || !/\{#?\w+\}/.test(k)) return; if (typeof v !== 'string' || !v) return;
+      if (k.indexOf('{x}{x}') >= 0 && (k.split('{x}{x}').length === v.split('{x}{x}').length)) { k = k.split('{x}{x}').join('{x}'); v = v.split('{x}{x}').join('{x}'); }
       var nom = [], lit = k.split(/\{(#?\w+)\}/).filter(function (x, i) { if (i % 2) { nom.push(x); return false; } return true; });
       /* {#n} = solo números; un patrón sin una palabra de 3+ letras solo vale si todas sus marcas son numéricas (nunca «{0} de {1}») */
       if (!/[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(lit.join(' ')) && nom.some(function (n) { return n.charAt(0) !== '#'; })) return;
-      var src = '^' + lit.map(esc).reduce(function (a, b, i) { return a + (i ? (nom[i - 1].charAt(0) === '#' ? '([-+]?\\d[\\d.,]*)' : '([\\s\\S]+?)') : '') + b; }, '') + '$';
+      var src = '^' + lit.map(esc).reduce(function (a, b, i) { return a + (i ? (nom[i - 1].charAt(0) === '#' ? '([-+]?\\d[\\d.,]*)' : (/[A-Za-zÁÉÍÓÚáéíóúñÑ]$/.test(lit[i - 1]) ? '([\\s\\S]*?)' : '([\\s\\S]+?)')) : '') + b; }, '') + '$';
       var largo = lit.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
       P.push({re: new RegExp(src), nom: nom, v: v, lit: largo, pre: lit[0]}); });
     P.sort(function (a, b) { return (b.pre.length - a.pre.length) || (b.lit.length - a.lit.length); });
@@ -10623,6 +10647,8 @@ var I18N_MP = (function () {
       try { rg = d0.getMonth() === d1.getMonth() ? new Intl.DateTimeFormat(loc(L).replace('-u-nu-latn', ''), {month: 'short', day: 'numeric'}).formatRange(d0, d1)
         : fmt(L, d0, {month: 'short', day: 'numeric'}) + ' – ' + fmt(L, d1, {month: 'short', day: 'numeric'}); } catch (e) {}
       if (rg) { var cola = x[5] ? (tr(x[5], L, 3) || exacto(x[5], L) || x[5]) : ''; return rg + (x[5] ? ' · ' + cola : ''); } }
+    s = s.replace(/\b(\d{1,2}) al (\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?: de (\d{4}))?/gi, function (t, d1, d2, ml, y) {
+      try { var yy = +(y || 2026), mm = idxMes(ml), op = {day: 'numeric', month: 'long'}; if (y) op.year = 'numeric'; return new Intl.DateTimeFormat(loc(L).replace('-u-nu-latn', ''), op).formatRange(new Date(yy, mm, +d1, 12), new Date(yy, mm, +d2, 12)); } catch (e) { return t; } });
     if (/\b(de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre))\b/i.test(s))
       s = s.replace(RX_LARGA, function (t, dl, d, ml, y) { var dt = new Date(+(y || 2026), idxMes(ml), +d, 12), op = {day: 'numeric', month: 'long'};
         if (dl) op.weekday = 'long'; if (y) op.year = 'numeric'; var f = fmt(L, dt, op); if (!f) return t; return /^[a-záéíóúñ]/.test(t) && !dl ? f : f.charAt(0).toUpperCase() + f.slice(1); });
@@ -10638,26 +10664,36 @@ var I18N_MP = (function () {
   function lista(s, L) { var p = s.split(' · '); if (p.length < 2) return null; var ok = 0;
     var r = p.map(function (x) { var m = x.match(/^(.+?) (\d+(?:[.,]\d+)?)$/); if (!m) return null; var t = exacto(m[1], L); if (t != null) ok++; return (t != null ? t : m[1]) + ' ' + m[2]; });
     return r.indexOf(null) < 0 && ok ? r.join(' · ') : null; }
-  function tr(s, L, prof) {
+  /* marcas repetidas ({x} … {x}): cada una toma su valor en orden; {x2} = la 2.ª {x} del español (para cambiar el orden en otro idioma) */
+  function cual(nom, n, vistos) { var mm = /^(#?[A-Za-z]+)(\d+)$/.exec(n), base = n, k;
+    if (mm && nom.indexOf(n) < 0 && nom.indexOf(mm[1]) >= 0) { base = mm[1]; k = +mm[2]; } else { k = vistos[n] = (vistos[n] || 0) + 1; }
+    for (var q = 0, c = 0; q < nom.length; q++) if (nom[q] === base && ++c === k) return q;
+    return nom.indexOf(base); }
+  function subTr(cc, L, prof) { var u = tr(cc, L, prof); if (u != null) return u;
+    if (/^[a-záéíóúñ]/.test(cc)) { u = tr(cc.charAt(0).toUpperCase() + cc.slice(1), L, prof); if (u != null) return (/^(de|zh_tw|zh_cn|ar|ru)$/.test(L) || !/^[A-ZÁÉÍÓÚÑÀ-Ý][a-zà-ÿ]/.test(u)) ? u : u.charAt(0).toLowerCase() + u.slice(1); }
+    if (prof < 5 && cc.indexOf(' y ') > 0) { var ps = cc.split(' y '), ok = 0, r = ps.map(function (x) { var y = subTr(x.trim(), L, prof + 1); if (y != null) ok++; return y == null ? x : y; });
+      if (ok === ps.length) { var yy = exacto('y', L); return r.join(yy && yy !== 'y' ? ' ' + String(yy).trim() + ' ' : ' y '); } }
+    return null; }
+  function tr(s, L, prof, sinFecha) {
     if (!s) return null; var t = exacto(s, L); if (t != null) return t;
     if (prof > 0 && (t = lista(s, L)) != null) return t;
-    if (prof > 2) return fechas(s, L);
+    if (prof > 2) return sinFecha ? null : fechas(s, L);
     var P = patrones(L);
     for (var i = 0; i < P.length; i++) { var p = P[i]; if (p.pre && s.lastIndexOf(p.pre, 0) !== 0) continue; if (p.lit && s.indexOf(p.lit) < 0) continue;
       var m = s.match(p.re); if (!m) continue;
-      var out = p.v.replace(/\{(#?\w+)\}/g, function (x, n) { var j = p.nom.indexOf(n); if (j < 0) return x; var c = m[j + 1], cc = c.trim();
-        var u = /[A-Za-zÁÉÍÓÚáéíóúñ]/.test(cc) ? tr(cc, L, prof + 1) : null; return u == null ? c : c.replace(cc, u); });
+      var vistos = {}; var out = p.v.replace(/\{(#?\w+)\}/g, function (x, n) { var j = cual(p.nom, n, vistos); if (j < 0) return x; var c = m[j + 1] || '', cc = c.trim(); if (!cc) return c;
+        var u = /[A-Za-zÁÉÍÓÚáéíóúñ]/.test(cc) ? subTr(cc, L, prof + 1) : null; return u == null ? c : c.replace(cc, u); });
       return out; }
-    return fechas(s, L);
+    return sinFecha ? null : fechas(s, L);
   }
   function trad(s, L) {
     var M = EST.memo[L] || (EST.memo[L] = {n: 0, m: Object.create(null)}), r = M.m[s];
     if (r !== undefined) return r === '' ? null : r;
-    r = tr(s, L, 0);
+    r = tr(s, L, 0, true);   /* primero frases completas; las fechas solas, al final */
     /* «🕒 texto», «⚠️ texto», «texto ›»: emoji o flecha pegados a un texto de interfaz conocido */
     if (r == null) { var px = s.match(/^([^A-Za-zÁÉÍÓÚáéíóúñÑ0-9¿¡«"(]+)([\s\S]*[A-Za-zÁÉÍÓÚáéíóúñÑ][\s\S]*)$/);
       if (px) { var r2 = tr(px[2], L, 1); if (r2 != null) r = px[1] + r2; }
-      if (r == null) { var sx = s.match(/^([\s\S]*[A-Za-zÁÉÍÓÚáéíóúñÑ.?!)])(\s*[›»→✓]+)$/); if (sx) { var r3 = tr(sx[1], L, 1); if (r3 != null) r = r3 + sx[2]; } } } if (M.n > 30000) { M.m = Object.create(null); M.n = 0; } M.m[s] = r == null ? '' : r; M.n++; return r;
+      if (r == null) { var sx = s.match(/^([\s\S]*[A-Za-zÁÉÍÓÚáéíóúñÑ.?!)])(\s*[›»→✓]+)$/); if (sx) { var r3 = tr(sx[1], L, 1); if (r3 != null) r = r3 + sx[2]; } } } if (r == null) r = fechas(s, L); if (M.n > 30000) { M.m = Object.create(null); M.n = 0; } M.m[s] = r == null ? '' : r; M.n++; return r;
   }
   /* ---------- DOM ---------- */
   function salta(el) { return !el || (el.closest && el.closest(SALTA)); }
@@ -10665,9 +10701,11 @@ var I18N_MP = (function () {
   var SALTA_ATR = SALTA.replace('textarea,', '');
   function saltaAtr(el) { return !el || (el.closest && el.closest(SALTA_ATR)); }
   function nodo(n, L) {
-    var s = n.nodeValue; if (!s || n.__i18mp === s) return; var p = n.parentNode;
+    var s = n.nodeValue; if (!s || (n.__i18mp === s && n.__i18mpG === EST.gen)) return; var p = n.parentNode; n.__i18mpG = EST.gen;
+    if (p && p.nodeType === 1 && p.matches && (p.matches(DATOS) || (p.closest && p.closest('.frase p')))) { var CC0 = cont(L), kk = s.replace(/\s+/g, ' ').trim();
+      if (CC0 && kk && Object.prototype.hasOwnProperty.call(CC0, kk) && CC0[kk]) { n.nodeValue = s.replace(kk, CC0[kk]); n.__i18mp = n.nodeValue; return; } }
     /* nombres de comida/alimento: son datos; solo se traduce si el texto completo es interfaz propia del diccionario («➕ Agregar lo que comí (extra)») */
-    if (p && p.nodeType === 1 && p.matches && p.matches(DATOS) && !salta(p)) { var k = s.replace(/\s+/g, ' ').trim(), r0 = D[k], c0 = COL.indexOf(L), v0 = r0 && c0 >= 0 ? r0[c0] : null;
+    if (p && p.nodeType === 1 && p.matches && p.matches(DATOS) && !salta(p)) { var k = s.replace(/\s+/g, ' ').trim(), r0 = D[k], c0 = COL.indexOf(L), v0 = r0 && c0 >= 0 ? r0[c0] : null; if ((v0 == null || v0 === 0) && ext(L) && r0) v0 = ext(L)[k] || null;
       if (typeof v0 === 'string' && v0 && v0 !== k && s.indexOf(k) >= 0) n.nodeValue = s.replace(k, v0); n.__i18mp = n.nodeValue; return; }
     if (!p || p.nodeType !== 1 || salta(p) || (p.matches && p.matches(DATOS))) { n.__i18mp = s; return; }
     if (!/[A-Za-zÁÉÍÓÚáéíóúñÑ]/.test(s)) { n.__i18mp = s; return; }
@@ -10677,8 +10715,8 @@ var I18N_MP = (function () {
   }
   function attrs(el, L) {
     if (!el.getAttribute || saltaAtr(el)) return;
-    for (var i = 0; i < ATTRS.length; i++) { var a = ATTRS[i], s = el.getAttribute(a); if (!s || (el.__i18mpA && el.__i18mpA[a] === s)) continue;
-      var t = trad(s.trim().replace(/\s+/g, ' '), L); if (t != null && t !== s) el.setAttribute(a, t); (el.__i18mpA = el.__i18mpA || {})[a] = el.getAttribute(a); }
+    for (var i = 0; i < ATTRS.length; i++) { var a = ATTRS[i], s = el.getAttribute(a); if (!s || (el.__i18mpA && el.__i18mpA[a] === s && el.__i18mpA[a + '_g'] === EST.gen)) continue;
+      var t = trad(s.trim().replace(/\s+/g, ' '), L); if (t != null && t !== s) el.setAttribute(a, t); (el.__i18mpA = el.__i18mpA || {})[a] = el.getAttribute(a); el.__i18mpA[a + '_g'] = EST.gen; }
     if (el.tagName === 'INPUT' && /^(button|submit)$/i.test(el.type) && el.value) { var v = trad(el.value.trim(), L); if (v != null && v !== el.value) el.value = v; }
   }
   /* agenda: letras D L M M J V S de la tira (.agstrip small) → inicial del día en el idioma (se resuelve la M con sus vecinos) */
@@ -10704,11 +10742,11 @@ var I18N_MP = (function () {
     while ((n = w.nextNode())) { if (n.nodeType === 3) nodo(n, L); else { attrs(n, L); if (n.classList && n.classList.contains('agstrip')) tira(n, L); else if (n.childElementCount >= 7) semana7(n, L); } }
     if (root.nodeType === 1 && root.closest) { var s = root.closest('.agstrip'); if (s) tira(s, L); if (root.childElementCount >= 7) semana7(root, L); }
   }
-  function todo() { var L = lang(); if (L === 'es') return; EST.lang = L; try { document.documentElement.lang = L.replace('_', '-').replace('es-usted', 'es'); } catch (e) {} aplicar(document.body, L); }
+  function todo() { var L = lang(); if (L === 'es') return; cargarExt(L); cargarCont(L); if (esperando(L)) return; EST.lang = L; try { if (L === 'ar') document.documentElement.dir = 'rtl'; } catch (e) {} try { document.documentElement.lang = L.replace('_', '-').replace('es-usted', 'es'); } catch (e) {} aplicar(document.body, L); }
   function iniciar() {
     if (EST.obs || typeof MutationObserver === 'undefined' || !document.body) return;
     EST.obs = new MutationObserver(function (M) {
-      var L = lang(); if (L === 'es') return; var t0 = (window.performance && performance.now()) || 0;
+      var L = lang(); if (L === 'es') return; cargarExt(L); cargarCont(L); if (esperando(L)) return; var t0 = (window.performance && performance.now()) || 0;
       if (EST.lang !== L) { EST.lang = L; aplicar(document.body, L); }
       else for (var i = 0; i < M.length; i++) { var m = M[i];
         if (m.type === 'characterData') nodo(m.target, L);

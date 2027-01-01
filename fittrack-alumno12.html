@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script src="i18n/motor.js?v=20261231a"></script><!-- LANG-APP-1231: lo que viene de los datos (plan, avisos, frase) en el idioma del alumno -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>FitTrack — Mi Entrenamiento</title>
 
@@ -14094,14 +14095,14 @@ var AFTN_PAIS={"+1": {"pais": "EE. UU.", "lineas": {"vitE": "• Vitamina E 400 
    ventana/hoja abierta → lo de «Mi plan y registros» (le pregunta al iframe {ft:'atras'}) → pestaña principal → pantalla Rutina.
    En la pantalla principal avisa «toca otra vez para salir» y la siguiente vez sale. Entradas propias en el historial que se reponen al tocar
    la pantalla (Chrome ignora las que se ponen sin interacción). */
-function __aftSalida(){ var L=(navigator.language||'es').slice(0,2), T={es:['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'],en:['You left ArtFitTrack','You can close this tab or switch apps now.','Open again'],pt:['Você saiu do ArtFitTrack','Já pode fechar esta aba.','Entrar de novo']}[L]||['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'];
+function __aftSalida(){ var L=(function(){try{if(typeof currentLang!=='undefined'&&currentLang)return String(currentLang).slice(0,2);}catch(e){}return (navigator.language||'es').slice(0,2);})(), T={es:['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'],en:['You left ArtFitTrack','You can close this tab or switch apps now.','Open again'],pt:['Você saiu do ArtFitTrack','Já pode fechar esta aba.','Entrar de novo']}[L]||['Saliste de ArtFitTrack','Ya puedes cerrar esta pestaña o cambiar de app.','Volver a entrar'];
   var o=document.createElement('div'); o.id='aft-salida'; o.style.cssText='position:fixed;inset:0;z-index:100000;background:#0b3d44;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:inherit';
   o.innerHTML='<div style="font-size:22px;font-weight:800;margin-bottom:10px">'+T[0]+'</div><div style="opacity:.85;margin-bottom:22px">'+T[1]+'</div><button type="button" style="min-height:48px;padding:0 22px;border:0;border-radius:12px;background:#fff;color:#0b3d44;font-weight:800;font-size:16px">'+T[2]+'</button>';
   o.querySelector('button').onclick=function(){ location.reload(); };
   document.body.appendChild(o); }
 function __aftSalir(prof, setIgn){ try{ setIgn(0); }catch(e){} var antes=location.href; try{ history.go(-(prof+1)); }catch(e){}
   setTimeout(function(){ if(document.visibilityState==='visible' && location.href===antes){ try{ window.close(); }catch(e){} setTimeout(function(){ if(document.visibilityState==='visible' && !document.getElementById('aft-salida')) __aftSalida(); },350); } },800); }
-function __aftSalirDlg(salir, quedar){ var L=(navigator.language||'es').slice(0,2), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
+function __aftSalirDlg(salir, quedar){ var L=(function(){try{if(typeof currentLang!=='undefined'&&currentLang)return String(currentLang).slice(0,2);}catch(e){}return (navigator.language||'es').slice(0,2);})(), T={es:['¿Salir de ArtFitTrack?','Quedarme','Salir'],en:['Exit ArtFitTrack?','Stay','Exit'],pt:['Sair do ArtFitTrack?','Ficar','Sair'],it:['Uscire da ArtFitTrack?','Resta','Esci'],fr:['Quitter ArtFitTrack ?','Rester','Quitter'],de:['ArtFitTrack verlassen?','Bleiben','Verlassen']}[L]||['¿Salir de ArtFitTrack?','Quedarme','Salir'];
   var o=document.createElement('div'); o.id='aft-salir-dlg'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true');
   o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
   o.innerHTML='<div style="background:#fff;border-radius:18px;max-width:420px;width:100%;padding:20px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:inherit"><div style="font-size:18px;font-weight:800;color:#0b3d44;margin-bottom:14px;text-align:center">'+T[0]+'</div><div style="display:flex;gap:10px"><button type="button" data-q style="flex:1;min-height:48px;border:0;border-radius:12px;background:#0F8F9C;color:#fff;font-weight:800;font-size:16px">'+T[1]+'</button><button type="button" data-s style="flex:1;min-height:48px;border:2px solid #cfd8da;border-radius:12px;background:#fff;color:#0b3d44;font-weight:700;font-size:16px">'+T[2]+'</button></div></div>';
@@ -15102,14 +15103,34 @@ function aftLangClave(){ var L = (typeof currentLang === 'string' && currentLang
 (function(){
   function conLang(src, L){ if (!src) return src; if (/([?&#])lang=[^&#]*/.test(src)) return src.replace(/([?&#])lang=[^&#]*/, '$1lang=' + L); return src + (src.indexOf('?') >= 0 || src.indexOf('#') >= 0 ? '&' : '?') + 'lang=' + L; }
   function refrescar(){ var L = aftLangClave(); ['mp-frame','tool-frame','farma-frame'].forEach(function(id){ var f = document.getElementById(id); if (!f) return; var s = f.getAttribute('src'); if (!s) return; var n = conLang(s, L); if (n !== s) f.setAttribute('src', n); }); }
-  try{ var _ol = onLangChange; onLangChange = function(){ var r = _ol.apply(this, arguments); try{ refrescar(); }catch(e){} return r; }; }catch(e){}
+  /* textos de la app que le faltaban a cada idioma: vienen en i18n/<idioma>.json (sección k) y se agregan sin pisar los que ya hay */
+  var _extK = {};
+  function cargarK(L){ if (!L || L === 'es' || L === 'en' || _extK[L] || !LANGS[L]) return; _extK[L] = 1;
+    try{ fetch('i18n/' + L + '.json?v=20261231a', {cache: 'default'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      var K = j && j.k; if (!K) return; var n = 0; Object.keys(K).forEach(function(k){ if (LANGS[L][k] === undefined && typeof K[k] === 'string'){ LANGS[L][k] = K[k]; n++; } });
+      if (n && currentLang === L){ try{ applyLang(); if (typeof onLangChange === 'function') onLangChange(); }catch(e){} } }).catch(function(){}); }catch(e){} }
+  /* lo que la app ya tiene traducido en LANGS también sirve cuando una pantalla pinta ese mismo texto fijo en español (texto completo o cada pedazo entre etiquetas) */
+  var _e2 = '';
+  function extraLangs(L){ var out = {}, es = LANGS.es, dst = L === 'es_usted' ? null : LANGS[L]; if (!es || (L !== 'es_usted' && !dst)) return null;
+    function nrm(x){ return String(x).replace(/\s+/g, ' ').trim(); }
+    function put(a, b){ a = nrm(a); b = String(b).trim(); if (!a || !b || a === nrm(b) || !/[A-Za-zÁÉÍÓÚáéíóúñÑ]{2}/.test(a) || out[a] !== undefined) return; out[a] = b; }
+    function add(a, b){ if (typeof a !== 'string' || typeof b !== 'string' || !a || !b || a === b) return; var pa = a.split(/<[^>]*>/), pb = b.split(/<[^>]*>/);
+      if (pa.length === 1){ if (pb.length === 1) put(a, b); return; } if (pa.length !== pb.length) return; for (var i = 0; i < pa.length; i++) put(pa[i], pb[i]); }
+    Object.keys(es).forEach(function(k){ if (/_u$/.test(k)) return; var u = es[k + '_u'];
+      if (L === 'es_usted'){ if (typeof u === 'string') add(es[k], u); return; }
+      add(es[k], dst[k]); if (typeof u === 'string') add(u, dst[k]); });
+    return out; }
+  function motor(){ try{ if (window.AFT_I18N && AFT_I18N.setLang){ var L = aftLangClave(); AFT_I18N.setLang(L); if (typeof currentAlumno !== 'undefined' && currentAlumno) AFT_I18N.setNip(currentAlumno);
+    if (AFT_I18N.setExtra && L !== 'es'){ var firma = L + '|' + Object.keys(LANGS[L === 'es_usted' ? 'es' : L] || {}).length; if (firma !== _e2){ _e2 = firma; AFT_I18N.setExtra(extraLangs(L)); } } } }catch(e){} }
+  try{ var _ol = onLangChange; onLangChange = function(){ var r = _ol.apply(this, arguments); try{ cargarK(currentLang); refrescar(); motor(); }catch(e){} return r; }; }catch(e){}
+  try{ cargarK(currentLang); motor(); }catch(e){}
   window.aftLangRefrescar = refrescar;
   /* sin idioma elegido en este celular (ni confirmado, ni el que fijó Noé): se usa el de su ficha de ArtFitTrack (aft/alumnos/<nip>/idioma) */
   function idiomaFicha(nip){ try{ if (!nip || typeof db === 'undefined' || (typeof _r278Elegido === 'function' && _r278Elegido())) return;
     db.ref('aft/alumnos/' + nip + '/idioma').once('value').then(function(s){ var v = String((s && s.val()) || '').toLowerCase().replace('-', '_');
       if (currentAlumno !== nip || (typeof _r278Elegido === 'function' && _r278Elegido())) return;
       if (v && v !== 'es' && LANGS[v] && v !== currentLang && typeof _r278Aplicar === 'function') _r278Aplicar(v); }).catch(function(){}); }catch(e){} }
-  try{ var _r278e = r278Entrada; r278Entrada = function(nip){ var r = _r278e.apply(this, arguments); setTimeout(function(){ idiomaFicha(nip); }, 1500); return r; }; }catch(e){}
+  try{ var _r278e = r278Entrada; r278Entrada = function(nip){ var r = _r278e.apply(this, arguments); setTimeout(function(){ idiomaFicha(nip); }, 1500); try{ if (window.AFT_I18N && AFT_I18N.setNip) AFT_I18N.setNip(nip); motor(); }catch(e){} return r; }; }catch(e){}
 })();
 </script>
 </body>
