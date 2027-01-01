@@ -10762,6 +10762,10 @@ var I18N_MP = (function () {
       if (x.nodeType === 1 && x.matches && x.matches(SALTA)) { attrs(x, L); return NodeFilter.FILTER_REJECT; } return NodeFilter.FILTER_ACCEPT; }}), n;
     while ((n = w.nextNode())) { if (n.nodeType === 3) nodo(n, L); else { attrs(n, L); if (n.classList && n.classList.contains('agstrip')) tira(n, L); else if (n.childElementCount >= 7) semana7(n, L); } }
     if (root.nodeType === 1 && root.closest) { var s = root.closest('.agstrip'); if (s) tira(s, L); if (root.childElementCount >= 7) semana7(root, L); }
+    /* FRASE-I18N-0101 (caso TingWen Wang, zh_tw): la frase del coach (.frase p) se salta arriba, pero sí se traduce con su traducción guardada;
+       antes solo la veía todo() y, al volver a pintarse la pantalla, se quedaba en español */
+    try { var fp = []; if (root.nodeType === 1 && root.closest && root.closest('.frase p')) fp = [root.closest('.frase p')]; else if (root.querySelectorAll) fp = root.querySelectorAll('.frase p');
+      Array.prototype.forEach.call(fp, function (e) { for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) nodo(c, L); }); } catch (e) {}
   }
   function todo() { var L = lang(); if (L === 'es') return; cargarExt(L); cargarCont(L); if (esperando(L)) return; EST.lang = L; try { if (L === 'ar') document.documentElement.dir = 'rtl'; } catch (e) {} try { document.documentElement.lang = L.replace('_', '-').replace('es-usted', 'es'); } catch (e) {} aplicar(document.body, L); try { document.querySelectorAll('.frase p').forEach(function (e) { for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) nodo(c, L); }); } catch (e) {} }
   function iniciar() {
