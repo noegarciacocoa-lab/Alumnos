@@ -11586,9 +11586,10 @@ ACT.pnlSem = function (el) { var v = +el.dataset.v; S.PNL.lunes = v ? sumaDias(p
    Mis clientes › «Ingresos e invitaciones»: botón «＋ Nuevo ingreso» (nombre, teléfono, email, género, idioma, fecha de inicio).
    Al guardar: NIP de 4 dígitos libre (verificado contra aft/alumnos, fittrack_ingreso y fittrack_data/alumnos, solo lectura shallow,
    justo antes de escribir) → aft/alumnos/<nip> = {nombre, perfil:{telefono,email,genero}, estado:'ingreso', mod:'gestion', idioma,
-   creadoEn, chequeo:{proximo, formulario:'ingreso_registro', tipo:'ingreso'}, pago:{precio8:2800}}; se relee para verificar.
+   creadoEn, chequeo:{proximo, formulario:'ingreso_registro', tipo:'ingreso'}, pago:{precio8:3000 desde el 1 ene 2027 (antes 2800)}}; se relee para verificar.
+   PRECIO-2027 (Noé 1 ene 2027 «3.si»): el precio y el enlace de pago de un nuevo ingreso salen de la fecha: $3,000 desde el 1 ene 2027.
    Después muestra para copiar el NIP, su enlace a la app completa (ENTRADA-1229: fittrack-alumno12.html?nip=, nunca mi-plan.html suelto) y su enlace de pago. Cada tarjeta de ingreso tiene «🔗 Enlaces y NIP». */
-var ING_APP = 'https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html?nip='   /* ENTRADA-1229: la app completa, nunca mi-plan.html suelto */, ING_PAGO = 'https://buy.stripe.com/28EeV6bUT8Yj7N6ggqcbC00?client_reference_id=';
+var ING_APP = 'https://noegarciacocoa-lab.github.io/Alumnos/fittrack-alumno12.html?nip='   /* ENTRADA-1229: la app completa, nunca mi-plan.html suelto */, ING_PAGO = (hoy() >= '2027-01-01' ? 'https://buy.stripe.com/9B64gs2kj2zV2sMd4ecbC05' : 'https://buy.stripe.com/28EeV6bUT8Yj7N6ggqcbC00') + '?client_reference_id=';   /* PRECIO-2027: enlace de $3,000 desde el 1 ene 2027 */
 function ingCopiar(t, msg) { try { if (typeof copia === 'function') return copia(t, msg) } catch (e) {} try { navigator.clipboard.writeText(t); aviso(msg || '✓ Copiado') } catch (e) { aviso('No pude copiar: selecciónalo a mano', 1) } }
 ACT.ingNuevo = function () {
   var f0 = sumaDias(hoy(), 3);
@@ -11614,7 +11615,7 @@ ACT.ingGuardar = function (el) {
     return get('aft/alumnos/' + n).then(function (x) {   // segunda verificación justo antes de escribir: nunca se pisa a nadie
       if (x) throw new Error('El NIP ' + n + ' se acaba de ocupar; vuelve a guardar');
       var perfil = { telefono: tel, email: mail, genero: gen }; Object.keys(perfil).forEach(function (k) { if (!perfil[k]) delete perfil[k] });
-      var o = { nombre: nom, perfil: perfil, estado: 'ingreso', mod: 'gestion', idioma: idi, creadoEn: ahora(), chequeo: { proximo: ini, formulario: 'ingreso_registro', tipo: 'ingreso' }, pago: { precio8: 2800 } };
+      var o = { nombre: nom, perfil: perfil, estado: 'ingreso', mod: 'gestion', idioma: idi, creadoEn: ahora(), chequeo: { proximo: ini, formulario: 'ingreso_registro', tipo: 'ingreso' }, pago: { precio8: hoy() >= '2027-01-01' ? 3000 : 2800 } };   /* PRECIO-2027 */
       return patch('aft/alumnos/' + n, o).then(function () { return get('aft/alumnos/' + n) }).then(function (r) {
         if (!r || r.nombre !== nom || r.estado !== 'ingreso') throw new Error('Se guardó pero al releer no quedó igual; revisa la ficha del NIP ' + n);
         S.A[n] = r; try { bit(n, 'alta', null, 'nuevo ingreso en ArtFitTrack') } catch (e) {}

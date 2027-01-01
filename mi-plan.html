@@ -4774,7 +4774,7 @@ function aftAltaTest(nip) {
       var met = {st: 'tarjeta (Stripe)', tr: 'transferencia en México', regalo: 'tarjeta de regalo'}[pg.metodo] || (pg.metodo === 'remitly' ? (clave === '+1' ? 'Remitly u otra app (EE. UU.)' : 'transferencia internacional') : (pg.metodo || ''));
       var perfil = {telefono: d.whatsapp || '', email: d.correo || '', genero: d.sexo || ''};
       Object.keys(perfil).forEach(function (k) { if (!perfil[k]) delete perfil[k]; });
-      var pago = {precio8: +((cr.plan || {}).precio || pg.monto || 2800), moneda: 'MXN', tipo: pg.metodo === 'st' ? 'suscripcion' : 'transferencia', metodo: met, estado: pg.estado || 'sin_aviso'};
+      var pago = {precio8: +((cr.plan || {}).precio || pg.monto || (f0 >= '2027-01-01' ? 3000 : 2800)), moneda: 'MXN',   /* PRECIO-2027: sin dato, $3,000 si hizo su test desde el 1 ene 2027 */ tipo: pg.metodo === 'st' ? 'suscripcion' : 'transferencia', metodo: met, estado: pg.estado || 'sin_aviso'};
       if (/comprobante/.test(pago.estado) && cr.ref) pago.comprobante = cr.ref;
       if (pg.folio) pago.folio = pg.folio;
       var ing = {test: f0, cuenta: f0, origen: 'test de ingreso', ref: cr.ref || ''};
