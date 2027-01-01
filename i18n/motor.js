@@ -3,8 +3,8 @@
    lo que viene de los datos (plan, avisos, frase del coach\u2026).
    Idioma: ?lang= o #\u2026&lang= (la app completa lo manda al abrir una pantalla); si no viene, el del globo de ese celular (fittrack_lang).
    1) Diccionario fijo: i18n/<idioma>.json \u2192 {t: {texto en espa\u00F1ol: traducci\u00F3n}}; {x} (cualquier valor) y {#n} (n\u00FAmero) son patrones.
-   2) Contenido del alumno (lo programado para \u00E9l, que el coach escribe en espa\u00F1ol): aft/coach/i18n_alumnos/<nip>/<idioma> y
-      aft/coach/i18n_global/<idioma> \u2192 {clave: {s: texto en espa\u00F1ol, t: traducci\u00F3n}}.
+   2) Contenido del alumno (lo programado para \u00E9l, que el coach escribe en espa\u00F1ol): aft/i18n/<nip>/<idioma>
+      \u2192 {clave: {s: texto en espa\u00F1ol, t: traducci\u00F3n}}; lo que falta se pide solo (AUTO-I18N-1231).
    Lo que escribe el alumno (inputs, textarea) nunca se toca. [data-noi18n] excluye algo.
    API: AFT_I18N.setLang(idioma), AFT_I18N.setNip(nip), AFT_I18N.tr(texto), AFT_I18N.faltan */
 (function () {
@@ -129,10 +129,11 @@
   function saltaAtr(el) { return !el || (el.closest && el.closest(SALTA_ATR)); }
   function nodo(n) {
     var s = n.nodeValue; if (!s || (n.__i18 === s && n.__i18g === EST.gen)) return; var p = n.parentNode;
+    if (n.__i18t != null && s === n.__i18t && n.__i18o != null) s = n.__i18o;   /* ya muestra mi traducci\u00F3n: se traduce desde su original, nunca desde lo traducido */
     if (!p || p.nodeType !== 1 || salta(p) || !LET.test(s) || (p.tagName === 'OPTION' && !p.hasAttribute('value'))) { n.__i18 = s; n.__i18g = EST.gen; return; }
     var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2].replace(/\s+/g, ' '), t = trad(core);
     if (t != null && t !== core) { var orig = n.nodeValue; n.nodeValue = m[1] + t + m[3]; if (n.__i18o == null) n.__i18o = orig; n.__i18t = n.nodeValue; toca(n); }
-    else if (t == null && X && /[\u00E1\u00E9\u00ED\u00F3\u00FA\u00F1\u00BF\u00A1]|\b(de|tu|tus|el|la|los|las|que|con|para|del|una)\b/i.test(core)) API.faltan[core] = (API.faltan[core] || 0) + 1;
+    else if (t == null && X && /[\u00E1\u00E9\u00ED\u00F3\u00FA\u00F1\u00BF\u00A1]|\b(de|tu|tus|el|la|los|las|que|con|para|del|una)\b/i.test(core)) { API.faltan[core] = (API.faltan[core] || 0) + 1; autoProgramar(); }
     n.__i18 = n.nodeValue; n.__i18g = EST.gen;
   }
   function attrs(el) {
@@ -164,14 +165,28 @@
   }
   function listoDom(f) { if (document.body) f(); else document.addEventListener('DOMContentLoaded', f); }
   function refrescar() { EST.gen++; EST.memo = Object.create(null); EST.pat = null; API.listo = !!X; API.faltan = {}; listoDom(function () { observar(); todo(); }); }
-  function jget(u) { return fetch(u, {cache: 'default'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function jget(u, fresco) { return fetch(u, {cache: fresco ? 'no-store' : 'default'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function cargarFijo() { var mi = ++EST.pide, l = L; if (l === 'es') return;
     jget(base + l + '.json?v=' + VER).then(function (j) { if (mi !== EST.pide || l !== L) return; X = (j && j.t) || {}; refrescar(); }); }
-  function cargarContenido() { var l = L, n = nip; if (l === 'es') return;
-    var ps = [jget(DB + 'aft/coach/i18n_global/' + l + '.json')]; if (n) ps.push(jget(DB + 'aft/coach/i18n_alumnos/' + n + '/' + l + '.json'));
-    Promise.all(ps).then(function (rr) { if (l !== L || n !== nip) return; var t = {};
-      rr.forEach(function (o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (h) { var x = o[h]; if (x && x.s && x.t) t[norm(x.s)] = x.t; }); });
-      C = t; refrescar(); }); }
+  /* AUTO-I18N-1231: la traducci\u00F3n de lo programado vive en aft/i18n/<nip>/<idioma>: las reglas solo le dejan leer lo suyo
+     (aft/coach no; y no va en aft/alumnos porque la app lo escucha en vivo). Lo que todav\u00EDa no tiene traducci\u00F3n se pide solo (aft/i18n_cola/<nip>/<idioma>/<h>/<p> = {s})
+     y lo traduce la funci\u00F3n traducirAlumno del servidor; aqu\u00ED se vuelve a leer a los pocos segundos. Espa\u00F1ol y usted no se piden. */
+  var AUTO = {pedidos: Object.create(null), n: 0, t: null, r: null, vueltas: 0};
+  function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+  function clave(s) { return 'h' + fnv(s) + '_' + s.length; }
+  function cargarContenido(fresco) { var l = L, n = nip; if (l === 'es' || !n) return;
+    jget(DB + 'aft/i18n/' + n + '/' + l + '.json', fresco).then(function (o) { if (l !== L || n !== nip) return; var t = {}, c = 0;
+      if (o && typeof o === 'object') Object.keys(o).forEach(function (h) { var x = o[h]; if (x && x.s && x.t) { t[norm(x.s)] = x.t; c++; } });
+      var antes = C ? Object.keys(C).length : -1; C = t; if (c !== antes) refrescar(); }); }
+  function autoProgramar() { if (AUTO.t || L === 'es' || L === 'es_usted' || !nip || !X) return; AUTO.t = setTimeout(autoPedir, 2500); }
+  function autoPedir() { AUTO.t = null; var l = L, n = nip; if (l === 'es' || l === 'es_usted' || !n || AUTO.n >= 300) return;
+    var o = {}, c = 0, p = 'p' + Date.now().toString(36);
+    Object.keys(API.faltan).forEach(function (s) { s = norm(s); var k = l + '|' + s; if (c >= 80 || AUTO.n + c >= 300 || !s || s.length < 3 || s.length > 1500 || AUTO.pedidos[k] || (C && C[s])) return;
+      AUTO.pedidos[k] = 1; var e = {}; e[p] = {s: s}; o[clave(s)] = e; c++; });
+    if (!c) return; AUTO.n += c;
+    fetch(DB + 'aft/i18n_cola/' + n + '/' + l + '.json', {method: 'PATCH', body: JSON.stringify(o)}).catch(function () {});
+    AUTO.vueltas = 0; autoRecargar(); }
+  function autoRecargar() { clearTimeout(AUTO.r); AUTO.r = setTimeout(function () { AUTO.vueltas++; cargarContenido(true); if (AUTO.vueltas < 4) autoRecargar(); }, [6000, 12000, 25000, 60000][AUTO.vueltas] || 60000); }
   API.setLang = function (l2) { l2 = limpiaLang(l2); if (l2 === L) return; regresa(); L = API.lang = l2; X = null; C = null; E2 = null; EST.gen++; EST.memo = Object.create(null); EST.pat = null; if (L !== 'es') { cargarFijo(); cargarContenido(); } };
   /* textos que la app ya tiene traducidos en su propia tabla (LANGS de la app completa): si una pantalla los pinta fijos en espa\u00F1ol, tambi\u00E9n se traducen */
   API.setExtra = function (o) { E2 = o && typeof o === 'object' ? o : null; EST.gen++; EST.memo = Object.create(null); EST.pat = null; if (L !== 'es' && E2) listoDom(function () { observar(); todo(); }); };
