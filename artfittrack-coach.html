@@ -15993,5 +15993,103 @@ function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigi
   window.__reorgHist = {todas: todas, destinos: destinos, parte: parte};
 })();
 </script>
+<script id="leyenda-cal-1231">
+/* LEYENDA-CAL-1231 (Noé 31 dic 18:25; 18:36 «Si»): debajo del calendario, a qué color pertenece cada tarea, igual que en la tarjeta que ven
+   los alumnos (tercer aviso de registro y tarjeta de Autogestión Integral). Pasos deja de compartir el rosa de Cardio: ahora es verde, como en
+   la app de los alumnos. Las marcas (✓ ½ ✗ ⏰ 📦 ⏩ ↪️) siguen en su leyenda de arriba. */
+(function () {
+  if (typeof TK !== 'object' || !TK || typeof fPlan2 !== 'function') return;
+  if (TK.pasos) TK.pasos[1] = '#2E9E5B';
+  var st = document.createElement('style');
+  st.textContent = '.tkcol{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--tx2,#3F4F55);margin:10px 0 0}' +
+    '.tkcol span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.tkcol i{display:inline-block;width:14px;height:14px;border-radius:4px;font-style:normal;flex:0 0 auto}' +
+    '.tkcol .tkcg i{background:#BFC5CA}';
+  document.head.appendChild(st);
+  var ORDEN = ['pesas', 'cardio', 'dieta', 'pasos', 'formulario', 'metricas', 'fotos', 'mensaje', 'video'];
+  var NOM = {pesas: 'Entrenamiento', cardio: 'Cardio', dieta: 'Nutrición', pasos: 'Pasos', formulario: 'Formulario', metricas: 'Métricas', fotos: 'Fotos', mensaje: 'Mensaje', video: 'Video'};
+  function fila(conGris) {
+    var g = [], vis = {};
+    ORDEN.forEach(function (k) { var t = TK[k]; if (!t || !t[1]) return; var c = String(t[1]).toUpperCase();
+      if (vis[c] != null) { g[vis[c]].n.push(NOM[k]); g[vis[c]].ic.push(t[2]); return; } vis[c] = g.length; g.push({c: t[1], n: [NOM[k]], ic: [t[2]]}); });
+    return '<div class="tkcol" aria-label="Color de cada tarea"><b>Color de cada tarea:</b>' + g.map(function (x) {
+      return '<span><i style="background:' + x.c + '"></i>' + x.ic.join('') + ' ' + x.n.join(' y ') + '</span>'; }).join('') +
+      (conGris ? '<span class="tkcg"><i></i>Gris = no cumplida o sin registrar</span>' : '') + '</div>';
+  }
+  function finDiv(h, i) { var dep = 0, re = /<div\b|<\/div>/g, x; re.lastIndex = i; while ((x = re.exec(h))) { if (x[0] === '</div>') { dep--; if (dep === 0) return x.index + 6; } else dep++; } return -1; }
+  var _f = fPlan2;
+  fPlan2 = function (nip) {
+    var h = _f.apply(this, arguments);
+    try {
+      if (typeof h !== 'string' || h.indexOf('class="tkcol"') >= 0) return h;
+      var i = h.indexOf('<div class="cal">'); if (i < 0) return h;
+      var j = finDiv(h, i); if (j < 0) return h;
+      h = h.slice(0, j) + fila(h.indexOf('No cumplida') >= 0) + h.slice(j);
+    } catch (e) { console.warn('LEYENDA-CAL-1231', e); }
+    return h;
+  };
+})();
+</script>
+<script id="coach-es-1231">
+/* COACH-ES-1231 (Noé 31 dic: «en el coach lo que ellos escriban en su idioma me debe de aparecer en español»): cualquier texto que un alumno
+   escribió en otro idioma (comentarios de sus series, formularios y chequeos, Mis extras, plan de acción, respuestas…) se muestra en español
+   con el original en chiquito: «🌐 <español> · original: <texto>». La traducción la hace el servidor (función traducirCola): el Coach deja el
+   texto en aft/coach/i18n_es_cola/<h>/<p> (un hijo nuevo por intento: la función solo se dispara al crear; reintenta a los ~90 s, máximo 3
+   veces) y la lee de aft/coach/i18n_es/<h> (se guarda: cada texto se traduce una sola vez).
+   No toca campos donde se escribe (inputs, textarea, editores) ni lo que ya trae su traducción (🌐). [data-noes] excluye algo. */
+(function () {
+  if (window.__coachEs1231 || typeof get !== 'function' || typeof patch !== 'function') return; window.__coachEs1231 = 1;
+  var CACHE = {}, PIDE = {}, ESPERA = {}, VUELTAS = {}, INT = {};
+  var NO_LAT = /[\u0370-\u03FF\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+  var PAL_ES = /\b(que|el|la|los|las|de|del|en|y|me|mi|mis|por|con|para|muy|pero|hoy|ayer|porque|semana|gracias|bien|mal|hola|tengo|estoy|hice|fue|una?|es|sí|si|no|ya|se|lo|le|al|más|sin|todo|nada)\b/gi;
+  var PAL_OTRO = /\b(the|and|my|is|was|this|that|with|today|yesterday|have|had|i'm|im|it|of|to|for|i|did|felt|feel|but|not|very|so|too|week|não|você|hoje|muito|obrigad[oa]|questo|oggi|molto|je|est|très|und|ich|heute|nicht|sehr)\b/gi;
+  function extranjero(t) { if (NO_LAT.test(t)) return true; var es = (t.match(PAL_ES) || []).length, ot = (t.match(PAL_OTRO) || []).length; return ot >= 1 && ot > es && /\s/.test(t); }
+  function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+  function hk(s) { return 'h' + fnv(s) + '_' + s.length; }
+  var SALTA = 'script,style,textarea,input,select,option,[contenteditable="true"],[contenteditable=""],[data-noes],code,pre';
+  function nodo(n) {
+    var s = n.nodeValue; if (!s || n.__es === s) return; var p = n.parentNode;
+    if (!p || p.nodeType !== 1 || (p.closest && p.closest(SALTA))) { n.__es = s; return; }
+    var c = s.replace(/\s+/g, ' ').trim();
+    if (c.length < 6 || c.indexOf('🌐') >= 0 || !extranjero(c)) { n.__es = s; return; }
+    var k = hk(c), e = CACHE[k];
+    if (e && e.es && e.es !== c) { var v = s.replace(c, '🌐 ' + e.es + ' · original: ' + c); n.nodeValue = v; n.__es = v; return; }
+    n.__es = s; if (e) return;                              /* el servidor dijo que ya está en español */
+    (ESPERA[k] = ESPERA[k] || []).push(n); pedir(k, c);
+  }
+  function encolar(k) {
+    var x = INT[k]; if (!x) return; x.n++; x.t = Date.now();
+    var p = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), o = {}; o[p] = {s: x.s, en: new Date().toISOString()};
+    Promise.resolve(patch('aft/coach/i18n_es_cola/' + k, o)).catch(function () {});
+  }
+  function pedir(k, c) {
+    if (PIDE[k]) return; PIDE[k] = 1; INT[k] = {s: c.slice(0, 6000), n: 0, t: 0}; encolar(k); revisar();
+  }
+  var tRev = null;
+  function revisar() {
+    if (tRev) return;
+    tRev = setTimeout(function () { tRev = null; var pend = Object.keys(PIDE).filter(function (k) { return !CACHE[k] && (VUELTAS[k] || 0) < 30; });
+      pend.slice(0, 20).forEach(function (k) { VUELTAS[k] = (VUELTAS[k] || 0) + 1;
+        Promise.resolve(get('aft/coach/i18n_es/' + k)).then(function (v) {
+          if (!v || typeof v !== 'object') { var x = INT[k]; if (x && x.n < 3 && Date.now() - x.t > 90000) encolar(k); return; } CACHE[k] = v;
+          (ESPERA[k] || []).forEach(function (n) { if (n.isConnected) { n.__es = null; nodo(n); } }); delete ESPERA[k]; }).catch(function () {}); });
+      if (pend.length) revisar(); }, 12000);
+  }
+  function aplicar(root) {
+    if (!root) return; if (root.nodeType === 3) { nodo(root); return; } if (root.nodeType !== 1 && root.nodeType !== 9) return;
+    if (root.nodeType === 1 && root.closest && root.closest(SALTA)) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) nodo(n);
+  }
+  function arrancar() {
+    aplicar(document.body);
+    new MutationObserver(function (M) { for (var i = 0; i < M.length; i++) { var m = M[i];
+      if (m.type === 'characterData') nodo(m.target); else for (var j = 0; j < m.addedNodes.length; j++) aplicar(m.addedNodes[j]); } })
+      .observe(document.body, {childList: true, subtree: true, characterData: true});
+  }
+  Promise.resolve(get('aft/coach/i18n_es')).then(function (o) { if (o && typeof o === 'object') CACHE = o; }).catch(function () {}).then(function () {
+    if (document.body) arrancar(); else document.addEventListener('DOMContentLoaded', arrancar); });
+  window.aftCoachEs1231 = {cache: function () { return CACHE; }, pendientes: function () { return Object.keys(PIDE).filter(function (k) { return !CACHE[k]; }); }, extranjero: extranjero};
+})();
+</script>
+
 </body>
 </html>
