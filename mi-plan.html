@@ -8,7 +8,12 @@
   var arriba = true; try { arriba = window.self === window.top; } catch (e) { arriba = false; }
   if (!arriba) return;
   var q = new URLSearchParams(location.search);
-  if (q.get('embed') === '1' || q.get('desde') === 'app' || q.get('solo') === '1') return;
+  if (q.get('embed') === '1' || q.get('solo') === '1') return;
+  /* PESTANA-VIEJA-0101 (Noé 1 ene 2027 «Si»; caso María Rodríguez Leyva, 31 dic): ?desde=app solo se queda aquí si la app completa la acaba de mandar
+     (hora t de menos de 2 minutos). Una pestaña vieja (sin hora o de hace más) vuelve a intentar la app completa con reintento=1. */
+  if (q.get('desde') === 'app') { var tApp = +q.get('t') || 0; if (tApp && Math.abs(Date.now() - tApp) < 120000) return;
+    var nA = q.get('nip'); if (!/^\d{4}$/.test(nA || '')) { try { nA = localStorage.getItem('aft_nip'); } catch (e) { nA = null; } }
+    location.replace('fittrack-alumno12.html' + (/^\d{4}$/.test(nA || '') ? '?nip=' + nA + '&reintento=1' : '')); return; }
   try { var t0 = +sessionStorage.getItem('aft_a_app') || 0; if (Date.now() - t0 < 20000) return; sessionStorage.setItem('aft_a_app', String(Date.now())); } catch (e) {}
   var n = q.get('nip'); if (!/^\d{4}$/.test(n || '')) { try { n = localStorage.getItem('aft_nip'); } catch (e) { n = null; } }
   location.replace('fittrack-alumno12.html' + (/^\d{4}$/.test(n || '') ? '?nip=' + n : ''));
@@ -9569,7 +9574,7 @@ const AFT_VERSION='miplan-1219';
 function rlDispositivo(){const u=navigator.userAgent||'';return /android/i.test(u)?'android':/iphone|ipad|ipod/i.test(u)?'ios':'web'}
 /* INSTALADA-1229 (Noé 29 dic 19:56 «Si»): además guarda si la abre desde la app instalada (pantalla completa, sin barra del navegador) o desde el navegador, para la lista de a quién le falta instalarla */ function rlInstalada(){try{const w=window.top;return ['standalone','fullscreen','minimal-ui'].some(m=>w.matchMedia('(display-mode: '+m+')').matches)||w.navigator.standalone===true}catch(e){return false}} function rlAcceso(){if(!rlReal())return;const d=rlDispositivo(),inst=rlInstalada(),k='aft_acc_'+AFT.nip+'_'+d+(inst?'_app':'');let u=0;try{u=+localStorage.getItem(k)||0}catch(e){}if(Date.now()-u<3600000)return;
   const o={en:new Date().toISOString(),dispositivo:d,version:AFT_VERSION,instalada:inst,pantalla:inst?'app':'navegador',dentroAppMadre:window.top!==window};try{localStorage.setItem(k,String(Date.now()))}catch(e){}
-  fetch(AFT_DB+'aft/alumnos/'+AFT.nip+'/ultimoAcceso.json',{method:'PUT',body:JSON.stringify(o)}).catch(()=>{});
+  fetch(AFT_DB+'aft/alumnos/'+AFT.nip+'/ultimoAcceso.json',{method:'PUT',body:JSON.stringify(o)}).then(()=>{/* PESTANA-VIEJA-0101: por dónde entró (aparte, para no arriesgar el último acceso) */let en='';try{const q=new URLSearchParams(location.search);en=window.top!==window?'app':(q.get('desde')==='app'?'desde-app':q.get('solo')==='1'?'solo':'directa')}catch(e){}return fetch(AFT_DB+'aft/alumnos/'+AFT.nip+'/ultimoAcceso.json',{method:'PATCH',body:JSON.stringify({entrada:en,host:location.hostname})})}).catch(()=>{});
   if((AFT.config||{}).accesosAbierto)fetch(AFT_DB+'aft/accesos/'+AFT.nip+'.json',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})}
 setTimeout(rlAcceso,1500);
 

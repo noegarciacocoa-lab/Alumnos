@@ -2466,7 +2466,7 @@ function _doLoginSync(){
          solo si sus datos dicen que todavía no entra a la app completa sigue a mi-plan.html, y sin internet le pido que lo intente de nuevo. */
       err.style.display='block'; err.textContent=ftEntradaTxt('cargando');
       var fin=function(x){ if(x==='ok'){ err.style.display='none'; window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; return; }
-        if(x==='null'){ location.href='mi-plan.html?nip='+encodeURIComponent(nip)+'&desde=app'; return; }   /* ENTRADA-1229: sin rebote */
+        if(x==='null'){ location.href='mi-plan.html?nip='+encodeURIComponent(nip)+'&desde=app&t='+Date.now(); return; }   /* ENTRADA-1229: sin rebote · PESTANA-VIEJA-0101: con la hora, para que una pestaña vieja no se quede en la parte de registros sola */
         err.style.display='block'; err.textContent=ftEntradaTxt('red'); };
       (typeof window.aftEntrarRed==='function'?window.aftEntrarRed(nip):Promise.resolve('null')).then(function(x){ if(x!=='red') return fin(x); setTimeout(function(){ window.aftEntrarRed(nip).then(fin); },1500); });
     } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ err.style.display='block'; err.textContent=ftEntradaTxt('red'); }); return; }
