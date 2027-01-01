@@ -10582,13 +10582,26 @@ var I18N_MP = (function () {
   var CONT = {};
   function nipCont() { try { var n = (window.AFT && (AFT.nip || (AFT.alumno && AFT.alumno.nip))) || new URLSearchParams(location.search).get('nip') || localStorage.getItem('aft_nip'); return /^\d{4}$/.test(String(n || '')) ? String(n) : null; } catch (e) { return null; } }
   function cont(L) { var e = CONT[L + '|' + nipCont()]; return e && e.t ? e.t : null; }
-  function cargarCont(L) { var n = nipCont(), k = L + '|' + n; if (L === 'es' || CONT[k]) return; CONT[k] = {t: null};
-    var DBU = (typeof AFT_DB !== 'undefined' && AFT_DB) || 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/';
-    function jg(u) { return fetch(u, {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-    var ps = [jg(DBU + 'aft/coach/i18n_global/' + L + '.json')]; if (n) ps.push(jg(DBU + 'aft/coach/i18n_alumnos/' + n + '/' + L + '.json'));
-    Promise.all(ps).then(function (rr) { var t = {}, c = 0;
-      rr.forEach(function (o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (h) { var x = o[h]; if (x && x.s && x.t) { t[String(x.s).replace(/\s+/g, ' ').trim()] = x.t; c++; } }); });
-      CONT[k].t = t; if (c) { EST.gen++; EST.memo[L] = null; if (lang() === L) todo(); } }); }
+  /* AUTO-I18N-1231 (Noé 31 dic 19:20 «Pues ya déjalo bien»): la traducción de lo programado vive en aft/i18n/<nip>/<idioma>:
+     las reglas solo le dejan leer lo suyo (y no va en aft/alumnos porque la app madre lo escucha en vivo). Lo que todavía no tiene traducción (también nombres de comidas y alimentos y la frase del coach) se pide solo:
+     aft/i18n_cola/<nip>/<idioma>/<h>/<p> = {s}; lo traduce la función traducirAlumno del servidor y aquí se vuelve a leer. Español y usted no se piden. */
+  var AUTO = {pedidos: {}, n: 0, t: null, r: null, vueltas: 0}, FALTAN_DATOS = {};
+  function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+  function claveAuto(s) { return 'h' + fnv(s) + '_' + s.length; }
+  function dbu() { return (typeof AFT_DB !== 'undefined' && AFT_DB) || 'https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/'; }
+  function cargarCont(L, fresco) { var n = nipCont(), k = L + '|' + n; if (L === 'es' || !n || (CONT[k] && !fresco)) return; if (!CONT[k]) CONT[k] = {t: null};
+    fetch(dbu() + 'aft/i18n/' + n + '/' + L + '.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (o) {
+      var t = {}, c = 0; if (o && typeof o === 'object') Object.keys(o).forEach(function (h) { var x = o[h]; if (x && x.s && x.t) { t[String(x.s).replace(/\s+/g, ' ').trim()] = x.t; c++; } });
+      var antes = CONT[k].t ? Object.keys(CONT[k].t).length : -1; CONT[k].t = t; if (c && c !== antes) { EST.gen++; EST.memo[L] = null; if (lang() === L) todo(); } }); }
+  function autoProgramar() { var L = lang(); if (AUTO.t || L === 'es' || L === 'es_usted' || !nipCont()) return; AUTO.t = setTimeout(autoPedir, 2500); }
+  function autoPedir() { AUTO.t = null; var L = lang(), n = nipCont(); if (L === 'es' || L === 'es_usted' || !n || AUTO.n >= 300) return;
+    var CC = cont(L) || {}, o = {}, c = 0, p = 'p' + Date.now().toString(36);
+    Object.keys(EST.faltan).concat(Object.keys(FALTAN_DATOS)).forEach(function (s) { s = String(s).replace(/\s+/g, ' ').trim(); var k = L + '|' + s;
+      if (c >= 80 || AUTO.n + c >= 300 || !s || s.length < 3 || s.length > 1500 || AUTO.pedidos[k] || CC[s]) return; AUTO.pedidos[k] = 1; var e = {}; e[p] = {s: s}; o[claveAuto(s)] = e; c++; });
+    if (!c) return; AUTO.n += c;
+    fetch(dbu() + 'aft/i18n_cola/' + n + '/' + L + '.json', {method: 'PATCH', body: JSON.stringify(o)}).catch(function () {});
+    AUTO.vueltas = 0; autoRecargar(L); }
+  function autoRecargar(L) { clearTimeout(AUTO.r); AUTO.r = setTimeout(function () { AUTO.vueltas++; if (lang() === L) cargarCont(L, true); if (AUTO.vueltas < 4) autoRecargar(L); }, [6000, 12000, 25000, 60000][AUTO.vueltas] || 60000); }
   function cargarExt(L) { if (L === 'es' || EXT[L]) return; EXT[L] = {t: null};
     try { fetch('i18n/' + L + '.json?v=' + EXT_VER, {cache: 'default'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
       EXT[L].t = (j && j.t) || {}; EST.gen++; EST.memo[L] = null; EST.pat[L] = null; if (lang() === L) todo(); }).catch(function () { EXT[L].error = true; EST.gen++; if (lang() === L) todo(); }); } catch (e) {} }
@@ -10702,15 +10715,18 @@ var I18N_MP = (function () {
   function saltaAtr(el) { return !el || (el.closest && el.closest(SALTA_ATR)); }
   function nodo(n, L) {
     var s = n.nodeValue; if (!s || (n.__i18mp === s && n.__i18mpG === EST.gen)) return; var p = n.parentNode; n.__i18mpG = EST.gen;
+    if (n.__i18mpT != null && s === n.__i18mpT && n.__i18mpO != null) s = n.__i18mpO;   /* AUTO-I18N-1231: se traduce desde su original, nunca desde lo ya traducido */
+    function pon(v) { if (v === n.nodeValue) return; if (n.__i18mpO == null || n.nodeValue !== n.__i18mpT) n.__i18mpO = s; n.nodeValue = v; n.__i18mpT = v; }
     if (p && p.nodeType === 1 && p.matches && (p.matches(DATOS) || (p.closest && p.closest('.frase p')))) { var CC0 = cont(L), kk = s.replace(/\s+/g, ' ').trim();
-      if (CC0 && kk && Object.prototype.hasOwnProperty.call(CC0, kk) && CC0[kk]) { n.nodeValue = s.replace(kk, CC0[kk]); n.__i18mp = n.nodeValue; return; } }
+      if (CC0 && kk && Object.prototype.hasOwnProperty.call(CC0, kk) && CC0[kk]) { pon(s.replace(kk, CC0[kk])); n.__i18mp = n.nodeValue; return; }
+      if (kk && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(kk) && L !== 'es_usted' && !D[kk] && !(ext(L) && ext(L)[kk])) { FALTAN_DATOS[kk] = 1; autoProgramar(); } }
     /* nombres de comida/alimento: son datos; solo se traduce si el texto completo es interfaz propia del diccionario («➕ Agregar lo que comí (extra)») */
     if (p && p.nodeType === 1 && p.matches && p.matches(DATOS) && !salta(p)) { var k = s.replace(/\s+/g, ' ').trim(), r0 = D[k], c0 = COL.indexOf(L), v0 = r0 && c0 >= 0 ? r0[c0] : null; if ((v0 == null || v0 === 0) && ext(L) && r0) v0 = ext(L)[k] || null;
-      if (typeof v0 === 'string' && v0 && v0 !== k && s.indexOf(k) >= 0) n.nodeValue = s.replace(k, v0); n.__i18mp = n.nodeValue; return; }
+      if (typeof v0 === 'string' && v0 && v0 !== k && s.indexOf(k) >= 0) pon(s.replace(k, v0)); n.__i18mp = n.nodeValue; return; }
     if (!p || p.nodeType !== 1 || salta(p) || (p.matches && p.matches(DATOS))) { n.__i18mp = s; return; }
     if (!/[A-Za-zÁÉÍÓÚáéíóúñÑ]/.test(s)) { n.__i18mp = s; return; }
     var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2].replace(/\s+/g, ' '), t = trad(core, L);
-    if (t != null && t !== core) { n.nodeValue = m[1] + t + m[3]; } else if (/[áéíóúñ¿¡]|\b(de|tu|tus|el|la|los|las|que|con|para)\b/i.test(core)) EST.faltan[core] = (EST.faltan[core] || 0) + 1;
+    if (t != null && t !== core) { pon(m[1] + t + m[3]); } else if (/[áéíóúñ¿¡]|\b(de|tu|tus|el|la|los|las|que|con|para)\b/i.test(core)) { EST.faltan[core] = (EST.faltan[core] || 0) + 1; autoProgramar(); }
     n.__i18mp = n.nodeValue;
   }
   function attrs(el, L) {
@@ -10742,7 +10758,7 @@ var I18N_MP = (function () {
     while ((n = w.nextNode())) { if (n.nodeType === 3) nodo(n, L); else { attrs(n, L); if (n.classList && n.classList.contains('agstrip')) tira(n, L); else if (n.childElementCount >= 7) semana7(n, L); } }
     if (root.nodeType === 1 && root.closest) { var s = root.closest('.agstrip'); if (s) tira(s, L); if (root.childElementCount >= 7) semana7(root, L); }
   }
-  function todo() { var L = lang(); if (L === 'es') return; cargarExt(L); cargarCont(L); if (esperando(L)) return; EST.lang = L; try { if (L === 'ar') document.documentElement.dir = 'rtl'; } catch (e) {} try { document.documentElement.lang = L.replace('_', '-').replace('es-usted', 'es'); } catch (e) {} aplicar(document.body, L); }
+  function todo() { var L = lang(); if (L === 'es') return; cargarExt(L); cargarCont(L); if (esperando(L)) return; EST.lang = L; try { if (L === 'ar') document.documentElement.dir = 'rtl'; } catch (e) {} try { document.documentElement.lang = L.replace('_', '-').replace('es-usted', 'es'); } catch (e) {} aplicar(document.body, L); try { document.querySelectorAll('.frase p').forEach(function (e) { for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) nodo(c, L); }); } catch (e) {} }
   function iniciar() {
     if (EST.obs || typeof MutationObserver === 'undefined' || !document.body) return;
     EST.obs = new MutationObserver(function (M) {
