@@ -15046,7 +15046,9 @@ function cmpRevisaPeriodo(dias, cur, o) {
   /* CMP-N3-1230 (misma cuenta que la app): la propuesta de Autogestión llega después del 3.er aviso (reincidente: desde la 1.ª) */
   function cmpN3Fc(cur) { var av = (cur || {}).avisos || {}, m = 0; Object.keys(av).forEach(function (k) { if (/^n3_/.test(k) && av[k] && +av[k].fc > m) m = +av[k].fc; }); return m; }
   function cmpPropone(E) { if (!E || !E.fc) return false; if (E.reinc) return true; var m = cmpN3Fc(E.cur); return m > 0 && E.fc > m; }
-  function esGI(a) { return !!a && (!a.mod || a.mod === 'gestion'); }
+  function esGI(a) { return !!a && (!a.mod || a.mod === 'gestion' || a.mod === 'reto'); }   /* RETO-LLAMADAS-0101: el reto también lleva llamadas de atención */
+  function esRetoSolo(a) { return !!a && a.mod === 'reto'; }
+  var RETO_PEN = [0, 2, 5, 10];
   /* periodo actual = el último periodo que escribió Mi plan (misma llave que usa la app: AFT.calc.periodo.desde) y que no haya terminado */
   function desdeDe(nip) {
     var a = S.A[nip] || {}, d = a.compromiso || {};
@@ -15057,8 +15059,15 @@ function cmpRevisaPeriodo(dias, cur, o) {
   function info(nip) {
     var a = S.A[nip] || {}, d = a.compromiso || {}, desde = desdeDe(nip);
     if (!desde) return {a: a, d: d, desde: null, E: estado(d, '9999-12-31'), nv: null, ag: d._ag || null};
-    var E = estado(d, desde), nv = nivel(E), cur = E.cur, pr = cur.propuesta || {};
-    var propuesta = esGI(a) && cmpPropone(E) && pr.estado !== 'confirmada';   /* AG-JUSTIFICA-1230 + CMP-N3-1230 */
+    var E = estado(d, desde), cur = E.cur, pr = cur.propuesta || {};
+    /* RETO-LLAMADAS-0101 (Noé 2 ene 00:32): en el reto las llamadas se cuentan por chequeo (cada chequeo empieza de cero) y no hay propuesta */
+    var esR = !!a && (a.mod === 'reto' || !!(a.reto && typeof a.reto === 'object'));
+    if (esR) { var vent = function (f) { var v = '0'; f = String(f || '').slice(0, 10); ['2027-01-23', '2027-02-06', '2027-02-20', '2027-03-05'].forEach(function (c) { if (f >= c) v = c; }); return v; };
+      var enMx = function (iso) { var t = Date.parse(iso); return isNaN(t) ? String(iso || '').slice(0, 10) : new Date(t - 6 * 3600e3).toISOString().slice(0, 10); };
+      var vw = vent(new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10));
+      E.faltas = E.faltas.filter(function (x) { return vent(enMx(x.en || x.fecha)) === vw; }); E.fc = E.faltas.length; E.reinc = false; E.prevF = 0; E.hist = []; E.vent = vw; }
+    var nv = nivel(E);
+    var propuesta = esGI(a) && !esRetoSolo(a) && cmpPropone(E) && pr.estado !== 'confirmada';   /* AG-JUSTIFICA-1230 + CMP-N3-1230 */
     var sol = esGI(a) && cur.solicitudAG && !cur.solicitudAG.atendidaEn ? cur.solicitudAG : null;
     return {a: a, d: d, desde: desde, E: E, nv: nv, propuesta: propuesta, sol: sol, ag: d._ag || null};
   }
@@ -15125,7 +15134,8 @@ function cmpRevisaPeriodo(dias, cur, o) {
       var a = S.A[nip]; if (!a || a.estado !== 'activo' || !esGI(a) || !a.compromiso || cmpEsPrueba(nip)) return;
       var I = info(nip); if (!I.desde) return;
       var ult = I.E.faltas[I.E.faltas.length - 1];
-      if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y ya tiene ' + I.E.fc + ' en este' : I.E.fc + ' faltas en este periodo, después de su última llamada', cls: 'p-red', v: vistoAviso(a, I, null)});
+      if (I.propuesta && esRetoSolo(a)) out.push({nip: nip, o: 0, ic: '🏁', t: 'Reto: volvió a fallar después de su 3.ª llamada de atención', s: I.E.fc + ' llamadas en el reto · ya lleva −10 de constancia. Tú decides la consecuencia en su evaluación del reto', cls: 'p-red', v: vistoAviso(a, I, null)});
+      else if (I.propuesta) out.push({nip: nip, o: 0, ic: '🧭', t: 'Propuesta: pasar a Autogestión por bajo desempeño', s: I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y ya tiene ' + I.E.fc + ' en este' : I.E.fc + ' faltas en este periodo, después de su última llamada', cls: 'p-red', v: vistoAviso(a, I, null)});
       if (I.sol) out.push({nip: nip, o: 1, ic: '🙋', t: 'Pidió cambiarse a Autogestión', s: 'Desde su aviso de registro, el ' + fc(String(I.sol.en).slice(0, 10)), cls: 'p-am'});
       if (I.nv && I.nv !== 'n1' && !I.propuesta) out.push({nip: nip, o: I.nv === 'n2' ? 3 : 2, ic: NV[I.nv][0], t: NV[I.nv][1], s: (ult ? txtFalta(ult) : '') + ' · ' + I.E.fc + ' en este periodo' + sigueRacha(nip, ult, I.E.fc), cls: NV[I.nv][2], v: vistoAviso(a, I, I.nv + '_' + I.E.fc)});
       if (I.nv === 'n1' && !I.propuesta) out.push({nip: nip, o: 4, uno: true, ic: NV.n1[0], t: NV.n1[1], s: (ult ? txtFalta(ult) : '') + ' · 1 en este periodo' + sigueRacha(nip, ult, 1), cls: NV.n1[2], v: vistoAviso(a, I, 'n1_1')});
@@ -15191,7 +15201,11 @@ function cmpRevisaPeriodo(dias, cur, o) {
     var I = info(nip), a = I.a, h = '';
     if (a.mod === 'autogestion' && I.ag) return '<div class="card" style="padding:10px 14px;margin-bottom:10px;background:#EEF1F2"><b>🧭 En Autogestión ' + (I.ag.origen === 'eleccion' ? 'porque lo pidió' : 'por bajo desempeño (sin regreso)') + '</b> desde el ' + esc(fc(I.ag.fecha)) + ' · motivo: ' + esc(lista(I.ag.motivos).map(function (m) { return m === 'registro' ? 'falta de compromiso con el registro' : m === 'cumplimiento' ? 'cumplimiento muy bajo' : m; }).join(' y ') || '—') + (I.ag.entendidoEn ? ' · vio su aviso el ' + esc(fc(String(I.ag.entendidoEn).slice(0, 10))) : ' · aún no ve su aviso') + '</div>';
     if (!esGI(a)) return '';
-    if (I.propuesta) h += '<div class="card" style="border:1.5px solid #F0A39C;background:#FCECEA;margin-bottom:10px"><h3 style="margin:0 0 6px">🧭 Propuesta: pasar a Autogestión por bajo desempeño</h3><span class="p p-red">Falta de compromiso con el registro</span>' +
+    if (I.propuesta && esRetoSolo(a)) h += '<div class="card" style="border:1.5px solid #F0A39C;background:#FCECEA;margin-bottom:10px"><h3 style="margin:0 0 6px">🏁 Reto: volvió a fallar después de su 3.ª llamada de atención</h3><span class="p p-red">Falta de compromiso con el registro</span>' +
+      '<div class="small" style="margin-top:6px">' + esc('Lleva ' + I.E.fc + ' llamadas en el reto y ya tiene −10 puntos de constancia (−2, −3 y −5). Ya no le sale otro aviso: tú decides la consecuencia en su evaluación del reto (por ejemplo, quitarle toda la constancia o dejarla fuera del Top 5).') + '</div>' +
+      '<ul class="small" style="margin:8px 0 8px 18px;padding:0;line-height:1.6">' + I.E.faltas.map(function (x) { return '<li>' + esc(txtFalta(x)) + ' <button class="btn sm gh" style="padding:2px 8px;margin-left:4px" data-act="cmpJustificar" data-nip="' + esc(nip) + '" data-id="' + esc(x.id) + '">Falta justificada</button></li>'; }).join('') + txtAvisos(I.E.cur).map(function (x) { return '<li>Aviso: ' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpRetoRevisado" data-nip="' + esc(nip) + '">Ya lo revisé y decidí</button></div></div>';
+    else if (I.propuesta) h += '<div class="card" style="border:1.5px solid #F0A39C;background:#FCECEA;margin-bottom:10px"><h3 style="margin:0 0 6px">🧭 Propuesta: pasar a Autogestión por bajo desempeño</h3><span class="p p-red">Falta de compromiso con el registro</span>' +
       '<div class="small" style="margin-top:6px">' + esc(I.E.reinc ? 'Reincidencia: cerró su periodo anterior en última llamada (' + I.E.prevF + ' faltas) y en este ya volvió a pasar. Ya no le sale otro aviso: solo tú decides.' : 'Ya tuvo su última llamada (3.ª falta) y volvió a pasar. Ya no le sale otro aviso: solo tú decides.') + '</div>' +
       '<ul class="small" style="margin:8px 0 8px 18px;padding:0;line-height:1.6">' + histTxt(I).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + I.E.faltas.map(function (x) { return '<li>' + esc(txtFalta(x)) + ' <button class="btn sm gh" style="padding:2px 8px;margin-left:4px" data-act="cmpJustificar" data-nip="' + esc(nip) + '" data-id="' + esc(x.id) + '">Falta justificada</button></li>'; }).join('') + txtAvisos(I.E.cur).map(function (x) { return '<li>Aviso: ' + esc(x) + '</li>'; }).join('') + '</ul>' +
       '<div class="row" style="gap:8px"><button class="btn pri" data-act="cmpModal" data-nip="' + esc(nip) + '">Ver sus números y confirmar el cambio</button></div></div>';
@@ -15461,7 +15475,7 @@ function cmpRevisaPeriodo(dias, cur, o) {
     var h = hoy(); try { if (!forzar && localStorage.getItem('cmp_racha_ult') === h) return Promise.resolve({ya: true}); } catch (e) {}
     if (!window.AFTF || !S.A || !Object.keys(S.A).length) return Promise.resolve({error: 'sin datos todavía'});
     if (window.__cmpRachaVa) return window.__cmpRachaVa;
-    var lim = sumaDias(h, -2), nips = Object.keys(S.A).filter(function (k) { var a = S.A[k]; return a && a.estado === 'activo' && (!a.mod || a.mod === 'gestion') && !(window.cmpEsPrueba && window.cmpEsPrueba(k)); });
+    var lim = sumaDias(h, -2), nips = Object.keys(S.A).filter(function (k) { var a = S.A[k]; return a && a.estado === 'activo' && (!a.mod || a.mod === 'gestion' || a.mod === 'reto') && !(window.cmpEsPrueba && window.cmpEsPrueba(k)); });   /* RETO-LLAMADAS-0101 */
     var res = {revisados: 0, nuevas: [], justificadas: [], errores: []};
     window.__cmpRachaVa = Promise.all([get('fittrack_solicitudes_casa').catch(function () { return null; }), get('fittrack_solicitudes_viaje').catch(function () { return null; })]).then(function (SS) {
       var i = 0; function sigue() { if (i >= nips.length) return Promise.resolve(); var lote = nips.slice(i, i + 4); i += 4; return Promise.all(lote.map(function (nip) { return rachaUno(nip, SS, lim, res).catch(function (e) { res.errores.push(nip + ': ' + (e && e.message || e)); }); })).then(sigue); }
@@ -15487,6 +15501,12 @@ function cmpRevisaPeriodo(dias, cur, o) {
     var nip = el.dataset.nip, I = info(nip); if (!I.desde) return;
     var o = {estado: 'pospuesta', en: new Date().toISOString(), fc: I.E.fc};
     patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/propuesta', o).then(function () { var c = ((S.A[nip] || {}).compromiso || {})[I.desde]; if (c) c.propuesta = o; aviso('Listo: te la vuelvo a proponer si tiene otra falta'); pintar(); }).catch(function (e) { aviso('No se pudo guardar: ' + e.message, 1); });
+  };
+  /* RETO-LLAMADAS-0101: Noé ya revisó y decidió la consecuencia del reto (no hay cambio de modalidad) */
+  ACT.cmpRetoRevisado = function (el) {
+    var nip = el.dataset.nip, I = info(nip); if (!I.desde) return;
+    var o = {estado: 'confirmada', tipo: 'reto', fc: I.E.fc, en: new Date().toISOString(), por: 'Noé (Coach)'};
+    patch('aft/alumnos/' + nip + '/compromiso/' + I.desde + '/propuesta', o).then(function () { var c = ((S.A[nip] || {}).compromiso || {})[I.desde]; if (c) c.propuesta = o; aviso('Listo: quedó como revisada'); pintar(); }).catch(function (e) { aviso('No se pudo guardar: ' + e.message, 1); });
   };
   ACT.cmpPlaticar = function (el) {
     var nip = el.dataset.nip, I = info(nip); if (!I.desde) return;
