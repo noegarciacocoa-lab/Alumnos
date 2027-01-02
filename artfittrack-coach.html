@@ -5855,7 +5855,7 @@ function compMedidas(M) {
     var tot = regs.length + nf, no = tot - conf;
     var dm = {};
     regs.forEach(function (x) { if (T(x.masivo)) dm[x.masivo.slice(0, 10)] = 1; });
-    var pes = pySum(regs.filter(function (x) { return !x.confiable; }).map(function (x) { return hop.call(dm, (x.capturado || '').slice(0, 10)) ? 1.5 : 1.0; })) + 1.5 * nf;
+    /* PINOCHO-PESOS-0101 (Noé 1 ene 2027 22:24 «Si»): el atrasado pesa según cuántos días tarde se registró: 1 día 0.5 · 2 días 0.75 · 3 o más 1; en blanco y masivo siguen en 1.5 */ var pesoAtr0101 = function (x) { var dl = 9; try { if (T(x.diaEfectivo) && T(x.dia)) dl = Math.round((D(x.diaEfectivo) - D(x.dia)) / (D('2000-01-02') - D('2000-01-01'))); } catch (e) {} return dl <= 1 ? 0.5 : dl === 2 ? 0.75 : 1.0; }; var pes = pySum(regs.filter(function (x) { return !x.confiable; }).map(function (x) { return hop.call(dm, (x.capturado || '').slice(0, 10)) ? 1.5 : pesoAtr0101(x); })) + 1.5 * nf;
     var sem = {};
     regs.forEach(function (x) {
       if (!x.confiable && !T(x.masivo) && T(x.capturado)) {
