@@ -537,6 +537,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
    Ahora: cola con pocas lecturas a la vez (6 en celular, 16 en computadora), lo pesado (bitácoras, planes, agenda y registros) va al final de la cola, cada lectura tiene 30 s
    y se reintenta sola hasta 4 veces (1, 2.5, 5 y 9 s) si falla la red; mientras reintenta sale un aviso «📶 Conexión lenta: reintentando…». */
 var _gC={c:[],v:0,max:(function(){try{return matchMedia('(max-width: 760px)').matches?6:16}catch(e){return 10}})(),re:0};
+/* AHORRO-FB-0101 · reposo y modo herramienta */
+window.AFT_LIGERO = /[?&#]ligero=1\b/.test(String(location.search) + String(location.hash));
+window.__aftAct = Date.now();
+window.aftDespierto = function () { return !document.hidden && Date.now() - (window.__aftAct || 0) < 600000 };
+(function () { function act() { var t = Date.now(), dormido = t - (window.__aftAct || 0) >= 600000; window.__aftAct = t;
+    if (dormido && !window.AFT_LIGERO) (window.__aftAlDespertar || []).forEach(function (f) { try { f() } catch (e) {} }) }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, act, { passive: true, capture: true }) });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) act() }); })();
 function _gPesado(p){return /^aft\/(bitacora|planes|agenda|registros|evolucion|fotos)(\/|$)/.test(p)}
 function _gAviso(on){try{var b=document.getElementById('gRedAviso');if(on){if(!b){b=document.createElement('div');b.id='gRedAviso';b.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;background:#1C2B33;color:#fff;font:600 13px/1.3 system-ui,sans-serif;padding:8px 14px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.25)';b.textContent='📶 Conexión lenta: reintentando…';document.body.appendChild(b)}}else if(b)b.remove()}catch(e){}}
 function _gUna(p,q){var ac=typeof AbortController==='function'?new AbortController():null,to=ac?setTimeout(function(){ac.abort()},30000):0;return fetch(DB+p+'.json'+(q||''),ac?{cache:'no-store',signal:ac.signal}:{cache:'no-store'}).then(function(r){clearTimeout(to);if(!r.ok){var e=new Error(p+' '+r.status);e.st=r.status;throw e}return r.json()},function(e){clearTimeout(to);throw e})}
@@ -593,7 +601,7 @@ function cargar(){Promise.all([get('aft/alumnos'),get('aft/config').catch(functi
 function vInicio(){var act=Object.keys(S.A).filter(function(k){return (S.A[k].estado||'activo')==='activo'}),B=S.C.bateria||{},EV=S.C.evaluacion||{};
   var f={Todos:act,'Sin energía':act.filter(function(k){return (B[k]||{}).bateria<30}),'Reventada':act.filter(function(k){return (B[k]||{}).reventada}),'Sin pasos':act.filter(function(k){return (B[k]||{}).pasos===0}),'Con extras':act.filter(function(k){return (B[k]||{}).extras})};
   var vis=(f[S.bf]||act).slice().sort(function(a,b){return ((B[a]||{}).bateria||0)-((B[b]||{}).bateria||0)});
-  var pr=act.filter(function(k){return (S.C.propuestas||{})[k]}).length,sem=iso(new Date(new Date(hoy()+'T12:00:00').getTime()+7*864e5)),chq=act.filter(function(k){var p=(S.A[k].chequeo||{}).proximo;return p&&p>=hoy()&&p<=sem});
+  var pr=act.filter(propPend).length,sem=iso(new Date(new Date(hoy()+'T12:00:00').getTime()+7*864e5)),chq=act.filter(function(k){var p=(S.A[k].chequeo||{}).proximo;return p&&p>=hoy()&&p<=sem});
   var niv={Alto:0,Buen:0,Medio:0,Bajo:0,'Muy bajo':0};act.forEach(function(k){var r=(EV[k]||{}).rend;if(r==null)return;niv[r>=90?'Alto':r>=75?'Buen':r>=60?'Medio':r>=45?'Bajo':'Muy bajo']++});
   var col={Alto:'var(--teal)',Buen:'var(--ok)',Medio:'var(--am)',Bajo:'var(--red)','Muy bajo':'#7a1d14'};
   var h='<h1 class="t">Inicio</h1><div class="kp"><div class="card"><b>'+act.length+'</b><span>alumnos activos</span></div><div class="card"><b>'+chq.length+'</b><span>chequeos esta semana</span></div><div class="card"><b>'+pr+'</b><span>propuestas de evaluación listas</span></div><div class="card"><b>'+act.filter(function(k){return (S.A[k].suscripcion||{}).pendienteMigrar}).length+'</b><span>suscripciones por crear</span></div></div>';
@@ -946,6 +954,8 @@ function mensajesNuevos(){var n=0;Object.keys(S.B||{}).forEach(function(nip){var
 
 /* ── carga de datos ── */
 function cargar(){var nada=function(){return null};
+  if(window.AFT_LIGERO){return Promise.all([get('aft/alumnos'),get('aft/config').catch(nada)]).then(function(r){S.A=r[0]||{};S.cfg=r[1]||{};S.C=S.C||{};S.B=S.B||{};S.sol={casa:{},viaje:{}};   /* AHORRO-FB-0101 */
+    var m=document.getElementById('app');if(m)m.innerHTML='<div class="card" style="margin:16px">🛠️ <b>Modo herramienta</b> · solo para las tareas automáticas (get y patch listos). Para trabajar, abre el Coach sin «?ligero=1».</div>'}).catch(function(e){console.warn('ligero',e)})}
   Promise.all([get('aft/alumnos'),get('aft/config').catch(nada),getCoachLigero().catch(nada),Promise.resolve(null)/* COACH-RED-1231: la bitácora (4 MB) llega después */,get('aft/negocio').catch(nada),get('aft/marketing').catch(nada),get('fittrack_solicitudes_casa').catch(nada),get('fittrack_solicitudes_viaje').catch(nada)]).then(function(r){
     S.A=r[0]||{};S.cfg=r[1]||{};S.C=r[2]||{};S.B=r[3]||{};S.N=r[4]||{};S.M=r[5]||{};
     var mud=Object.keys(S.A);S.sol={casa:filtra(r[6],mud),viaje:filtra(r[7],mud)};pintar();
@@ -982,6 +992,13 @@ document.addEventListener('mouseout',function(e){var m=e.target.closest('.mi');i
 document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.buscar){S.qq[t.dataset.buscar]=t.value;S.pag=0;clearTimeout(S.bT);S.bT=setTimeout(pintar,120)}});
 function abrirFicha(nip,ft,dia){cerrarModal();cerrarSheet();cerrarPop();if(!S.A[nip])return;abrir(nip);if(ft){S.ft=ft;if(dia){S.dia=dia;var d=new Date(dia+'T12:00:00');S.mes=[d.getFullYear(),d.getMonth()];cargarMes().then(pintar)}pintar()}}
 ACT.cerrarModal=function(){cerrarModal()};
+/* PROP-EVAL-TARJETA-0101: solo cuentan las propuestas que faltan por revisar (las aplicadas o descartadas ya no) */
+function propPend(k){var p=(S.C.propuestas||{})[k];return !!p&&(!p.estado||p.estado==='pendiente')}
+ACT.propLista=function(){var ks=activos().filter(propPend).sort(function(a,b){var pa=S.C.propuestas[a],pb=S.C.propuestas[b];return String(pa.chequeo||'9').localeCompare(String(pb.chequeo||'9'))||String(nombre(a)).localeCompare(String(nombre(b)))});
+  var h='<h3 style="margin:0 0 4px">📝 Propuestas de evaluación por revisar ('+ks.length+')</h3><div class="tiny muted" style="margin-bottom:10px">Toca una para abrir su ficha en Rendimiento y revisarla.</div>';
+  if(!ks.length)h+='<div class="card muted">No hay propuestas pendientes.</div>';
+  else h+=ks.map(function(k){var p=S.C.propuestas[k],r=String(p.resumen||'');return '<div class="card" data-abrir="'+esc(k)+'" data-fta="rend" style="cursor:pointer;margin-bottom:8px;white-space:normal"><div class="row sp" style="gap:8px;flex-wrap:wrap"><b>'+esc(nombre(k))+'</b><span class="tiny muted">Chequeo '+(p.chequeo?esc(fc(p.chequeo)):'—')+' · preparada '+(p.en?esc(fc(String(p.en).slice(0,10))):'—')+'</span></div>'+(r?'<div class="tiny muted" style="margin-top:4px">'+esc(r.slice(0,180))+(r.length>180?'…':'')+'</div>':'')+'<div class="tiny" style="margin-top:6px;color:var(--hz-link)">Revisar en Rendimiento ›</div></div>'}).join('');
+  modal(h,'640px')};
 ACT.alerta=function(el){var x=alertas()[+el.dataset.i];cerrarPaneles();cerrarSheet();if(!x)return;if(x.abrir)abrirFicha(x.abrir,x.ft);else ir(x.ir)};
 ACT.salir=function(){cerrarPaneles();cerrarSheet();aviso('En la maqueta no se cierra la sesión')};
 ACT.inicio=function(){ir('inicio')};
@@ -1014,10 +1031,10 @@ function atencion(){var o=[];activos().forEach(function(nip){var r=[],s=(S.res[n
   if(r.length)o.push({nip:nip,r:r})});return o}
 function vInicio(){var act=activos(),B=S.C.bateria||{},EV=S.C.evaluacion||{},total=Object.keys(S.A).length,man=sumaDias(hoy(),7);
   var chq=act.filter(function(k){var p=(S.A[k].chequeo||{}).proximo;return p&&p>=hoy()&&p<=man}).sort(function(a,b){return String(S.A[a].chequeo.proximo).localeCompare(S.A[b].chequeo.proximo)});
-  var pr=act.filter(function(k){return (S.C.propuestas||{})[k]}),sus=Object.keys(S.A).filter(function(k){return (S.A[k].suscripcion||{}).pendienteMigrar});
+  var pr=act.filter(propPend),sus=Object.keys(S.A).filter(function(k){return (S.A[k].suscripcion||{}).pendienteMigrar});
   var h='<div class="saludo">¡Fantástico, Noé! Has transformado <b>'+total+' vidas</b>. ¿Continuamos?</div><div class="lema">¡Haz arte con tu cuerpo!</div>';
   h+='<div class="tiny" style="margin-bottom:8px">Accesos rápidos</div><div class="accs">'+[['nuevoAlumno','👤','Añade un alumno'],['ir:rutinas','🏋️','Crea o edita una rutina'],['ir:chequeos','📋','Chequeos y entregas'],['ir:notas','✍️','Envía una nota'],['ir:avisos','📣','Prepara un aviso'],['ir:ia','✨','Pídele algo a la IA']].map(function(x){return '<button class="acc" '+(x[0].indexOf('ir:')===0?'data-ir="'+x[0].slice(3)+'"':'data-act="'+x[0]+'"')+'><span class="ico">'+x[1]+'</span>'+x[2]+'</button>'}).join('')+'</div>';
-  h+='<div class="kp"><div class="card" data-ir="clientes"><b>'+act.length+'</b><span>alumnos activos</span></div><div class="card" data-ir="chequeos"><b>'+chq.length+'</b><span>chequeos en 7 días</span></div><div class="card" data-ir="clientes"><b>'+pr.length+'</b><span>propuestas de evaluación listas</span></div><div class="card" data-ir="suscripciones"><b>'+sus.length+'</b><span>suscripciones por crear</span></div></div>';
+  h+='<div class="kp"><div class="card" data-ir="clientes"><b>'+act.length+'</b><span>alumnos activos</span></div><div class="card" data-ir="chequeos"><b>'+chq.length+'</b><span>chequeos en 7 días</span></div><div class="card" data-act="propLista" style="cursor:pointer"><b>'+pr.length+'</b><span>propuestas de evaluación listas</span></div><div class="card" data-ir="suscripciones"><b>'+sus.length+'</b><span>suscripciones por crear</span></div></div>';
   var f={Todos:act,'Sin energía':act.filter(function(k){return (B[k]||{}).bateria<30}),'Reventada':act.filter(function(k){return (B[k]||{}).reventada}),'Sin pasos':act.filter(function(k){return (B[k]||{}).pasos===0}),'Con extras':act.filter(function(k){return (B[k]||{}).extras})};
   var IC2={'Sin energía':'🪫','Reventada':'💥','Sin pasos':'👣','Con extras':'🍽️'};
   var vis=(f[S.bf]||act).slice().sort(function(a,b){return ((B[a]||{}).bateria||0)-((B[b]||{}).bateria||0)});
@@ -2646,10 +2663,10 @@ function vChequeos(){var ks=activos().sort(function(a,b){return String((S.A[a].c
 /* ── Inicio (copia de v1 con: activos = activo + por_mudar; la tabla de cumplimiento solo con quienes ya registran en ArtFitTrack) ── */
 function vInicio(){var act=activos(),app=activosApp(),nhz=act.length-app.length,B=S.C.bateria||{},EV=S.C.evaluacion||{},total=Object.keys(S.A).length,man=sumaDias(hoy(),7);
   var chq=act.filter(function(k){var p=(S.A[k].chequeo||{}).proximo;return p&&p>=hoy()&&p<=man}).sort(function(a,b){return String(S.A[a].chequeo.proximo).localeCompare(S.A[b].chequeo.proximo)});
-  var pr=act.filter(function(k){return (S.C.propuestas||{})[k]}),sus=Object.keys(S.A).filter(function(k){return (S.A[k].suscripcion||{}).pendienteMigrar});
+  var pr=act.filter(propPend),sus=Object.keys(S.A).filter(function(k){return (S.A[k].suscripcion||{}).pendienteMigrar});
   var h='<div class="saludo">¡Fantástico, Noé! Has transformado <b>'+total+' vidas</b>. ¿Continuamos?</div><div class="lema">¡Haz arte con tu cuerpo!</div>';
   h+='<div class="tiny" style="margin-bottom:8px">Accesos rápidos</div><div class="accs">'+[['nuevoAlumno','👤','Añade un alumno'],['ir:rutinas','🏋️','Crea o edita una rutina'],['ir:chequeos','📋','Chequeos y entregas'],['ir:notas','✍️','Envía una nota'],['ir:avisos','📣','Prepara un aviso'],['ir:ia','✨','Pídele algo a la IA']].map(function(x){return '<button class="acc" '+(x[0].indexOf('ir:')===0?'data-ir="'+x[0].slice(3)+'"':'data-act="'+x[0]+'"')+'><span class="ico">'+x[1]+'</span>'+x[2]+'</button>'}).join('')+'</div>';
-  h+='<div class="kp"><div class="card" data-ir="clientes"><b>'+act.length+'</b><span>alumnos activos'+(nhz?' · '+nhz+' en Harbiz':'')+'</span></div><div class="card" data-ir="chequeos"><b>'+chq.length+'</b><span>chequeos en 7 días</span></div><div class="card" data-ir="clientes"><b>'+pr.length+'</b><span>propuestas de evaluación listas</span></div><div class="card" data-ir="suscripciones"><b>'+sus.length+'</b><span>suscripciones por crear</span></div></div>';
+  h+='<div class="kp"><div class="card" data-ir="clientes"><b>'+act.length+'</b><span>alumnos activos'+(nhz?' · '+nhz+' en Harbiz':'')+'</span></div><div class="card" data-ir="chequeos"><b>'+chq.length+'</b><span>chequeos en 7 días</span></div><div class="card" data-act="propLista" style="cursor:pointer"><b>'+pr.length+'</b><span>propuestas de evaluación listas</span></div><div class="card" data-ir="suscripciones"><b>'+sus.length+'</b><span>suscripciones por crear</span></div></div>';
   var f={Todos:app,'Sin energía':app.filter(function(k){return (B[k]||{}).bateria<30}),'Reventada':app.filter(function(k){return (B[k]||{}).reventada}),'Sin pasos':app.filter(function(k){return (B[k]||{}).pasos===0}),'Con extras':app.filter(function(k){return (B[k]||{}).extras})};
   var IC2={'Sin energía':'🪫','Reventada':'💥','Sin pasos':'👣','Con extras':'🍽️'};
   var vis=(f[S.bf]||app).slice().sort(function(a,b){return ((B[a]||{}).bateria||0)-((B[b]||{}).bateria||0)});
@@ -4528,9 +4545,16 @@ var EVT_TIPO = { extra_foto: '📸 Extra con foto', extra_texto: '🍔 Extra', c
   ingreso_completo: '🆕 Ingreso completo', bienvenida: '👋 Primer acceso', propuesta_eval: '📝 Propuesta de evaluación', arranque: '🚀 Arranque', rehacer: '♻️ Rehacer', edicion_noe: '✏️ Edición de Noé',
   falta_registro: '📝 Falta registro', otra_comida: '🍽️ Comió otra cosa', libre_comida: '🍕 Comida libre', placas_foto: '📸 Foto de las placas', reloj: '⌚ Datos del reloj', panel: '🗂️ Panel de chequeos', prueba_reglas: '🧪 Prueba' };   // ALERTAS-NOMBRE-1228
 var EVT_EST = { nuevo: ['Nuevo', 'p-am'], tomado: ['Tomado', 'p-t'], atendido: ['Atendido', 'p-ok'], descartado: ['Descartado', 'p-g'] };
-function evtCarga(silencio) {
+function evtCarga(silencio, completo) {
+  if (window.AFT_LIGERO) return Promise.resolve();
   if (S._evtCargando) return; S._evtCargando = 1;
-  return Promise.all([get('aft/eventos', '?orderBy=%22$key%22&limitToLast=300').catch(function () { return get('aft/eventos') }), get('aft/coach/eventosVistos').catch(function () { return null })]).then(function (r) {
+  /* AHORRO-FB-0101: completa cada 10 min (o si se pide); si no, solo las llaves (shallow) y los eventos nuevos */
+  var full = completo || !S.EVT || Date.now() - (S._evtFull || 0) > 600000;
+  var pE = full ? get('aft/eventos').then(function (E) { S._evtFull = Date.now(); return E || {} })
+    : get('aft/eventos', '?shallow=true').then(function (ks) { ks = ks || {}; var E = Object.assign({}, S.EVT || {}), nu = Object.keys(ks).filter(function (k) { return !Object.prototype.hasOwnProperty.call(E, k) });
+        Object.keys(E).forEach(function (k) { if (!ks[k]) delete E[k] });
+        return Promise.all(nu.map(function (k) { return get('aft/eventos/' + k).then(function (v) { if (v) E[k] = v }).catch(function () {}) })).then(function () { return E }) });
+  return Promise.all([pE, get('aft/coach/eventosVistos').catch(function () { return null })]).then(function (r) {
     var antes = JSON.stringify(S.EVT || null); S.EVT = r[0] || {}; S.EVTV = Object.assign({}, r[1] || {}, S.EVTVloc || {}); S._evtCargando = 0;
     if (!silencio && JSON.stringify(S.EVT) !== antes && S.v === 'manager' && !S.sel && !document.querySelector('.modal.on') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) pintar();
     evtBadge();
@@ -4564,7 +4588,8 @@ function evtCard() {
     return i < 0 ? h + evtCard() : h.slice(0, i) + evtCard() + h.slice(i);
   };
   VIEWS.manager = vManager;
-  setInterval(function () { if (document.hidden) return; if (S.A && Object.keys(S.A).length) evtCarga() }, 20000);
+  setInterval(function () { if (!aftDespierto()) return; if (S.A && Object.keys(S.A).length) evtCarga() }, 60000);   /* AHORRO-FB-0101 (antes cada 20 s) */
+  (window.__aftAlDespertar = window.__aftAlDespertar || []).push(function () { if (S.A && Object.keys(S.A).length) evtCarga(false, true) });
   var _c = cargar; cargar = function () { var r = _c.apply(this, arguments); setTimeout(function () { evtCarga(true) }, 1500); return r };
 })();
 ACT.evtF = function (el) { S.evtF = el.dataset.v; S.evtN = 25; pintar() };
@@ -12236,7 +12261,7 @@ document.addEventListener('toggle',function(e){ var d=e.target; if(!d||!d.classL
   document.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-ingok],[data-ingpanel]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
     if(b.hasAttribute('data-ingpanel')){ S.v='mpanel'; S.sel=null; pintar(); return; }
     var n=b.dataset.ingok, o={atendido:true,atendidoEn:new Date().toISOString()}; patch('aft/coach/ingresosVistos/'+n,o).then(function(){ S.C.ingresosVistos=S.C.ingresosVistos||{}; S.C.ingresosVistos[n]=Object.assign(S.C.ingresosVistos[n]||{},o); pinta(); }).catch(function(){ alert('No se pudo guardar. Intenta de nuevo.'); }); },true);
-  setInterval(function(){ if((S.v==='manager'||S.v==='clientes')&&!S.sel){ INS=null; carga(); } }, 300000);
+  setInterval(function(){ if((S.v==='manager'||S.v==='clientes')&&!S.sel&&aftDespierto()){ INS=null; carga(); } }, 300000);
 })();
 </script>
 <script id="rev-sel-1221">
@@ -12823,7 +12848,7 @@ function chqvSeccion(nip) {
 
   /* ── se actualiza sola ── */
   function refresca() {
-    if (!S.A || !Object.keys(S.A).length) return;
+    if (window.AFT_LIGERO || !S.A || !Object.keys(S.A).length) return;
     X.ult = Date.now();
     var h = hoy(), d3 = sumaDias(h, -3), d10 = sumaDias(h, -10), nada = function () { return null };
     var nips = activos().filter(function (n) { return S.r30 && S.r30[n] && S.r30[n].rg });
@@ -12833,7 +12858,7 @@ function chqvSeccion(nip) {
       return Promise.all(L.map(function (n) { return _get('aft/registros/' + n, rango(d3, h)).then(function (rg) {
         if (rg && S.r30[n]) { Object.assign(S.r30[n].rg, rg); if (S.res && S.res[n]) S.res[n].ult = Object.keys(S.r30[n].rg).sort().pop() || S.res[n].ult } }).catch(nada) })).then(lote);
     }
-    var chq = _get('aft/chequeos', '?shallow=true').then(function (ks) { var L = Object.keys(ks || {}), o = {};
+    var chq = _get('aft/chequeos', '?shallow=true').then(function (ks) { var L = Object.keys(ks || {}).filter(function (n) { return S.A[n] && S.A[n].estado !== 'baja' }), o = {};   /* AHORRO-FB-0101: sin bajas */
       return Promise.all(L.map(function (n) { return _get('aft/chequeos/' + n, rango(d10, sumaDias(h, 1))).then(function (v) { if (v) o[n] = v }).catch(nada) })).then(function () { X.chq = o }) }).catch(nada);
     var mud = Object.keys(S.A);
     Promise.all([lote(), chq,
@@ -12849,8 +12874,9 @@ function chqvSeccion(nip) {
     }).catch(function (e) { console.warn('campana refresca', e) });
   }
   setTimeout(refresca, 9000);
-  setInterval(function () { if (!document.hidden) refresca() }, 180000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - X.ult > 60000) refresca() });
+  setInterval(function () { if (aftDespierto()) refresca() }, 600000);   /* AHORRO-FB-0101 (antes cada 3 min) */
+  (window.__aftAlDespertar = window.__aftAlDespertar || []).push(function () { if (Date.now() - X.ult > 120000) refresca() });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - X.ult > 300000) refresca() });
 
   var st = document.createElement('style');
   st.textContent = '.pnl .it.camp-nu{background:#FFF8E6;box-shadow:inset 3px 0 0 #E8920A;border-radius:8px}.pnl .it.camp-nu b{font-weight:700}';
@@ -13596,7 +13622,7 @@ function kcbTodos() { var n = 0; Object.keys(S.B || {}).forEach(function (nip) {
   window.bitFresca = fresca; window.bitDeRegistros = deRegistros;   // para pruebas
   var _f = fNotas2;
   fNotas2 = function (nip) { fresca(nip); return _f.apply(this, arguments); };
-  setInterval(function () { if (S.sel && S.ft === 'notas' && !document.hidden) fresca(S.sel, true); }, 60000);
+  setInterval(function () { if (S.sel && S.ft === 'notas' && aftDespierto()) fresca(S.sel, true); }, 180000);   /* AHORRO-FB-0101 (antes cada minuto) */
 })();
 
 /* BUSCA-SUAVE-1223 (Noé 23 dic, video del buscador): al escribir en «Buscar alumno» se redibujaba TODA la pantalla en cada letra y la caja

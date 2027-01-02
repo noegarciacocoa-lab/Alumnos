@@ -4,6 +4,7 @@
 <title>Chequeos ArtFit · ArtFitTrack</title>
 <meta name="robots" content="noindex,nofollow">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<script>/* AHORRO-FB-0101 · reposo */window.__aftAct=Date.now();window.aftDespierto=function(){return !document.hidden&&Date.now()-(window.__aftAct||0)<600000};(function(){function act(){var t=Date.now(),d=t-(window.__aftAct||0)>=600000;window.__aftAct=t;if(d)(window.__aftAlDespertar||[]).forEach(function(f){try{f()}catch(e){}})}['pointerdown','keydown','wheel','touchstart'].forEach(function(e){document.addEventListener(e,act,{passive:true,capture:true})});document.addEventListener('visibilitychange',function(){if(!document.hidden)act()})})();</script>
 <script>window.AFT_DB_URL="https://fittrack-pro-1ef09-default-rtdb.firebaseio.com/";window.PANEL_BIB_URL="biblioteca/ejercicios_es.json";</script>
 <script id="aft-auth">
 /* AFT-AUTH-1219 · inicio de sesión del coach (Firebase Authentication, correo y contraseña que Noé escribe él mismo).
@@ -1828,7 +1829,10 @@ window.PANEL_ESTATICO = {"reglasIni": "# Reglas de Coach Central para la EVALUAC
   }
   /* respaldo: si el stream no responde, relee db_v cada 20 s; y cada 3 min relee todo lo escuchado */
   setInterval(function () { if (esOk) return; rest(RAIZ_V).then(function (x) { if (!Object.keys(VER).length) VER = Object.assign({}, x || {}); else aplicaVer(x || {}); }).catch(function () {}); }, 20000);
-  setInterval(function () { Object.keys(COL).forEach(function (k) { var C = COL[k]; if ((C.colL.length || Object.keys(C.docL).length) && C.cargada) cargaCol(C.path, true).catch(function () {}); }); }, 180000);
+  var _relT = Date.now();   /* AHORRO-FB-0101: con el aviso en vivo funcionando, relectura completa solo cada 15 min (antes cada 3) */
+  function releeTodo() { _relT = Date.now(); Object.keys(COL).forEach(function (k) { var C = COL[k]; if ((C.colL.length || Object.keys(C.docL).length) && C.cargada) cargaCol(C.path, true).catch(function () {}); }); }
+  setInterval(function () { if (!window.aftDespierto || !aftDespierto()) return; if (!esOk || Date.now() - _relT >= 900000) releeTodo(); }, 180000);
+  (window.__aftAlDespertar = window.__aftAlDespertar || []).push(function () { if (Date.now() - _relT >= 180000) releeTodo(); });
 
   function partePath(p) { var s = String(p).split('/').filter(Boolean); return s; }
   function DocRef(colPath, id) {
@@ -7376,7 +7380,8 @@ const ftLive = n => { const r=(window.ACC_RT||{})[n], f=((window.FT_LIVE||{}).ac
       const g2=async u=>{ try{ const r=await fetch(B.replace('fittrack_vistos/','')+u,{cache:'no-store'}); return r.ok? {ok:true,v:await r.json()}:{ok:false}; }catch(e){ return {ok:false}; } };
       const CO=(typeof DATA!=='undefined'&&DATA.chqObjetivo)||{}; await Promise.all(Object.entries(CO).map(async([n,o])=>{ const b='fittrack_chequeos/'+n+'/items/'+o.clave+'/'; const en=await g2(b+'vistoEn.json'), m=await g2(b+'vistoMensaje.json'), r=await g2(b+'vistoReporte.json'); if(en.ok&&m.ok&&r.ok) vc[n]={clave:o.clave,hz:o.hz,fecha:o.fecha,en:en.v,m:m.v,r:r.v,leido:new Date().toISOString()}; }));
       Object.assign(F,{ti,nutriVistos:nu,vistosChq:vc,planAccion:pa,vivoDirecto:new Date().toISOString()}); window.FT_LIVE=F; if(typeof pintarTodo==='function') pintarTodo(); }catch(e){} }
-  setTimeout(ronda,2500); setInterval(ronda,180000); setTimeout(extras,6000); setInterval(extras,600000); })();
+  setTimeout(ronda,2500); setInterval(function(){ if(!window.aftDespierto||aftDespierto()) ronda(); },180000); setTimeout(extras,6000); setInterval(function(){ if(!window.aftDespierto||aftDespierto()) extras(); },600000);   /* AHORRO-FB-0101: en reposo no corren */
+  (window.__aftAlDespertar=window.__aftAlDespertar||[]).push(function(){ ronda(); extras(); }); })();
 const acc = a => { /* regla 365: con varios NIP ("2213,7730") se SUMAN los accesos de todos (antes: solo el registro más reciente) */
   const ns=String((a.links||{}).nip||'').split(',').map(x=>x.trim()).filter(Boolean);
   const porNip=ns.map(x=>ftLive(x)||ACC_SYNC[x]).filter(x=>x&&x.ultimo);
@@ -10216,7 +10221,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     nav.addEventListener('click', function (ev4) { var b = ev4.target.closest && ev4.target.closest('button'); if (b && b.dataset.v) aftVista(b.dataset.v); });
     try { var u = localStorage.getItem('artfit_vista'); if (u === 'cobros' || ENL[u]) { var bb = nav.querySelector('[data-v="' + u + '"]'); if (bb) bb.click(); } } catch (x) {}
   }
-  cobrosCarga(); setInterval(cobrosCarga, 120000);
+  cobrosCarga(); setInterval(function () { if (!window.aftDespierto || aftDespierto()) cobrosCarga(); }, 120000); (window.__aftAlDespertar = window.__aftAlDespertar || []).push(cobrosCarga);   /* AHORRO-FB-0101 */
 
   /* ── 6) Página de información: precio para nuevos ingresos ── */
   (function () {
@@ -10454,10 +10459,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     stream('aft/alumnos', 'A'); stream('aft/chequeos', 'CHQ');
     setInterval(revisaSemana, 30000);
     setInterval(function () {   // respaldo si el stream no responde + registros frescos cada 10 min
+      if (window.aftDespierto && !aftDespierto()) return;   /* AHORRO-FB-0101: en reposo no */
       var viejo = !V.ok.A || !V.ok.CHQ || Date.now() - Math.min(V.ok.A, V.ok.CHQ) > 180000;
       (viejo ? Promise.all([rest('aft/alumnos'), rest('aft/chequeos')]).then(function (r) { V.A = r[0] || {}; V.CHQ = r[1] || {}; }) : Promise.resolve()).then(function () { V.firma = firma(); refrescar('relectura periódica'); }).catch(function () {});
     }, 600000);
     setInterval(function () {   // pagos nuevos (aft/coach/avisos_pago) → rehace Reto, Evaluación inicial y Cobros
+      if (window.aftDespierto && !aftDespierto()) return;   /* AHORRO-FB-0101: en reposo no */
       rest('aft/coach/avisos_pago').then(function (x) { var f = JSON.stringify(x || {}); if (V.fav && f !== V.fav) refrescar('aviso de pago'); V.fav = f; }).catch(function () {});
     }, 60000);
     rest('aft/coach/avisos_pago').then(function (x) { V.fav = JSON.stringify(x || {}); }).catch(function () {});
