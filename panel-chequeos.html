@@ -11049,4 +11049,52 @@ function ebBisagra(n){var s=String(n||'').toLowerCase().normalize('NFD').replace
 function ebEsperada(m,n){if(!m||m.zona!=='Espalda baja'||!ebBisagra(n))return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(String(m.tipo||'')!=='cansancio')return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 function ebRigidez(m){if(!m||m.zona!=='Espalda baja'||String(m.tipo||'')!=='rigidez')return false;var v=m.nivel!=null&&m.nivel!==''?+m.nivel:(m.int!=null&&m.int!==''?+m.int:NaN);if(!(v>=0&&v<=8))return false;if(m.alarma||(m.senales&&m.senales.length))return false;return !['moreton','inflam','rango','trueno','trono'].some(function(k){return m[k]})}
 </script>
+<script id="crono-panel-0101">
+/* CRONO-PANEL-0101 (Noé 1 ene 2027 21:04 «Si»): mide cuánto tiempo tiene Noé abierta la ficha de cada alumno en el Panel,
+   solo mientras la pestaña está a la vista y hay actividad (sin tocar nada 2 min = no cuenta). Se guarda en
+   aft/coach/panel/tiempos/<fecha de la sesión>/<id> {ms, min, aperturas, primera, ultima, nombre}. No cambia nada de la pantalla. */
+(function () {
+  var TICK = 5000, INACT = 120000, acum = {}, base = {}, cargando = {}, ultId = null, sucio = {};
+  var act = Date.now();
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (e) { document.addEventListener(e, function () { act = Date.now(); }, { passive: true, capture: true }); });
+  function A() { return window.PANEL_ADAPTER; }
+  function sesion() { try { return (window.DATA && DATA.fecha) || ''; } catch (e) { return ''; } }
+  function idAct() { try { return (typeof actual !== 'undefined' && actual) ? String(actual) : null; } catch (e) { return null; } }
+  function ruta(f, id) { return 'aft/coach/panel/tiempos/' + f + '/' + A().encK(id); }
+  function nombreDe(id) { try { var a = (DATA.alumnos || []).find(function (x) { return String(x.id) === id; }); return a ? String(a.nombre || a.name || '') : ''; } catch (e) { return ''; } }
+  function clave(f, id) { return f + '|' + id; }
+  function cargaBase(f, id) {
+    var k = clave(f, id); if (base[k] || cargando[k] || !A()) return;
+    cargando[k] = 1;
+    A().rest(ruta(f, id)).then(function (v) { base[k] = v || { ms: 0, aperturas: 0 }; }).catch(function () { base[k] = { ms: 0, aperturas: 0 }; }).then(function () { cargando[k] = 0; });
+  }
+  function tick() {
+    var f = sesion(), id = idAct(); if (!f || !id || !A()) return;
+    var k = clave(f, id);
+    if (id !== ultId) { ultId = id; acum[k] = acum[k] || { ms: 0, ap: 0 }; acum[k].ap++; sucio[k] = 1; }
+    cargaBase(f, id);
+    if (document.hidden || Date.now() - act > INACT) return;
+    acum[k] = acum[k] || { ms: 0, ap: 0 }; acum[k].ms += TICK; sucio[k] = 1;
+  }
+  function guarda(final) {
+    if (!A()) return;
+    Object.keys(sucio).forEach(function (k) {
+      var b = base[k]; if (!b) return;   // todavía no sé cuánto llevaba: espero a la siguiente vuelta
+      var p = k.split('|'), f = p[0], id = p.slice(1).join('|'), x = acum[k] || { ms: 0, ap: 0 }, ahora = new Date().toISOString();
+      var ms = (+b.ms || 0) + x.ms, ap = (+b.aperturas || 0) + x.ap;
+      var o = { ms: ms, min: Math.round(ms / 6000) / 10, aperturas: ap, ultima: ahora, nombre: b.nombre || nombreDe(id) || id };
+      o.primera = b.primera || ahora;
+      delete sucio[k];
+      var hecho = function () { base[k] = Object.assign({}, b, o); acum[k] = { ms: 0, ap: 0 }; };
+      A().rest(ruta(f, id), 'PATCH', o).then(hecho).catch(function () { sucio[k] = 1; });
+    });
+  }
+  setInterval(tick, TICK);
+  setInterval(function () { guarda(false); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) guarda(true); });
+  window.addEventListener('pagehide', function () { guarda(true); });
+  window.__cronoPanel = { acum: acum, base: base, guarda: guarda, tick: tick };
+})();
+</script>
+
 </body></html>
