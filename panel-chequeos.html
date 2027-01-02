@@ -922,7 +922,7 @@
       semanas: S.map(function (s) { return Object.assign({ lunes: s.lunes }, s.bateria); }),
       nota: 'periodo = promedio de las cargas de las semanas cerradas (periodo_bateria); el estado es semanal' };
     var hoyMxReal = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);   // el día en curso nunca cuenta como «sin registro» (el Panel calcula con hoy = día siguiente al chequeo)
-    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy && d.fecha < hoyMxReal; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.estado === 'falta'; }); })));   // FALTANTES-1228
+    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy && d.fecha < hoyMxReal; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && (t.estado === 'falta' || t.estado === 'no_realizada_avisada'); }); })));   // FALTANTES-1228 + NOHICE-0102
     out.progresiones = progresiones(dias);
     out.mapaVolumen = mapaVolumen(dias, hoy);
     out.medidas = medidas(V, desde, hasta);
@@ -1005,7 +1005,7 @@
      'falta': ni hecha ni «no la hice») cuenta como registro no confiable con peso 1.5 (igual que un masivo; el atrasado pesa 1.0). Agua no cuenta aparte. */
   function pinocho(regs, hoy, falt) {
     regs = regs.filter(function (x) { return hop.call(x, 'confiable'); });   // SINHORA-1227
-    falt = (falt || []).filter(function (t) { return t && t.estado === 'falta' && t.tipo !== 'agua'; });
+    falt = (falt || []).filter(function (t) { return t && (t.estado === 'falta' || t.estado === 'no_realizada_avisada') && t.tipo !== 'agua'; });   /* NOHICE-0102 (Noé 1 ene 2027 23:24 y 23:49): «No la hice» sin motivo válido (que no sea enfermedad ni viaje) pesa igual que dejarla en blanco (1.5) */
     var nf = falt.length;
     var conf = cuenta(regs, function (x) { return x.confiable; });
     var tot = regs.length + nf, no = tot - conf;

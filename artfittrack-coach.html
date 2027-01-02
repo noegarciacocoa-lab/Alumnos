@@ -5760,7 +5760,7 @@ function compMedidas(M) {
       semanas: S.map(function (s) { return Object.assign({ lunes: s.lunes }, s.bateria); }),
       nota: 'periodo = promedio de las cargas de las semanas cerradas (periodo_bateria); el estado es semanal' };
     var hoyMxReal = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);   // el día en curso nunca cuenta como «sin registro» (el Panel calcula con hoy = día siguiente al chequeo)
-    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy && d.fecha < hoyMxReal; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.estado === 'falta'; }); })));   // FALTANTES-1228
+    out.pinocho = pinocho(regs, hoy, [].concat.apply([], dias.filter(function (d) { return d.fecha < hoy && d.fecha < hoyMxReal; }).map(function (d) { return (d.tareas || []).filter(function (t) { return t && t.prog !== false && (t.estado === 'falta' || t.estado === 'no_realizada_avisada'); }); })));   // FALTANTES-1228 + NOHICE-0102
     out.progresiones = progresiones(dias);
     out.mapaVolumen = mapaVolumen(dias, hoy);
     out.medidas = medidas(V, desde, hasta);
@@ -5849,7 +5849,7 @@ function compMedidas(M) {
      'falta': ni hecha ni «no la hice») cuenta como registro no confiable con peso 1.5 (igual que un masivo; el atrasado pesa 1.0). Agua no cuenta aparte. */
   function pinocho(regs, hoy, falt) {
     regs = regs.filter(function (x) { return hop.call(x, 'confiable'); });   // SINHORA-1227
-    falt = (falt || []).filter(function (t) { return t && t.estado === 'falta' && t.tipo !== 'agua'; });
+    falt = (falt || []).filter(function (t) { return t && (t.estado === 'falta' || t.estado === 'no_realizada_avisada') && t.tipo !== 'agua'; });   /* NOHICE-0102 (Noé 1 ene 2027 23:24 y 23:49): «No la hice» sin motivo válido (que no sea enfermedad ni viaje) pesa igual que dejarla en blanco (1.5) */
     var nf = falt.length;
     var conf = cuenta(regs, function (x) { return x.confiable; });
     var tot = regs.length + nf, no = tot - conf;
@@ -14929,15 +14929,22 @@ function cmpTsCuentan(d) {
   var f = d && d.fecha; if (!d) return [];
   return (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua' && !(t.tipo === 'pasos' && f && f <= CMP_MIG_PASOS); });
 }
+/* NOHICE-0102 (Noé 1 ene 2027 23:24 y 23:49): «No la hice» sin motivo válido cuenta igual que en blanco. */
+function cmpEsFalta(t) { return !!t && (t.estado === 'falta' || t.estado === 'no_realizada_avisada'); }
+/* ENFERMO-REGISTRO-0101 (Noé 1 ene 2027 23:24–23:49): en un día de enfermedad (aviso en su bitácora) el entreno y el cardio no cuentan, pero la comida
+   y los pasos sí (se pueden registrar aunque esté en reposo). VIAJE-OPCION-0102: solo «Disfrutar el viaje» deja los días neutros; con «Mantener mi
+   proceso» o «Equilibrio» se vigila que cumpla lo que eligió (sus días cuentan como siempre). CASA-CUENTA-0102 (Noé 2 ene 00:09): el entrenamiento
+   en casa solicitado tampoco deja días neutros: se vigila que registre su rutina en casa (si no, cuenta como faltante). */
+function cmpTsDia(d, q) { var ts = cmpTsCuentan(d); return q === 'enf' ? ts.filter(function (t) { return t.tipo === 'dieta' || t.tipo === 'pasos'; }) : ts; }
 function cmpRachaCalc(dias, o) {
   o = o || {}; var M = {}, out = [], run = [], neu = o.neutros || {}, cub = o.cubiertos || {};
   (dias || []).forEach(function (d) { if (d && d.fecha) M[d.fecha] = d; });
   if (!o.desde || !o.hasta || o.desde > o.hasta) return out;
   for (var f = o.desde, g = 0; f <= o.hasta && g < 400; f = cmpSumaDia(f, 1), g++) {
-    var d = M[f], ts = cmpTsCuentan(d), todas = d ? (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua'; }) : [];
-    if (neu[f] || CMP_PERDON[f] || cub[f]) { run = []; continue; }
+    var q = neu[f], d = M[f], ts = cmpTsDia(d, q), todas = d ? (d.tareas || []).filter(function (t) { return t && t.prog !== false && t.tipo !== 'agua' && (q !== 'enf' || t.tipo === 'dieta' || t.tipo === 'pasos'); }) : [];
+    if ((q && q !== 'enf') || CMP_PERDON[f] || cub[f]) { run = []; continue; }
     /* los pasos de antes del 21 no se piden, pero si los registró sí es un día con registro */
-    if (todas.some(function (t) { return t.estado !== 'falta'; })) { run = []; continue; }
+    if (todas.some(function (t) { return !cmpEsFalta(t); })) { run = []; continue; }
     if (!ts.length) continue;
     run.push(f); if (run.length === 3) { out.push({fecha: run[0], hasta: run[2], dias: run.slice()}); run = []; }
   }
@@ -14954,9 +14961,9 @@ function cmpSemanaCalc(dias, o) {
     var nd = 0, t = 0, s = 0, hayR = false;
     for (var i = 0; i < 7; i++) {
       var f = cmpSumaDia(l, i); if (rIni[f]) hayR = true;
-      if (f < o.desde || neu[f] || CMP_PERDON[f]) continue;
-      var ts = cmpTsCuentan(M[f]); if (!ts.length) continue;
-      nd++; t += ts.length; s += ts.filter(function (x) { return x.estado === 'falta'; }).length;
+      if (f < o.desde || (neu[f] && neu[f] !== 'enf') || CMP_PERDON[f]) continue;
+      var ts = cmpTsDia(M[f], neu[f]); if (!ts.length) continue;
+      nd++; t += ts.length; s += ts.filter(cmpEsFalta).length;
     }
     if (hayR || nd < 3 || !t || s / t < 0.3 || l < CMP_SEMANA_DESDE || typeof o.pinocho !== 'function') continue;
     var pin = null; try { pin = o.pinocho(l); } catch (e) { pin = null; }
@@ -14977,7 +14984,7 @@ function cmpFechaDe(x) {
 function cmpNeutrosDe(al, sols, bit) {
   var o = {}, add = function (a, b, q) { if (!a) return; b = b || a; for (var f = a, g = 0; f <= b && g < 400; f = cmpSumaDia(f, 1), g++) if (!o[f]) o[f] = q; };
   var pz = (al || {}).pausa; if (pz && pz.desde) add(pz.desde, pz.hasta || pz.desde, 'pausa');
-  (sols || []).forEach(function (S, i) { Object.keys(S || {}).forEach(function (k) { var x = S[k]; if (x && typeof x === 'object' && !/revert|rechaz|cancel/i.test(String(x.estado || ''))) (Array.isArray(x.fechas) ? x.fechas : []).forEach(function (f) { if (/^\d{4}-\d\d-\d\d$/.test(f) && !o[f]) o[f] = i === 1 ? 'viaje' : 'casa'; }); }); });
+  (sols || []).forEach(function (S, i) { Object.keys(S || {}).forEach(function (k) { var x = S[k]; if (x && typeof x === 'object' && !/revert|rechaz|cancel/i.test(String(x.estado || '')) && i === 1 && !(x.balanza && x.balanza !== 'disfrutar')) (Array.isArray(x.fechas) ? x.fechas : []).forEach(function (f) { if (/^\d{4}-\d\d-\d\d$/.test(f) && !o[f]) o[f] = i === 1 ? 'viaje' : 'casa'; }); }); });
   Object.keys(bit || {}).forEach(function (k) {
     var x = bit[k]; if (!x || typeof x !== 'object' || (x.de && x.de !== 'alumno')) return;
     var t = String(x.txt || x.texto || x.msg || x.mensaje || ''); if (!CMP_ENF.test(t)) return;
@@ -14992,7 +14999,7 @@ function cmpRevisaPeriodo(dias, cur, o) {
   var F = cur.faltas || {}, neu = {}, out = {just: [], nuevas: [], fc: 0, piso: 0};
   Object.keys(o.neutros || {}).forEach(function (f) { neu[f] = o.neutros[f]; }); Object.keys(CMP_PERDON).forEach(function (f) { neu[f] = CMP_PERDON[f]; });
   var vivas = Object.keys(F).filter(function (k) { return F[k] && !F[k].justificada; });
-  var inval = vivas.filter(function (k) { var x = F[k]; return x.tipo === 'racha' && (Array.isArray(x.dias) ? x.dias : []).some(function (f) { return neu[f]; }); })
+  var inval = vivas.filter(function (k) { var x = F[k]; return x.tipo === 'racha' && (Array.isArray(x.dias) ? x.dias : []).some(function (f) { return neu[f] && neu[f] !== 'enf'; }); })
     .sort(function (a, b) { return String(F[a].fecha || '').localeCompare(String(F[b].fecha || '')); });
   /* nivel que ya le salió (el número de faltas de su último aviso): nadie baja de ahí */
   var av = cur.avisos || {}; Object.keys(av).forEach(function (k) { var x = av[k]; if (k !== 'limpio' && x && +x.fc > out.piso) out.piso = +x.fc; });
@@ -15011,7 +15018,7 @@ function cmpRevisaPeriodo(dias, cur, o) {
     var B = cmpRachaCalc(dias, {desde: o.desde, hasta: o.hasta, neutros: neu, cubiertos: cub})
       .filter(function (b) { return !F['racha_' + b.fecha] && !semYa[cmpLunes(b.fecha)]; });   /* máximo 1 por semana */
     B.forEach(function (b) { rIni[b.fecha] = 1; });
-    var n2 = {}; Object.keys(neu).forEach(function (f) { n2[f] = 1; }); Object.keys(manual).forEach(function (f) { n2[f] = 1; });
+    var n2 = {}; Object.keys(neu).forEach(function (f) { n2[f] = neu[f]; });   /* ENFERMO-REGISTRO-0101: se conserva qué es cada día */ Object.keys(manual).forEach(function (f) { n2[f] = 1; });
     var Sm = cmpSemanaCalc(dias, {desde: o.desde, hasta: o.hasta, neutros: n2, rachas: rIni, pinocho: o.pinocho}).filter(function (s) { return !F['semana_' + s.fecha]; });
     var nuevas = B.map(function (b) { return {id: 'racha_' + b.fecha, tipo: 'racha', fecha: b.fecha, hasta: b.hasta, dias: b.dias}; })
       .concat(Sm.map(function (s) { return {id: 'semana_' + s.fecha, tipo: 'semana', fecha: s.fecha, hasta: s.hasta, s: s.s, t: s.t, pct: s.pct, pin: s.pin}; }));
