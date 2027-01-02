@@ -10612,6 +10612,7 @@ function entrar(nip){pantalla('Cargando tu plan…',false);/* AFT-SESION-1222: p
  /* PAUSA-AUTO-1227 (Noé 27 dic 13:08): en pausa ve su pantalla de pausa (sin plan ni registro); si la pausa autorizada aún no empieza, sigue con su plan hasta ese día */
  var pzH=aftPausaHoy(),pz=A.alumno.pausa||{},pzF=A.alumno.estado==='pausa'&&/^\d{4}-\d\d-\d\d$/.test(String(pz.desde||''))&&pz.desde>pzH;
  if(A.alumno.estado==='pausa'&&!(pzF&&A.plan)){aftPausaPantalla(nip,A.alumno);return}
+ if(A.alumno.estado==='baja'){try{localStorage.removeItem('aft_nip')}catch(e){}pantalla(aftLang()==='es'?'Tu acceso a la app no está activo. Si quieres reactivar tu coaching, escríbele a tu coach.':'Your app access isn\'t active. If you\'d like to reactivate your coaching, message your coach.',true);return} /* BAJA-BLOQUEO-0101 */
  if((A.alumno.estado!=='activo'&&A.alumno.estado!=='ingreso'&&!pzF)||!A.plan){pantalla('Tu plan todavía no está en ArtFitTrack. Sigue usando tu app de siempre; tu coach te avisa cuando quede listo.',true);return}
  try{localStorage.setItem('aft_nip',nip)}catch(e){}var d=document.getElementById('aft-login');if(d)d.remove();
  document.body.classList.add('aft-real');aftFlujosReal();aftArrancar();aftEncabezado()}).catch(function(e){console.warn(e);pantalla(/ 40[13]$/.test(String(e&&e.message))?'No encontré ese NIP en ArtFitTrack. Revisa el número que te dio tu coach.':'No pude cargar tu plan (sin conexión o error). Intenta de nuevo.',true)})}

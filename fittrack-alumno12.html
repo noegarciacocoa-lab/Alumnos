@@ -2469,7 +2469,7 @@ function _doLoginSync(){
         if(x==='null'){ location.href='mi-plan.html?nip='+encodeURIComponent(nip)+'&desde=app&t='+Date.now(); return; }   /* ENTRADA-1229: sin rebote · PESTANA-VIEJA-0101: con la hora, para que una pestaña vieja no se quede en la parte de registros sola */
         err.style.display='block'; err.textContent=ftEntradaTxt('red'); };
       (typeof window.aftEntrarRed==='function'?window.aftEntrarRed(nip):Promise.resolve('null')).then(function(x){ if(x!=='red') return fin(x); setTimeout(function(){ window.aftEntrarRed(nip).then(fin); },1500); });
-    } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ err.style.display='block'; err.textContent=ftEntradaTxt('red'); }); return; }
+    } else if(e==='baja'){ /* BAJA-BLOQUEO-0101 */ err.style.display='block'; err.textContent=t('login_err_archivado'); document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');}); } else { window.__aftLoginVisto=1; _doLoginSync(); window.__aftLoginVisto=0; } }).catch(function(){ err.style.display='block'; err.textContent=ftEntradaTxt('red'); }); return; }
   if(!a){err.style.display='block';err.textContent=t('login_err_nip');document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');});document.querySelectorAll('.nip-digit')[0].focus();return;}
   try{ var _raw=JSON.parse(localStorage.getItem('fittrack_data')||'{}'); var _e=_raw.alumnos&&_raw.alumnos[nip]&&_raw.alumnos[nip].estado; if(_e==='archivado'){ err.style.display='block'; err.textContent=t('login_err_archivado'); document.querySelectorAll('.nip-digit').forEach(function(d){d.value='';d.classList.remove('filled');}); return; } }catch(e){}
   err.style.display='none';
@@ -4133,10 +4133,12 @@ function bvInit(nip){
   try{ retoExcluirCargar(); }catch(e){}
   var a=(typeof ALL_ALUMNOS!=='undefined'&&ALL_ALUMNOS[nip])||{};
   var forzar=null; try{ var m=location.search.match(/bienvenida=(apto|no_apto)/); if(FT_PRUEBA&&m) forzar=m[1]; }catch(e){}
-  return Promise.all([db.ref('fittrack_ingreso/'+nip).once('value'), db.ref('fittrack_data/alumnos/'+nip+'/estado').once('value').catch(function(){return null;})]).then(function(rr){
-    var s=rr[0], est=rr[1]&&rr[1].val();
+  return Promise.all([db.ref('fittrack_ingreso/'+nip).once('value'), db.ref('fittrack_data/alumnos/'+nip+'/estado').once('value').catch(function(){return null;}), db.ref('aft/alumnos/'+nip+'/estado').once('value').catch(function(){return null;})]).then(function(rr){
+    var s=rr[0], est=rr[1]&&rr[1].val(), aftEst=rr[2]&&rr[2].val();
     var ing=s.val()||{};
     if(currentAlumno!==nip) return;
+    /* BAJA-BLOQUEO-0101 (Noé 1 ene 2027 20:00: «Todo el que vaya siendo o haya sido dado de baja debes de bloquearle el acceso a la app de alumnos»): si en ArtFitTrack está de baja, no entra aunque la base vieja diga activo */
+    if(aftEst==='baja'){ try{ localStorage.removeItem('aft_nip'); localStorage.removeItem('aft_mud_'+nip); }catch(e){} inactivoMostrar(); return; }
     var _pa=(typeof _ftPropio!=='undefined'&&_ftPropio.aft===nip&&_ftPropio.alumno)||null; /* AFT-MADRE-1220 */
     if(est==='archivado'&&!_pa){ inactivoMostrar(); return; }
     if(est==='pausa'&&!_pa){ pausaMostrar(); return; }
